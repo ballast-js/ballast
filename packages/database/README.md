@@ -5,9 +5,14 @@ migrator that runs data backfills, and a read-only database type and context.
 
 Peer dependencies: `drizzle-orm` ^0.45, `pg` ^8. `react-router` is optional, needed only for `/react-router`.
 
+**Which databases.** The test database and the migrator are Postgres with the node-postgres (`pg`) driver, which is
+what every Ballast app uses today. The types are generic over the database handle, so they already work for any
+Postgres driver (postgres-js, Neon, PGlite) and for other dialects. Support for another database would be added to
+this package, not a separate one.
+
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your schema) and `PG_UTC_OPTIONS` |
+| `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle) and `PG_UTC_OPTIONS` |
 | `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
 | `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
@@ -58,8 +63,13 @@ providers, CA handling) and belongs in your `sst.config.ts`.
 
 ```ts
 // db/index.ts
-import type { ReadDb as BallastReadDb } from "@ballast-js/database";
-export type ReadDb = BallastReadDb<typeof schema>;
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { DbOrTx as BallastDbOrTx, ReadDb as BallastReadDb, Tx as BallastTx } from "@ballast-js/database";
+
+export type Db = NodePgDatabase<typeof schema>;
+export type Tx = BallastTx<Db>;
+export type DbOrTx = BallastDbOrTx<Db>;
+export type ReadDb = BallastReadDb<Db>;
 
 // contexts.ts
 import { createReadDbContext } from "@ballast-js/database/react-router";
