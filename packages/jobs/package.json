@@ -16,7 +16,8 @@
     "./sqs": {
       "types": "./dist/sqs.d.ts",
       "default": "./dist/sqs.js"
-    }
+    },
+    "./sst": "./src/sst.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

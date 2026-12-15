@@ -5,6 +5,7 @@ Background jobs: `defineJob`, pluggable queue adapters and an SQS consumer Lambd
 | Import | What it is |
 | --- | --- |
 | `@ballast-js/jobs` | `createJobQueue`, `asyncAdapter`, `testAdapter` and the `JobAdapter` interface |
+| `@ballast-js/jobs/sst` | `jobsQueueInfra`, for `sst.config.ts`: the queue, dead-letter queue, alarm and consumer |
 | `@ballast-js/jobs/sqs` | `sqsAdapter` and `createSqsConsumer`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
@@ -65,10 +66,24 @@ An adapter is an object with `perform(dispatch)`. The dispatch holds `jobName`, 
 sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
 returned. A queue's consumer calls `jobs.assertUniqueNames()` once, then `jobs.startBatch()` for each batch.
 
-## Settings your deploy must have
+## Deploying with SST
 
-This package creates no infrastructure. The queue and its consumer need:
+```ts
+// inside run() in sst.config.ts
+const { jobsQueueInfra } = await import("@ballast-js/jobs/sst");
+const jobs = jobsQueueInfra("Jobs", { alarmTopicArn: alerts.arn });
 
+const environment = { ...shared, JOB_ADAPTER: "sqs", JOBS_QUEUE_URL: jobs.queue.url };
+jobs.subscribe({ handler: "app/handlers/jobs.handler", runtime: "nodejs22.x", environment, permissions });
+```
+
+It sets partial batch responses, a dead-letter queue and a visibility timeout six times `consumerTimeoutMinutes`
+(default 1). Everything else about the consumer is yours to pass. Whatever enqueues still needs `sqs:SendMessage` on
+the queue, and so does the role your CI deploys with need permission to manage these resources.
+
+## Settings your deploy must have without SST
+
+The queue and its consumer need:
 - **Partial batch responses** on the event source mapping (`{ batch: { partialResponses: true } }` in SST). Without it,
   Lambda ignores the list of failed records and **failed messages are deleted**.
 - A dead-letter queue, with an alarm on it.
