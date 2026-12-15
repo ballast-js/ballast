@@ -11,15 +11,24 @@ by `.github/workflows/release.yml`.
 ## Releasing
 
 1. Merging to `main` makes the workflow open (or update) a **Release packages** pull request that bumps versions and
-   writes changelogs. GitHub holds CI on that pull request until someone with write access clicks **Approve workflows
-   to run** on it, again after each update. Approve it, and merge once CI passes.
-2. Merging that pull request stages every package whose version isn't on npm yet, tags it
+   writes changelogs. CI runs on it.
+2. Merge it once CI passes. That publishes every package whose version isn't on npm yet, tags it
    (`@ballast-js/jobs@0.2.0`) and creates a GitHub release.
-3. Approve each staged version, with 2FA, under **Staged Packages** on npmjs.com (or `yarn npm stage approve`). It
-   isn't installable until then. The tag and GitHub release already exist, so delete them if you reject a version.
 
-Staging uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers): the workflow proves who it is to
+Publishing uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers): the workflow proves who it is to
 npm, so there is no npm token to store or rotate.
+
+There is no approval step between the workflow and npm, so whatever can change `main` or the release job can publish.
+npm's [staged publishing](https://docs.npmjs.com/staged-publishing) adds one, with 2FA. To go back to it, set
+`"stagedPublishing": true` in `.changeset/config.json`; worth doing once others depend on these packages.
+
+## The release app
+
+The workflow opens the release pull request as a GitHub App, because GitHub holds CI on pull requests opened with the
+workflow's own token until someone approves it. The app belongs to the `ballast-js` organization, has read and write
+access to **Contents** and **Pull requests**, and is installed on this repository only. The repository holds its client
+ID in the `RELEASE_APP_CLIENT_ID` variable and a private key in the `RELEASE_APP_PRIVATE_KEY` secret. Without the
+variable the workflow still runs, and CI on the release pull request needs **Approve workflows to run**.
 
 ## Versions
 
@@ -39,5 +48,4 @@ yarn workspace @ballast-js/<name> npm publish --access public
 ```
 
 Then, on npmjs.com under the package's Settings, add a trusted publisher: GitHub Actions, repository
-`ballast-js/ballast`, workflow `release.yml`. Leave **Allow npm publish** unticked: the workflow only stages, which is always allowed. Later
-releases are the workflow's to stage and yours to approve.
+`ballast-js/ballast`, workflow `release.yml`, with **Allow npm publish** ticked. Later releases are the workflow's.

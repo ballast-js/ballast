@@ -8,7 +8,6 @@
   "fixed": [],
   "linked": [],
   "access": "public",
-  "stagedPublishing": true,
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": []

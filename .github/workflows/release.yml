@@ -28,14 +28,25 @@ jobs:
           node-version: 24
           cache: yarn
       - run: yarn install --immutable
+      # A token for the release app, so that CI runs on the release pull request without someone approving it: GitHub
+      # holds the workflows of pull requests opened with GITHUB_TOKEN. Until the app is set up, that token is used.
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: changesets/action@v2
         with:
+          github-token: ${{ steps.app-token.outputs.token || github.token }}
           version-script: yarn version-packages
           publish-script: yarn release
           pr-title: Release packages
           commit-message: Version packages
         env:
-          # For the changelog plugin, which looks up commits and authors. The action uses the workflow's token itself.
+          # For the changelog plugin, which looks up commits and authors. The action takes its own token above.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Yarn exchanges the workflow's OIDC token for a short-lived npm token, and signs a provenance statement.
           YARN_NPM_PUBLISH_PROVENANCE: "true"
