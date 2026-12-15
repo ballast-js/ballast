@@ -28,13 +28,14 @@ jobs:
           node-version: 24
           cache: yarn
       - run: yarn install --immutable
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2
         with:
-          version: yarn version-packages
-          publish: yarn release
-          title: Release packages
-          commit: Version packages
+          version-script: yarn version-packages
+          publish-script: yarn release
+          pr-title: Release packages
+          commit-message: Version packages
         env:
+          # For the changelog plugin, which looks up commits and authors. The action uses the workflow's token itself.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Yarn exchanges the workflow's OIDC token for a short-lived npm token, and signs a provenance statement.
           YARN_NPM_PUBLISH_PROVENANCE: "true"
