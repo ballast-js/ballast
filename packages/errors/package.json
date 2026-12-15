@@ -1,0 +1,58 @@
+{
+  "name": "@ballast-js/errors",
+  "version": "0.1.0",
+  "description": "Error reporting for Ballast apps behind one small interface, with adapters for trackers such as Sentry.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ballast-js/ballast.git",
+    "directory": "packages/errors"
+  },
+  "homepage": "https://github.com/ballast-js/ballast/tree/main/packages/errors#readme",
+  "bugs": "https://github.com/ballast-js/ballast/issues",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./sentry": {
+      "types": "./dist/sentry.d.ts",
+      "default": "./dist/sentry.js"
+    },
+    "./sentry/sourcemaps": {
+      "types": "./dist/sourcemaps.d.ts",
+      "default": "./dist/sourcemaps.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "yarn build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@sentry/cli": "^4.8.0"
+  },
+  "peerDependenciesMeta": {
+    "@sentry/cli": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@sentry/aws-serverless": "^11.23.0",
+    "@sentry/cli": "^4.8.0",
+    "@sentry/react-router": "^11.23.0",
+    "@types/node": "^24",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
