@@ -11,8 +11,8 @@ by `.github/workflows/release.yml`.
 ## Releasing
 
 1. Merging to `main` makes the workflow open (or update) a **Release packages** pull request that bumps versions and
-   writes changelogs. Pull requests the workflow opens don't start CI by themselves, so push an empty commit to it or
-   close and reopen it before merging.
+   writes changelogs. GitHub holds CI on that pull request until someone with write access clicks **Approve workflows
+   to run** on it, again after each update. Approve it, and merge once CI passes.
 2. Merging that pull request publishes every package whose version isn't on npm yet, tags it
    (`@ballast-js/jobs@0.2.0`) and creates a GitHub release.
 
