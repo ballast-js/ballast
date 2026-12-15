@@ -1,5 +1,12 @@
 # @ballast-js/errors
 
+## 0.1.3
+
+### Patch Changes
+
+- [`31220cc`](https://github.com/ballast-js/ballast/commit/31220ccfb06a292f1458e628f1dd6ef9ad6cd5bd) - Fix source map uploads failing with "Cannot find module" when a bundler bundles the module, as SST does with
+  `sst.config.ts`. You can import `@ballast-js/errors/sentry/sourcemaps` there directly.
+
 ## 0.1.2
 
 ### Patch Changes
