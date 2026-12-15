@@ -28,6 +28,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "yarn build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
