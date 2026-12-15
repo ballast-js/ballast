@@ -1,9 +1,16 @@
 {
   "name": "@ballast-js/jobs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Background work for Ballast apps: defineJob with pluggable queue adapters, scheduled sweeps, and their SST infrastructure.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ballast-js/ballast.git",
+    "directory": "packages/jobs"
+  },
+  "homepage": "https://github.com/ballast-js/ballast/tree/main/packages/jobs#readme",
+  "bugs": "https://github.com/ballast-js/ballast/issues",
   "files": [
     "dist",
     "src"
@@ -51,5 +58,8 @@
     "@aws-sdk/client-sqs": {
       "optional": true
     }
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

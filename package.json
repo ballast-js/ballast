@@ -8,9 +8,14 @@
   "scripts": {
     "build": "yarn workspaces foreach -A run build",
     "typecheck": "yarn workspaces foreach -A run typecheck",
-    "test": "yarn workspaces foreach -A run test"
+    "test": "yarn workspaces foreach -A run test",
+    "changeset": "changeset",
+    "version-packages": "changeset version && yarn install --mode=update-lockfile",
+    "release": "yarn build && changeset publish"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.2.0",
     "typescript": "^7.0.2"
   }
 }

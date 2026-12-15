@@ -1,0 +1,40 @@
+name: Release
+
+# On every push to main: if there are changesets, open (or update) a "Release packages" pull request that bumps versions
+# and writes changelogs; when that pull request is merged, publish whatever isn't on npm yet and tag it.
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # push the version commit and tags, create GitHub releases
+  pull-requests: write # open the release pull request
+  id-token: write # npm trusted publishing: no npm token is stored anywhere
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: corepack enable
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+      - run: yarn install --immutable
+      - uses: changesets/action@v1
+        with:
+          version: yarn version-packages
+          publish: yarn release
+          title: Release packages
+          commit: Version packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Yarn exchanges the workflow's OIDC token for a short-lived npm token, and signs a provenance statement.
+          YARN_NPM_PUBLISH_PROVENANCE: "true"

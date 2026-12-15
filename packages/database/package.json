@@ -1,9 +1,16 @@
 {
   "name": "@ballast-js/database",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Postgres and Drizzle plumbing shared across Ballast apps: a transactional test database, a deploy-time migrator with backfills, and a read-only database context.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ballast-js/ballast.git",
+    "directory": "packages/database"
+  },
+  "homepage": "https://github.com/ballast-js/ballast/tree/main/packages/database#readme",
+  "bugs": "https://github.com/ballast-js/ballast/issues",
   "files": [
     "dist",
     "src"
@@ -53,5 +60,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
