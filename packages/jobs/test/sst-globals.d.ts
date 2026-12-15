@@ -12,6 +12,9 @@ declare namespace sst {
     class Function {
       constructor(name: string, args: FunctionArgs, opts?: object);
     }
+    class CronV2 {
+      constructor(name: string, args: { schedule: string; function: FunctionArgs }, opts?: object);
+    }
     class Queue {
       constructor(name: string, args?: { visibilityTimeout?: string; dlq?: unknown }, opts?: object);
       arn: string;

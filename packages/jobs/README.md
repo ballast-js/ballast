@@ -1,11 +1,12 @@
 # @ballast-js/jobs
 
-Background jobs: `defineJob`, pluggable queue adapters and an SQS consumer Lambda.
+Background work: `defineJob` with pluggable queue adapters and an SQS consumer Lambda, and scheduled sweeps.
 
 | Import | What it is |
 | --- | --- |
 | `@ballast-js/jobs` | `createJobQueue`, `asyncAdapter`, `testAdapter` and the `JobAdapter` interface |
-| `@ballast-js/jobs/sst` | `jobsQueueInfra`, for `sst.config.ts`: the queue, dead-letter queue, alarm and consumer |
+| `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
+| `@ballast-js/jobs/sst` | For `sst.config.ts`: `jobsQueueInfra` (queue, dead-letter queue, alarm, consumer) and `sweepsInfra` |
 | `@ballast-js/jobs/sqs` | `sqsAdapter` and `createSqsConsumer`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
@@ -59,6 +60,49 @@ export const handler = withSentry(createSqsConsumer(jobs));
 
 `createSqsConsumer()` throws if two jobs share a name. A job it can't find, or a message it can't parse, fails that
 record.
+
+## Scheduled sweeps
+
+A sweep runs on a timer and acts on whatever has come due. It can run twice, overlap itself or be skipped, so compute
+from current state rather than from when it last ran.
+
+```ts
+// app/handlers/sweeps.ts: imports nothing but types, because sst.config.ts loads it
+import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
+
+export const SWEEPS = { "expire-holds": "rate(5 minutes)" } as const satisfies SweepSchedules;
+```
+
+```ts
+// app/handlers/defineSweep.ts
+import { createDefineSweep } from "@ballast-js/jobs/sweeps";
+
+export const defineSweep = createDefineSweep<keyof typeof SWEEPS>({
+  onError: async (error) => {
+    Sentry.captureException(error);
+    await Sentry.flush(2000); // before the Lambda freezes
+  },
+});
+```
+
+```ts
+// app/handlers/expire-holds.ts, named after its sweep
+export const handler = defineSweep("expire-holds", async (now) => ({ expired: await expireHolds(now) }));
+```
+
+```ts
+// inside run() in sst.config.ts
+const { sweepsInfra } = await import("@ballast-js/jobs/sst");
+const { SWEEPS } = await import("./app/handlers/sweeps");
+sweepsInfra(SWEEPS, {
+  handlerDir: "app/handlers",
+  function: { runtime: "nodejs22.x", environment, permissions },
+  opts: { dependsOn: [migrator.invocation] },
+});
+```
+
+Adding a sweep is then a handler file and a line in `SWEEPS`. Nothing here stops two runs doing the same work: that is
+the handler's job.
 
 ## Writing an adapter
 

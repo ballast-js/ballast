@@ -1,6 +1,6 @@
 /**
- * The SST infrastructure for jobs sent by `sqsAdapter`: the queue, its dead-letter queue and alarm, and the consumer
- * subscription.
+ * The SST infrastructure for background work: `jobsQueueInfra` for jobs sent by `sqsAdapter` (the queue, its dead-letter
+ * queue and alarm, and the consumer subscription) and `sweepsInfra` for scheduled sweeps.
  *
  * Published as TypeScript source, not compiled: `sst` and `aws` are globals that SST generates inside each app, so only
  * the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
@@ -12,6 +12,8 @@
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
  * `sst.config.ts`: adopting it replaces nothing.
  */
+
+import { sweepResourceName, type SweepSchedules } from "./sweeps.js";
 
 export type JobsQueueInfraOptions = {
   /**
@@ -98,4 +100,37 @@ export function jobsQueueInfra(
         consumerOpts,
       ),
   };
+}
+
+export type SweepsInfraOptions = {
+  /** The directory holding a `<sweep name>.ts` per sweep, each exporting `handler`. */
+  handlerDir: string;
+  /** What every sweep's Lambda gets: runtime, environment, permissions and so on. */
+  function?: Omit<sst.aws.FunctionArgs, "handler">;
+  /**
+   * Resource options for every cron, such as a region's provider. Sweeps that need a migrated schema should
+   * `dependsOn` the migration here, or a deploy can run new code against the old one.
+   */
+  opts?: ConstructorParameters<typeof sst.aws.CronV2>[2];
+};
+
+/** Creates a cron and its Lambda for each sweep, named by `sweepResourceName`. */
+export function sweepsInfra(
+  schedules: SweepSchedules,
+  { handlerDir, function: functionArgs, opts }: SweepsInfraOptions,
+) {
+  return Object.entries(schedules).map(
+    ([name, schedule]) =>
+      new sst.aws.CronV2(
+        sweepResourceName(name),
+        {
+          schedule,
+          function: {
+            ...functionArgs,
+            handler: `${handlerDir}/${name}.handler`,
+          },
+        },
+        opts,
+      ),
+  );
 }

@@ -1,7 +1,7 @@
 {
   "name": "@ballast-js/jobs",
   "version": "0.0.0",
-  "description": "Background jobs for Ballast apps: defineJob, pluggable queue adapters (async, test, SQS) and an SQS consumer Lambda.",
+  "description": "Background work for Ballast apps: defineJob with pluggable queue adapters, scheduled sweeps, and their SST infrastructure.",
   "type": "module",
   "license": "MIT",
   "files": [
@@ -17,7 +17,11 @@
       "types": "./dist/sqs.d.ts",
       "default": "./dist/sqs.js"
     },
-    "./sst": "./src/sst.ts"
+    "./sst": "./src/sst.ts",
+    "./sweeps": {
+      "types": "./dist/sweeps.d.ts",
+      "default": "./dist/sweeps.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { jobsQueueInfra } from "../src/sst.js";
+import { jobsQueueInfra, sweepsInfra } from "../src/sst.js";
 
 type Call = { type: string; name: string; args: any; opts: unknown };
 let created: Call[];
@@ -27,7 +27,12 @@ beforeEach(() => {
       created.push({ type: "MetricAlarm", name, args, opts });
     }
   }
-  vi.stubGlobal("sst", { aws: { Queue } });
+  class CronV2 {
+    constructor(name: string, args: unknown, opts: unknown) {
+      created.push({ type: "CronV2", name, args, opts });
+    }
+  }
+  vi.stubGlobal("sst", { aws: { Queue, CronV2 } });
   vi.stubGlobal("aws", { cloudwatch: { MetricAlarm } });
   vi.stubGlobal("$app", { name: "app", stage: "production" });
 });
@@ -68,5 +73,27 @@ describe("jobsQueueInfra", () => {
     const consumerOpts = { dependsOn: [] };
     jobsQueueInfra("Jobs").subscribe({ handler: "h" }, consumerOpts);
     expect(subscriptions[0]?.[2]).toBe(consumerOpts);
+  });
+});
+
+describe("sweepsInfra", () => {
+  it("creates a cron per sweep, with its handler and the shared settings", () => {
+    const opts = { dependsOn: [] };
+    sweepsInfra(
+      { "expire-checkout-holds": "rate(5 minutes)", "prune-claims": "rate(1 day)" },
+      { handlerDir: "app/handlers", function: { memory: "256 MB" }, opts },
+    );
+    expect(created.map((c) => [c.name, c.args, c.opts])).toEqual([
+      [
+        "ExpireCheckoutHolds",
+        { schedule: "rate(5 minutes)", function: { memory: "256 MB", handler: "app/handlers/expire-checkout-holds.handler" } },
+        opts,
+      ],
+      [
+        "PruneClaims",
+        { schedule: "rate(1 day)", function: { memory: "256 MB", handler: "app/handlers/prune-claims.handler" } },
+        opts,
+      ],
+    ]);
   });
 });
