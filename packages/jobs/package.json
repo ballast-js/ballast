@@ -1,7 +1,7 @@
 {
   "name": "@ballast-js/jobs",
   "version": "0.0.0",
-  "description": "Background jobs on one SQS queue for Ballast apps: defineJob, async/test/sqs adapters, and a partial-batch consumer Lambda.",
+  "description": "Background jobs for Ballast apps: defineJob, pluggable queue adapters (async, test, SQS) and an SQS consumer Lambda.",
   "type": "module",
   "license": "MIT",
   "files": [
@@ -12,6 +12,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./sqs": {
+      "types": "./dist/sqs.d.ts",
+      "default": "./dist/sqs.js"
     }
   },
   "scripts": {
@@ -34,5 +38,13 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "peerDependenciesMeta": {
+    "@aws-lambda-powertools/batch": {
+      "optional": true
+    },
+    "@aws-sdk/client-sqs": {
+      "optional": true
+    }
   }
 }

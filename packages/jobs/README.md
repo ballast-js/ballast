@@ -1,22 +1,33 @@
 # @ballast-js/jobs
 
-Background jobs on one SQS queue: `defineJob`, three adapters (`async`, `test`, `sqs`) and a partial-batch consumer
-Lambda. Peer dependencies: `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch`.
+Background jobs: `defineJob`, pluggable queue adapters and an SQS consumer Lambda.
+
+| Import | What it is |
+| --- | --- |
+| `@ballast-js/jobs` | `createJobQueue`, `asyncAdapter`, `testAdapter` and the `JobAdapter` interface |
+| `@ballast-js/jobs/sqs` | `sqsAdapter` and `createSqsConsumer`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
 
 ```ts
 // app/jobs/queue.ts
-import { createJobQueue } from "@ballast-js/jobs";
+import { asyncAdapter, createJobQueue, testAdapter } from "@ballast-js/jobs";
+import { sqsAdapter } from "@ballast-js/jobs/sqs";
 
 export type JobContext = { db: Db; mailTransport: Mailer };
 
-export const { defineJob, createConsumer } = createJobQueue<JobContext>({
-  adapter: () => process.env.JOB_ADAPTER, // "async" locally, "test" in tests, "sqs" deployed
-  queueUrl: () => process.env.JOBS_QUEUE_URL,
+const adapters = {
+  async: asyncAdapter(), // local development
+  test: testAdapter(),
+  sqs: sqsAdapter({ queueUrl: () => env.JOBS_QUEUE_URL }), // deployed
+};
+
+export const jobs = createJobQueue<JobContext>({
+  adapter: () => adapters[env.JOB_ADAPTER],
   context: () => ({ db, mailTransport }),
   onError: (error, { jobName }) => Sentry.captureException(error, { tags: { job: jobName } }),
 });
+export const { defineJob } = jobs;
 ```
 
 ## Define and run a job
@@ -39,13 +50,20 @@ Delivery is at-least-once, so a handler must tolerate running twice. Payloads tr
 ```ts
 // app/handlers/jobs.ts
 import "~/jobs"; // imports every job module, which registers it
-import { createConsumer } from "~/jobs/queue";
+import { createSqsConsumer } from "@ballast-js/jobs/sqs";
+import { jobs } from "~/jobs/queue";
 
-export const handler = withSentry(createConsumer());
+export const handler = withSentry(createSqsConsumer(jobs));
 ```
 
-`createConsumer()` throws if two jobs share a name. A job it can't find, or a message it can't parse, fails that
+`createSqsConsumer()` throws if two jobs share a name. A job it can't find, or a message it can't parse, fails that
 record.
+
+## Writing an adapter
+
+An adapter is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
+sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
+returned. A queue's consumer calls `jobs.assertUniqueNames()` once, then `jobs.startBatch()` for each batch.
 
 ## Settings your deploy must have
 

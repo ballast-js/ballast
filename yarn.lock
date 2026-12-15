@@ -299,6 +299,11 @@ __metadata:
   peerDependencies:
     "@aws-lambda-powertools/batch": ^2.36.0
     "@aws-sdk/client-sqs": ^3.1161.0
+  peerDependenciesMeta:
+    "@aws-lambda-powertools/batch":
+      optional: true
+    "@aws-sdk/client-sqs":
+      optional: true
   languageName: unknown
   linkType: soft
 
