@@ -48,6 +48,7 @@
     "@sentry/cli": "^4.8.0",
     "@sentry/react-router": "^11.23.0",
     "@types/node": "^24",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

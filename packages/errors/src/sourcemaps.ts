@@ -40,6 +40,15 @@ async function deleteSourceMaps(dir: string) {
 }
 
 /**
+ * Loads the Sentry CLI from `node_modules`, even when a bundler has bundled this module, as SST does with
+ * `sst.config.ts`. The CLI loads some of its own files by relative path, which it can't do from inside a bundle. So
+ * the name is put together at runtime: a bundler would follow a literal, and a minifier can turn a constant into one.
+ */
+function importSentryCli(): Promise<typeof import("@sentry/cli")> {
+  return import(["@sentry", "cli"].join("/"));
+}
+
+/**
  * Injects debug IDs into the bundle in `directory`, uploads its source maps if `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and
  * `SENTRY_PROJECT` are set, and deletes the maps. Use it from a Lambda's build hook:
  *
@@ -74,7 +83,7 @@ export async function uploadSourceMaps(
   const version = release ?? SENTRY_RELEASE ?? GITHUB_SHA;
 
   // Imported here so that only a build that uploads needs the CLI installed.
-  const { default: createSentrySDK } = await import("@sentry/cli");
+  const { default: createSentrySDK } = await importSentryCli();
   // The token is passed explicitly: left out, the CLI would prefer a developer's own `sentry auth login`.
   // limitToTarget: false, because otherwise the CLI limits the session to the project and refuses the call that
   // finishes an upload, which belongs to the organization.

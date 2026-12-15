@@ -1,8 +1,19 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { build } from "esbuild";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { uploadSourceMaps } from "../src/sourcemaps.js";
 
@@ -98,4 +109,65 @@ describe("uploadSourceMaps with a token", () => {
       expect.stringMatching(/^POST .*\/artifactbundle\/assemble\/$/),
     );
   }, 30_000);
+});
+
+const packageDir = fileURLToPath(new URL("..", import.meta.url));
+
+// SST bundles sst.config.ts, and this module with it. Anything the bundle pulls in of the Sentry CLI can no longer
+// find the files the CLI loads by relative path, which only shows once the bundle runs.
+describe("uploadSourceMaps bundled the way SST bundles sst.config.ts", () => {
+  it.each([false, true])(
+    "finishes the upload (minified: %s)",
+    async (minify) => {
+      // Inside the package, as SST's bundle is inside the app, so that Node can resolve from it
+      const cache = path.join(packageDir, "node_modules", ".cache");
+      mkdirSync(cache, { recursive: true });
+      const outDir = mkdtempSync(path.join(cache, "bundled-"));
+      const outfile = path.join(outDir, "config.mjs");
+      const sentry = await stubSentry();
+
+      try {
+        await build({
+          stdin: {
+            contents: `import { uploadSourceMaps } from "./src/sourcemaps.ts";
+              await uploadSourceMaps(process.argv[2], { envFile: false });`,
+            resolveDir: packageDir,
+          },
+          bundle: true,
+          minify,
+          platform: "node",
+          format: "esm",
+          outfile,
+          banner: {
+            js: "import { createRequire as topLevelCreateRequire } from 'module';const require = topLevelCreateRequire(import.meta.url);",
+          },
+        });
+
+        // A process of its own with a new home, as in CI
+        const home = mkdtempSync(path.join(tmpdir(), "ballast-home-"));
+        await promisify(execFile)(process.execPath, [outfile, bundle()], {
+          env: {
+            PATH: process.env.PATH,
+            HOME: home,
+            SENTRY_CONFIG_DIR: home,
+            SENTRY_URL: sentry.url,
+            SENTRY_HOST: sentry.url,
+            SENTRY_AUTH_TOKEN: "test-token",
+            SENTRY_ORG: "acme",
+            SENTRY_PROJECT: "web",
+            // Sends none of the CLI's telemetry, but unlike SENTRY_CLI_NO_TELEMETRY still loads its code
+            DO_NOT_TRACK: "1",
+          },
+        });
+      } finally {
+        sentry.server.close();
+        rmSync(outDir, { recursive: true, force: true });
+      }
+
+      expect(sentry.requests).toContainEqual(
+        expect.stringMatching(/^POST .*\/artifactbundle\/assemble\/$/),
+      );
+    },
+    60_000,
+  );
 });
