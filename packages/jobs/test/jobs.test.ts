@@ -1,0 +1,168 @@
+import { SendMessageCommand } from "@aws-sdk/client-sqs";
+import type { Context, SQSBatchResponse, SQSEvent, SQSHandler } from "aws-lambda";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createJobQueue, type JobQueueOptions } from "../src/index.js";
+
+type Ctx = { greeting: string };
+
+function setup(overrides: Partial<JobQueueOptions<Ctx>> = {}) {
+  const env = { adapter: "test" as string | undefined, queueUrl: "https://sqs.test/queue" as string | undefined };
+  const send = vi.fn<(command: SendMessageCommand) => Promise<object>>(async () => ({}));
+  const onError = vi.fn<NonNullable<JobQueueOptions<Ctx>["onError"]>>();
+  const context = vi.fn<() => Ctx>(() => ({ greeting: "hi" }));
+  const queue = createJobQueue<Ctx>({
+    adapter: () => env.adapter,
+    queueUrl: () => env.queueUrl,
+    context,
+    onError,
+    sqsClient: { send: send as never },
+    ...overrides,
+  });
+  return { ...queue, env, send, onError, context };
+}
+
+const event = (...bodies: (object | string)[]): SQSEvent => ({
+  Records: bodies.map((body, i) => ({
+    messageId: `m${i}`,
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  })) as SQSEvent["Records"],
+});
+
+const invoke = async (handler: SQSHandler, sqsEvent: SQSEvent) =>
+  (await handler(sqsEvent, {} as Context, () => {})) as SQSBatchResponse;
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("perform", () => {
+  it('does nothing under "test"', async () => {
+    const q = setup();
+    const handler = vi.fn<(p: string, c: Ctx) => Promise<void>>();
+    await q.defineJob({ name: "a", handler }).perform("x");
+    await tick();
+    expect(handler).not.toHaveBeenCalled();
+    expect(q.send).not.toHaveBeenCalled();
+  });
+
+  it('runs the handler without making the caller wait under "async"', async () => {
+    const q = setup();
+    q.env.adapter = "async";
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    const done: string[] = [];
+    const job = q.defineJob<string>({
+      name: "a",
+      async handler(p, c) {
+        await gate;
+        done.push(`${c.greeting} ${p}`);
+      },
+    });
+    await job.perform("x");
+    expect(done).toEqual([]);
+    finish();
+    await tick();
+    expect(done).toEqual(["hi x"]);
+  });
+
+  it('reports a failing handler under "async" instead of rejecting', async () => {
+    const q = setup();
+    q.env.adapter = "async";
+    const job = q.defineJob({ name: "boom", handler: async () => { throw new Error("no"); } });
+    await expect(job.perform(null)).resolves.toBeUndefined();
+    await tick();
+    expect(q.onError).toHaveBeenCalledWith(expect.any(Error), { jobName: "boom", source: "async" });
+  });
+
+  it('reports a context that can\'t be built under "async" instead of failing the caller', async () => {
+    const q = setup({ context: () => { throw new Error("no credentials"); } });
+    q.env.adapter = "async";
+    const job = q.defineJob({ name: "a", handler: async () => {} });
+    await expect(job.perform(null)).resolves.toBeUndefined();
+    await tick();
+    expect(q.onError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "no credentials" }),
+      { jobName: "a", source: "async" },
+    );
+  });
+
+  it('sends the job\'s name, payload and delay under "sqs"', async () => {
+    const q = setup();
+    q.env.adapter = "sqs";
+    const handler = vi.fn<(p: { id: number }, c: Ctx) => Promise<void>>();
+    await q.defineJob({ name: "a", delaySeconds: 42, handler }).perform({ id: 7 });
+    expect(handler).not.toHaveBeenCalled();
+    expect(q.send.mock.calls[0]?.[0].input).toEqual({
+      QueueUrl: "https://sqs.test/queue",
+      MessageBody: JSON.stringify({ jobName: "a", payload: { id: 7 } }),
+      DelaySeconds: 42,
+    });
+  });
+
+  it('rejects under "sqs" when there is no queue', async () => {
+    const q = setup();
+    q.env.adapter = "sqs";
+    q.env.queueUrl = undefined;
+    const job = q.defineJob({ name: "a", handler: async () => {} });
+    await expect(job.perform(null)).rejects.toThrow(/No queue URL/);
+  });
+
+  it("rejects an unknown adapter", async () => {
+    const q = setup();
+    q.env.adapter = "bogus";
+    const job = q.defineJob({ name: "a", handler: async () => {} });
+    await expect(job.perform(null)).rejects.toThrow(/"bogus"/);
+  });
+});
+
+describe("createConsumer", () => {
+  it("routes each message to its job, building the context once per batch", async () => {
+    const q = setup();
+    const seen: string[] = [];
+    q.defineJob<number>({ name: "a", handler: async (p, c) => void seen.push(`a ${p} ${c.greeting}`) });
+    q.defineJob<number>({ name: "b", handler: async (p) => void seen.push(`b ${p}`) });
+    const result = await invoke(q.createConsumer(), event({ jobName: "a", payload: 1 }, { jobName: "b", payload: 2 }));
+    expect(result.batchItemFailures).toEqual([]);
+    expect(seen).toEqual(["a 1 hi", "b 2"]);
+    expect(q.context).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails only the records that failed, and reports each", async () => {
+    const q = setup();
+    q.defineJob<boolean>({
+      name: "a",
+      async handler(fail) {
+        if (fail) throw new Error("bad record");
+      },
+    });
+    const result = await invoke(
+      q.createConsumer(),
+      event({ jobName: "a", payload: false }, { jobName: "a", payload: true }, { jobName: "gone", payload: 1 }, "not json"),
+    );
+    // Records run concurrently, so the order of failures isn't meaningful.
+    expect(result.batchItemFailures.map((f) => f.itemIdentifier).sort()).toEqual(["m1", "m2", "m3"]);
+    expect(q.onError.mock.calls.map(([, info]) => String(info.jobName)).sort()).toEqual(["a", "gone", "undefined"]);
+  });
+
+  it("still fails the record when the error reporter throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const q = setup({ onError: () => { throw new Error("tracker down"); } });
+    q.defineJob<boolean>({ name: "a", handler: async (fail) => { if (fail) throw new Error("x"); } });
+    const result = await invoke(q.createConsumer(), event({ jobName: "a", payload: false }, { jobName: "a", payload: true }));
+    expect(result.batchItemFailures).toEqual([{ itemIdentifier: "m1" }]);
+  });
+
+  it("refuses to start with two jobs of the same name, though defining them is allowed", () => {
+    const q = setup();
+    q.defineJob({ name: "a", handler: async () => {} });
+    expect(() => q.defineJob({ name: "a", handler: async () => {} })).not.toThrow();
+    expect(() => q.createConsumer()).toThrow(/"a"/);
+  });
+
+  it("keeps queues' jobs apart", async () => {
+    const one = setup();
+    const two = setup();
+    one.defineJob({ name: "a", handler: async () => {} });
+    await expect(two.dispatchJob("a", null, { greeting: "hi" })).rejects.toThrow(/No job registered/);
+  });
+});
