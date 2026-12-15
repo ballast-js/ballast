@@ -70,4 +70,4 @@ hook: {
 ```
 
 It injects debug IDs, uploads if `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are set, and deletes the
-`.map` files. Pass `createRelease` to the step that runs first and `finalizeRelease` to the one that runs last.
+`.map` files. It doesn't wait for Sentry to process an upload. Pass `createRelease` to the step that runs first and `finalizeRelease` to the one that runs last.

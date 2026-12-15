@@ -89,7 +89,8 @@ export async function uploadSourceMaps(
     if (createRelease && version) {
       await sentry.release.create({ orgVersion: version, project });
     }
-    await sentry.sourcemap.upload({ directory });
+    // In CI the CLI would otherwise wait for Sentry to process the files, which a deploy has no need to do
+    await sentry.sourcemap.upload({ directory, noWait: true });
     if (finalizeRelease && version) {
       await sentry.release.finalize({ orgVersion: version });
     }
