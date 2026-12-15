@@ -76,7 +76,14 @@ export async function uploadSourceMaps(
   // Imported here so that only a build that uploads needs the CLI installed.
   const { default: createSentrySDK } = await import("@sentry/cli");
   // The token is passed explicitly: left out, the CLI would prefer a developer's own `sentry auth login`.
-  const sentry = createSentrySDK({ token, org, project });
+  // limitToTarget: false, because otherwise the CLI limits the session to the project and refuses the call that
+  // finishes an upload, which belongs to the organization.
+  const sentry = createSentrySDK({
+    token,
+    org,
+    project,
+    limitToTarget: false,
+  });
 
   // Local, so it always runs: the bundle then carries its debug IDs whether or not anything is uploaded.
   await sentry.sourcemap.inject({ directory });
