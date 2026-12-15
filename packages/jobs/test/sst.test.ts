@@ -60,7 +60,13 @@ describe("jobsQueueInfra", () => {
     jobsQueueInfra("Jobs", { consumerTimeoutMinutes: 2 }).subscribe({ handler: "h", memory: "1024 MB" });
     expect(created[1]?.args.visibilityTimeout).toBe("12 minutes");
     expect(subscriptions).toEqual([
-      [{ handler: "h", memory: "1024 MB", timeout: "2 minutes" }, { batch: { partialResponses: true } }],
+      [{ handler: "h", memory: "1024 MB", timeout: "2 minutes" }, { batch: { partialResponses: true } }, undefined],
     ]);
+  });
+
+  it("passes resource options on to the consumer", () => {
+    const consumerOpts = { dependsOn: [] };
+    jobsQueueInfra("Jobs").subscribe({ handler: "h" }, consumerOpts);
+    expect(subscriptions[0]?.[2]).toBe(consumerOpts);
   });
 });

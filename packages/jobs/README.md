@@ -77,6 +77,9 @@ const environment = { ...shared, JOB_ADAPTER: "sqs", JOBS_QUEUE_URL: jobs.queue.
 jobs.subscribe({ handler: "app/handlers/jobs.handler", runtime: "nodejs22.x", environment, permissions });
 ```
 
+If the consumer's code needs a migrated schema, pass `{ dependsOn: [migrator.invocation] }` as `subscribe`'s second
+argument.
+
 It sets partial batch responses, a dead-letter queue and a visibility timeout six times `consumerTimeoutMinutes`
 (default 1). Everything else about the consumer is yours to pass. Whatever enqueues still needs `sqs:SendMessage` on
 the queue, and so does the role your CI deploys with need permission to manage these resources.

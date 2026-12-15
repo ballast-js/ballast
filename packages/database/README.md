@@ -15,6 +15,7 @@ this package, not a separate one.
 | `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle) and `PG_UTC_OPTIONS` |
 | `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
 | `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
+| `@ballast-js/database/sst` | `databaseMigratorInfra`, for `sst.config.ts`: the migrator function and its run on each deploy |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
 
 ## Test database
@@ -58,6 +59,24 @@ config (or pass `migrationsFolder`). To add TLS settings, pass `poolConfig` and 
 
 This package does not create the Lambda or its invocation. That wiring differs per app (environment, permissions,
 providers, CA handling) and belongs in your `sst.config.ts`.
+
+## Deploying the migrator with SST
+
+```ts
+// inside run() in sst.config.ts
+const { databaseMigratorInfra } = await import("@ballast-js/database/sst");
+const migrator = databaseMigratorInfra({
+  handler: "app/handlers/migrate.handler",
+  runtime: "nodejs22.x",
+  environment,
+});
+
+new sst.aws.React("App", { environment }, { dependsOn: [migrator.invocation] });
+```
+
+It names the resources `MigratorFn` and `MigratorInvocation`, gives the function 10 minutes, bundles the `drizzle`
+folder and runs the migrator on every deploy. **Give everything that runs the new code the same `dependsOn`**: the web
+app, queue consumers and scheduled jobs. Otherwise it can start before the schema has changed.
 
 ## Read-only database
 

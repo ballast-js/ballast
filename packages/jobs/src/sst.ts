@@ -84,11 +84,18 @@ export function jobsQueueInfra(
     /**
      * Subscribes the consumer Lambda, with the timeout the queue was sized for and partial batch responses on. Without
      * those, Lambda ignores the list of failed records and failed messages are deleted.
+     *
+     * `consumerOpts` are resource options for the consumer, such as `dependsOn` a migration so that it doesn't run new
+     * code against the old schema. It already gets the queue's provider.
      */
-    subscribe: (consumer: Omit<sst.aws.FunctionArgs, "timeout">) =>
+    subscribe: (
+      consumer: Omit<sst.aws.FunctionArgs, "timeout">,
+      consumerOpts?: ConstructorParameters<typeof sst.aws.Function>[2],
+    ) =>
       queue.subscribe(
         { ...consumer, timeout: minutes(consumerTimeoutMinutes) },
         { batch: { partialResponses: true } },
+        consumerOpts,
       ),
   };
 }

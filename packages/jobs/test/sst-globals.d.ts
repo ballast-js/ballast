@@ -9,12 +9,15 @@ declare const $app: { name: string; stage: string };
 declare namespace sst {
   namespace aws {
     type FunctionArgs = { handler: string; timeout?: string; memory?: string };
+    class Function {
+      constructor(name: string, args: FunctionArgs, opts?: object);
+    }
     class Queue {
       constructor(name: string, args?: { visibilityTimeout?: string; dlq?: unknown }, opts?: object);
       arn: string;
       url: string;
       nodes: { queue: { name: string } };
-      subscribe(subscriber: FunctionArgs, args?: { batch?: { partialResponses?: boolean } }): unknown;
+      subscribe(subscriber: FunctionArgs, args?: { batch?: { partialResponses?: boolean } }, opts?: object): unknown;
     }
   }
 }

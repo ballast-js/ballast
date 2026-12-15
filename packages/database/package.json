@@ -24,7 +24,8 @@
     "./react-router": {
       "types": "./dist/react-router.d.ts",
       "default": "./dist/react-router.js"
-    }
+    },
+    "./sst": "./src/sst.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
