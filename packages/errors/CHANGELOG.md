@@ -1,5 +1,11 @@
 # @ballast-js/errors
 
+## 0.3.0
+
+### Minor Changes
+
+- [#6](https://github.com/ballast-js/ballast/pull/6) [`5e49d61`](https://github.com/ballast-js/ballast/commit/5e49d61019e62d9a05afed100ad78452374592d0) - Add `skipRoutineErrors` to `@ballast-js/errors/react-router`, so the browser's `onError` skips the 404s and 405s the server already skips.
+
 ## 0.2.0
 
 ### Minor Changes
