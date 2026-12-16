@@ -6,6 +6,7 @@ performance stay with the tracker's own SDK, which each app initializes itself.
 | Import | What it is |
 | --- | --- |
 | `@ballast-js/errors` | `createErrorReporter`, `consoleAdapter`, `testAdapter` and the `ErrorAdapter` interface |
+| `@ballast-js/errors/react-router` | `reactRouterErrors`, the error exports for `entry.server.tsx`. `react-router` 8 |
 | `@ballast-js/errors/sentry` | `sentryAdapter`, for whichever Sentry SDK a process uses. The package depends on none |
 | `@ballast-js/errors/sentry/sourcemaps` | `uploadSourceMaps`, for build and deploy steps. Needs `@sentry/cli` 4 |
 
@@ -39,6 +40,31 @@ export const handler = errors.wrap(consumer); // report, flush, rethrow
 ```
 
 `wrap` uses Sentry's own Lambda wrapper when the SDK has one, which also reports invocations about to time out.
+
+## React Router
+
+```ts
+// app/entry.server.tsx
+import { reactRouterErrors } from "@ballast-js/errors/react-router";
+
+export const { handleError, instrumentations } = reactRouterErrors(errors);
+```
+
+Take both. React Router doesn't wait for `handleError`, and a Lambda can freeze as soon as it has a response, so a
+report queued there may never be sent. `instrumentations` wraps every request (page loads, data requests and resource
+routes) and waits for queued reports before the response is returned. Waiting in `handleRequest` isn't enough: it only
+runs for page loads.
+
+It skips abandoned requests, 404s and 405s. To say more to your tracker, pass `report`:
+
+```ts
+reactRouterErrors(errors, {
+  report: (error) => Sentry.captureException(error, { mechanism: { type: "react-router", handled: false } }),
+});
+```
+
+The wait happens after every request, for at most `flushTimeoutMs` (2 seconds). It doesn't cover an error thrown while
+a page is still streaming, after its response was returned.
 
 ## With `@ballast-js/jobs`
 

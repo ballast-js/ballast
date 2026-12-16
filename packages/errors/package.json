@@ -20,6 +20,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./react-router": {
+      "types": "./dist/react-router.d.ts",
+      "default": "./dist/react-router.js"
+    },
     "./sentry": {
       "types": "./dist/sentry.d.ts",
       "default": "./dist/sentry.js"
@@ -36,10 +40,14 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@sentry/cli": "^4.8.0"
+    "@sentry/cli": "^4.8.0",
+    "react-router": "^8.0.0"
   },
   "peerDependenciesMeta": {
     "@sentry/cli": {
+      "optional": true
+    },
+    "react-router": {
       "optional": true
     }
   },
@@ -49,6 +57,8 @@
     "@sentry/react-router": "^11.23.0",
     "@types/node": "^24",
     "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-router": "^8.5.3",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
