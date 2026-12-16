@@ -1,5 +1,11 @@
 # @ballast-js/config
 
+## 0.3.1
+
+### Patch Changes
+
+- [#10](https://github.com/ballast-js/ballast/pull/10) [`be0e4c0`](https://github.com/ballast-js/ballast/commit/be0e4c052350c1bf8a1137f92d14d79b4c85448a) - The packages now share one version number and are released together.
+
 ## 0.1.0
 
 ### Minor Changes
