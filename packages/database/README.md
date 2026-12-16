@@ -63,8 +63,10 @@ Options: `migrationsFolder` (default `./drizzle`), `casing` (default `snake_case
 // app/handlers/migrate.ts: the Lambda handler
 import { createMigratorHandler } from "@ballast-js/database/migrator";
 import { backfills } from "~/lib/backfills";
+import { env } from "~/lib/env";
 
 export const handler = createMigratorHandler({
+  connectionString: env.DATABASE_URL, // or `poolConfig`, for TLS settings and the like
   backfills,
   onProblems: (name, problems) => Sentry.captureMessage(`Backfill ${name}: ${problems.length} problem(s)`),
   onError: (name, error) => Sentry.captureException(error, { tags: { backfill: name } }),

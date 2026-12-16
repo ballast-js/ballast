@@ -62,20 +62,35 @@ export async function runBackfills(
   return results;
 }
 
-export type MigratorOptions = BackfillHooks & {
-  /**
-   * Where the migration SQL and its `meta/` live, as the function's deployment package sees it. Defaults to
-   * `./drizzle`: copy the repo's drizzle folder next to the handler in the deploy config.
-   */
-  migrationsFolder?: string;
-  /**
-   * Connection settings for the migration's own pool. Defaults to `process.env.DATABASE_URL` in a UTC session with one
-   * connection. Pass your own to add TLS settings (a pinned CA, say); keep `PG_UTC_OPTIONS` in it.
-   */
-  poolConfig?: PoolConfig | (() => PoolConfig);
-  /** Data backfills to run after the SQL, in order, before the migrator returns (so before the web function goes live). */
-  backfills?: Backfills;
-};
+/** How the migrator reaches the database: one of these two, never both. */
+export type MigratorConnection =
+  | {
+      /**
+       * Where to migrate, from wherever the app keeps it. The migration's pool gets a UTC session and one connection. A
+       * function is read each time the handler runs.
+       */
+      connectionString: string | (() => string);
+      poolConfig?: never;
+    }
+  | {
+      /**
+       * Connection settings for the migration's own pool, instead of `connectionString`: to add TLS settings (a pinned
+       * CA, say), for example. Keep `PG_UTC_OPTIONS` in it.
+       */
+      poolConfig: PoolConfig | (() => PoolConfig);
+      connectionString?: never;
+    };
+
+export type MigratorOptions = BackfillHooks &
+  MigratorConnection & {
+    /**
+     * Where the migration SQL and its `meta/` live, as the function's deployment package sees it. Defaults to
+     * `./drizzle`: copy the repo's drizzle folder next to the handler in the deploy config.
+     */
+    migrationsFolder?: string;
+    /** Data backfills to run after the SQL, in order, before the migrator returns (so before the web function goes live). */
+    backfills?: Backfills;
+  };
 
 export type MigratorResult = { success: true; backfills: BackfillResults };
 
@@ -88,16 +103,19 @@ export type MigratorResult = { success: true; backfills: BackfillResults };
  * reported, not fatal.
  */
 export function createMigratorHandler(
-  options: MigratorOptions = {},
+  options: MigratorOptions,
 ): () => Promise<MigratorResult> {
   const { migrationsFolder = "./drizzle", backfills = [], ...rest } = options;
 
   function resolvePoolConfig(): PoolConfig {
-    if (typeof options.poolConfig === "function") return options.poolConfig();
-    if (options.poolConfig) return options.poolConfig;
-    const connectionString = process.env["DATABASE_URL"];
+    if (options.poolConfig !== undefined) {
+      return typeof options.poolConfig === "function" ? options.poolConfig() : options.poolConfig;
+    }
+    const connectionString =
+      typeof options.connectionString === "function" ? options.connectionString() : options.connectionString;
+    // Without this, pg would quietly connect to whatever its PG* variables and defaults point at
     if (!connectionString) {
-      throw new Error("DATABASE_URL must be set for the migrator");
+      throw new Error("The migrator's connectionString is empty");
     }
     return { connectionString, ...PG_UTC_OPTIONS, max: 1 };
   }

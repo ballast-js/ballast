@@ -122,13 +122,15 @@ describe("createMigratorHandler", () => {
     expect(onError).toHaveBeenCalled();
   });
 
-  it("explains a missing DATABASE_URL when no pool config is given", async () => {
-    const saved = process.env["DATABASE_URL"];
-    delete process.env["DATABASE_URL"];
-    try {
-      await expect(createMigratorHandler({ migrationsFolder })()).rejects.toThrow(/DATABASE_URL/);
-    } finally {
-      if (saved !== undefined) process.env["DATABASE_URL"] = saved;
-    }
+  it("migrates the database named by connectionString", async () => {
+    await createMigratorHandler({ migrationsFolder, connectionString: () => scratchUrl.toString() })();
+    const { rows } = await withScratch((c) => c.query(`SELECT name FROM widgets`));
+    expect(rows).toEqual([]);
+  });
+
+  it("refuses an empty connectionString rather than using pg's defaults", async () => {
+    await expect(createMigratorHandler({ migrationsFolder, connectionString: "" })()).rejects.toThrow(
+      /connectionString is empty/,
+    );
   });
 });
