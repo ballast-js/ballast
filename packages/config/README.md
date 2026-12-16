@@ -1,0 +1,79 @@
+# @ballast-js/config
+
+Declare each setting once. Runtime validation, and the SST secrets, links and environment, all come from that
+declaration.
+
+| Import | What it is |
+| --- | --- |
+| `@ballast-js/config` | `defineConfig`, `secret`, `deployed`, `variable` and `parseEnv` |
+| `@ballast-js/config/env` | `loadEnv`, for the running app. `sst` 4 |
+| `@ballast-js/config/sst` | `configInfra`, for `sst.config.ts` |
+
+Needs `zod` 4.
+
+## Declare
+
+```ts
+// app/config/manifest.ts — imports nothing from the app, because sst.config.ts loads it too
+import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
+
+export const manifest = defineConfig({
+  DATABASE_URL: secret(),
+  STRIPE_SECRET_KEY: secret().optionalLocally(),
+  LISTMONK_API_KEY: secret().optional(),
+  JOBS_QUEUE_URL: deployed().optionalLocally(),
+  EMAIL_OVERRIDE_RECIPIENT: variable().optional(),
+});
+```
+
+| Kind | A deploy |
+| --- | --- |
+| `secret` | creates an `sst.Secret` of the same name |
+| `deployed` | needs a value from `sst.config.ts` |
+| `variable` | passes on a value if it's given one |
+
+`.optional()` means not needed anywhere. `.optionalLocally()` means needed for a deploy, but not to run locally or in
+tests. Each builder takes a Zod schema; the default is a string. An empty string counts as unset.
+
+## Load
+
+```ts
+// app/env.ts
+import { loadEnv } from "@ballast-js/config/env";
+import { manifest } from "./config/manifest";
+
+export const env = loadEnv(manifest);
+```
+
+A linked secret wins over `process.env`. With nothing linked, as in local development and tests, everything comes from
+`process.env`, so `.env` files work without `sst dev`. Code that reads a secret straight from `process.env` won't find
+it once deployed: read `env` instead.
+
+In Lambda, `loadEnv` also fails if a secret that a deploy requires has no value, which means the function wasn't given
+`links`. Otherwise one marked `.optionalLocally()` would be silently `undefined`.
+
+## Deploy
+
+```ts
+// sst.config.ts, inside run()
+const { configInfra } = await import("@ballast-js/config/sst");
+const { manifest } = await import("./app/config/manifest");
+const { links, environment } = configInfra(manifest, { JOBS_QUEUE_URL: queue.url });
+new sst.aws.Function("Worker", { handler, link: links, environment });
+```
+
+Every function that loads the manifest's values needs both `links` and `environment`.
+
+**For a website component (`sst.aws.React` and the like), link the secrets to its server function only.** Linking them
+to the component also puts their values in the build command's environment, where `sst diff` prints them:
+
+```ts
+new sst.aws.React("Site", {
+  environment,
+  transform: {
+    server(args) {
+      args.link = $resolve([args.link]).apply(([link]) => [...(link ?? []), ...links]);
+    },
+  },
+});
+```
