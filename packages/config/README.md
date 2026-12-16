@@ -77,3 +77,20 @@ new sst.aws.React("Site", {
   },
 });
 ```
+
+## React Router prerendering
+
+React Router prerenders pages by running the server build, so a build without the secrets fails to load the settings. An
+app that prerenders imports `loadEnv` from the React Router entry instead:
+
+```ts
+import { loadEnv } from "@ballast-js/config/react-router";
+
+export const env = loadEnv(manifest);
+```
+
+While prerendering, each required secret with no value gets the stand-in `not-given-to-the-build`. At any other time it
+is the ordinary `loadEnv`. A secret whose schema would reject that text still needs a value at build time.
+
+**Nothing prerendered may read a secret.** Nothing checks this: a page that does is built from the stand-in, or from
+nothing for an optional secret. Render such a page on request instead.

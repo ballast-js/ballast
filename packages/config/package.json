@@ -24,6 +24,10 @@
       "types": "./dist/env.d.ts",
       "default": "./dist/env.js"
     },
+    "./react-router": {
+      "types": "./dist/react-router.d.ts",
+      "default": "./dist/react-router.js"
+    },
     "./sst": "./src/sst.ts"
   },
   "scripts": {
