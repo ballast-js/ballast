@@ -1,6 +1,6 @@
 # Releasing
 
-Packages are versioned independently with [Changesets](https://github.com/changesets/changesets) and published to npm
+Packages share one version (see below), are versioned with [Changesets](https://github.com/changesets/changesets) and published to npm
 by `.github/workflows/release.yml`.
 
 ## Making a change
