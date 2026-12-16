@@ -36,6 +36,15 @@ Everything is `0.x` on purpose: the APIs will still change. While it is, use `mi
 for everything else. Don't choose `major` until the decision to go 1.0 has been made, since Changesets would take the
 package straight to 1.0.0.
 
+## One version for every package
+
+All the packages are in a Changesets [`fixed`](https://github.com/changesets/changesets/blob/main/docs/fixed-packages.md)
+group, as Rails versions its gems: a release of any one releases them all, at the same number, whether or not the others
+changed. Name only the packages that did change in your changeset.
+
+Before 1.0, `^0.3.0` doesn't accept 0.4.0, so after a minor release an app updates all its `@ballast-js/*` ranges
+together.
+
 ## A new package
 
 npm only lets you configure trusted publishing for a package that already exists, so its first version is published
