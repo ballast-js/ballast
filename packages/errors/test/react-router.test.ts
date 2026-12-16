@@ -2,7 +2,10 @@ import { createRequestHandler, type ServerBuild } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createErrorReporter, testAdapter } from "../src/index.js";
-import { reactRouterErrors, type ReactRouterErrorsOptions } from "../src/react-router.js";
+import {
+  reactRouterErrors,
+  skipRoutineErrors,
+  type ReactRouterErrorsOptions } from "../src/react-router.js";
 
 const failing = () => {
   throw new Error("boom");
@@ -99,5 +102,34 @@ describe("reactRouterErrors", () => {
     );
 
     expect(response.status).toBe(500);
+  });
+});
+
+describe("skipRoutineErrors", () => {
+  const response = (status: number) => ({ status, statusText: "", internal: true, data: null });
+
+  it("passes an error on, with everything that came with it", () => {
+    const report = vi.fn();
+    const error = new Error("boom");
+
+    skipRoutineErrors(report)(error, { pattern: "/page" });
+
+    expect(report).toHaveBeenCalledWith(error, { pattern: "/page" });
+  });
+
+  it.each([404, 405])("skips a %i", (status) => {
+    const report = vi.fn();
+
+    skipRoutineErrors(report)(response(status));
+
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("passes on other error responses", () => {
+    const report = vi.fn();
+
+    skipRoutineErrors(report)(response(500));
+
+    expect(report).toHaveBeenCalledOnce();
   });
 });

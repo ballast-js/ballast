@@ -12,6 +12,29 @@ export type ReactRouterErrorsOptions = {
   flushTimeoutMs?: number;
 };
 
+/** Requests for things that aren't there (404, or 405 for the wrong method) aren't bugs */
+function isRoutine(error: unknown): boolean {
+  return (
+    isRouteErrorResponse(error) &&
+    (error.status === 404 || error.status === 405)
+  );
+}
+
+/**
+ * Wraps a tracker's handler for the browser's `onError`, so that it skips what `reactRouterErrors` skips on the server:
+ *
+ * ```tsx
+ * <HydratedRouter onError={skipRoutineErrors(sentryOnError)} />
+ * ```
+ */
+export function skipRoutineErrors<TArgs extends unknown[]>(
+  report: (error: unknown, ...args: TArgs) => void,
+): (error: unknown, ...args: TArgs) => void {
+  return (error, ...args) => {
+    if (!isRoutine(error)) report(error, ...args);
+  };
+}
+
 export type ReactRouterErrors = {
   handleError: (error: unknown, args: { request: Request }) => void;
   instrumentations: ServerInstrumentation[];
@@ -37,14 +60,8 @@ export function reactRouterErrors(
 
   return {
     handleError(error, args) {
-      // Abandoned requests, and requests for things that aren't there (404, or 405 for the wrong method), aren't bugs
-      if (args.request.signal.aborted) return;
-      if (
-        isRouteErrorResponse(error) &&
-        (error.status === 404 || error.status === 405)
-      ) {
-        return;
-      }
+      // Neither are abandoned requests
+      if (args.request.signal.aborted || isRoutine(error)) return;
 
       console.error(error);
       try {
