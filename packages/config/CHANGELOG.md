@@ -1,5 +1,12 @@
 # @ballast-js/config
 
+## 0.4.1
+
+### Patch Changes
+
+- [#14](https://github.com/ballast-js/ballast/pull/14) [`07471ad`](https://github.com/ballast-js/ballast/commit/07471ad4b72c4e145a28374e0adb1492927142e0) - Add `@ballast-js/config/react-router`, whose `loadEnv` lets React Router prerender pages in a build that isn't given the
+  secrets.
+
 ## 0.4.0
 
 No changes in this release.
