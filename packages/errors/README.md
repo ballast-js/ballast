@@ -63,6 +63,16 @@ reactRouterErrors(errors, {
 });
 ```
 
+In the browser, `skipRoutineErrors` applies the same rule to a tracker's own handler. Pass it in
+`entry.client.tsx`, or errors caught by error boundaries are never reported:
+
+```tsx
+import { skipRoutineErrors } from "@ballast-js/errors/react-router";
+import { sentryOnError } from "@sentry/react-router";
+
+<HydratedRouter onError={skipRoutineErrors(sentryOnError)} />
+```
+
 The wait happens after every request, for at most `flushTimeoutMs` (2 seconds). It doesn't cover an error thrown while
 a page is still streaming, after its response was returned.
 
