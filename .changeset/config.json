@@ -5,7 +5,7 @@
     { "repo": "ballast-js/ballast" }
   ],
   "commit": false,
-  "fixed": [],
+  "fixed": [["@ballast-js/*"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
