@@ -1,5 +1,11 @@
 # @ballast-js/errors
 
+## 0.2.0
+
+### Minor Changes
+
+- [`332b302`](https://github.com/ballast-js/ballast/commit/332b302cb60d2d2edd099bf614ab51ae62ed2a43) - Add `@ballast-js/errors/react-router`: `reactRouterErrors` gives `entry.server.tsx` its `handleError` and `instrumentations`, so that reports are sent before a Lambda can freeze, for every kind of request.
+
 ## 0.1.3
 
 ### Patch Changes
