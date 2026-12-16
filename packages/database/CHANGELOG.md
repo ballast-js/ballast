@@ -1,5 +1,12 @@
 # @ballast-js/database
 
+## 0.4.0
+
+### Minor Changes
+
+- [#12](https://github.com/ballast-js/ballast/pull/12) [`0ed5b7e`](https://github.com/ballast-js/ballast/commit/0ed5b7e7a688cf675386b1c87b0a5c23659d7b25) - **Breaking:** `createMigratorHandler` no longer reads `process.env.DATABASE_URL`. Pass `connectionString` (or
+  `poolConfig`, as before): `createMigratorHandler({ connectionString: env.DATABASE_URL })`.
+
 ## 0.3.1
 
 ### Patch Changes
