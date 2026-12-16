@@ -1,7 +1,7 @@
 # @ballast-js/database
 
-Postgres and Drizzle plumbing that three apps had each written by hand: a transactional test database, a deploy-time
-migrator that runs data backfills, and a read-only database type and context.
+Postgres and Drizzle plumbing that apps had each written by hand: a transactional test database, a deploy-time
+migrator that runs data backfills, a read-only database type and context, and advisory locks.
 
 Peer dependencies: `drizzle-orm` ^0.45, `pg` ^8. `react-router` is optional, needed only for `/react-router`.
 
@@ -12,11 +12,30 @@ this package, not a separate one.
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle) and `PG_UTC_OPTIONS` |
+| `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle), `PG_UTC_OPTIONS`, and `withAdvisoryLock` and `lockAdvisory` |
 | `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
 | `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
 | `@ballast-js/database/sst` | `databaseMigratorInfra`, for `sst.config.ts`: the migrator function and its run on each deploy |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
+
+## Advisory locks
+
+For a change that reads before it writes, where two running at once would read the same thing: appending to an ordered
+list, or claiming the last spot.
+
+```ts
+import { lockAdvisory, withAdvisoryLock } from "@ballast-js/database";
+
+await withAdvisoryLock(db, `project_files:${projectId}`, async (tx) => {
+  // read the highest position, insert one more
+});
+
+// or, inside a transaction you already have
+await lockAdvisory(tx, `tier_capacity:${eventId}:${tierId}`);
+```
+
+The lock lasts until the transaction ends, so inside a larger one it is held until that commits. It only excludes code
+that asks for the same key, and every user of the database shares the keys, so name what each one is for.
 
 ## Test database
 
