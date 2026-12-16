@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/database",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Postgres and Drizzle plumbing shared across Ballast apps: a transactional test database, a deploy-time migrator with backfills, and a read-only database context.",
   "type": "module",
   "license": "MIT",
