@@ -1,5 +1,16 @@
 # @ballast-js/app
 
+## 0.6.1
+
+### Patch Changes
+
+- [#36](https://github.com/ballast-js/ballast/pull/36) [`e9d09de`](https://github.com/ballast-js/ballast/commit/e9d09deccc1d0c3e74843344c484550f903bb14a) - Name a page request after the full pattern of the routes it matched when `tracing` is on. Sentry's wrapper of the request handler renamed a page's request to the last matched route's own `path`, so a nested route's page showed up as `GET /shifts` while the data requests that follow it were `GET /schedules/:scheduleId/shifts`. Both now have the full name. `appServer`'s `tracing` now also needs `getActiveSpan`, `getRootSpan`, `updateSpanName` and `getCurrentScope` from the SDK, which `@sentry/react-router` has.
+- Updated dependencies []:
+  - @ballast-js/config@0.6.1
+  - @ballast-js/database@0.6.1
+  - @ballast-js/errors@0.6.1
+  - @ballast-js/jobs@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
