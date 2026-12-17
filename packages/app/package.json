@@ -32,11 +32,13 @@
     "typecheck": "tsc -p tsconfig.build.json --noEmit && tsc --noEmit",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@ballast-js/jobs": "workspace:^"
+  },
   "peerDependencies": {
     "@ballast-js/config": "workspace:^",
     "@ballast-js/database": "workspace:^",
     "@ballast-js/errors": "workspace:^",
-    "@ballast-js/jobs": "workspace:^",
     "@react-router/node": "^8.0.0",
     "isbot": "^5.0.0",
     "react": "^19.0.0",
@@ -46,9 +48,6 @@
   },
   "peerDependenciesMeta": {
     "@ballast-js/errors": {
-      "optional": true
-    },
-    "@ballast-js/jobs": {
       "optional": true
     },
     "@react-router/node": {
@@ -74,7 +73,6 @@
     "@ballast-js/config": "workspace:^",
     "@ballast-js/database": "workspace:^",
     "@ballast-js/errors": "workspace:^",
-    "@ballast-js/jobs": "workspace:^",
     "@react-router/node": "^8.5.4",
     "@sentry/react-router": "^11.23.0",
     "@types/node": "^24",
