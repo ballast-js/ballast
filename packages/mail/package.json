@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/mail",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "description": "A nodemailer transport for Ballast apps: local SMTP or SES, a catch-all recipient for staging, and React Email.",
   "type": "module",
   "license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/config",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "description": "Declare an app's settings once: runtime validation, and the SST secrets, links and environment, all come from one manifest.",
   "type": "module",
   "license": "MIT",
