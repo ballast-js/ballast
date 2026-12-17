@@ -1,0 +1,94 @@
+{
+  "name": "@ballast-js/app",
+  "version": "0.4.3",
+  "description": "Wires the Ballast packages together for an app: one call in sst.config.ts creates the migrator, web app, jobs and sweeps, and applies the rules that tie them together.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ballast-js/ballast.git",
+    "directory": "packages/app"
+  },
+  "homepage": "https://github.com/ballast-js/ballast/tree/main/packages/app#readme",
+  "bugs": "https://github.com/ballast-js/ballast/issues",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    "./sst": "./src/sst.ts",
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "yarn build",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@ballast-js/config": "workspace:^",
+    "@ballast-js/database": "workspace:^",
+    "@ballast-js/errors": "workspace:^",
+    "@ballast-js/jobs": "workspace:^",
+    "@react-router/node": "^8.0.0",
+    "isbot": "^5.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router": "^8.0.0",
+    "sst": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@ballast-js/errors": {
+      "optional": true
+    },
+    "@ballast-js/jobs": {
+      "optional": true
+    },
+    "@react-router/node": {
+      "optional": true
+    },
+    "isbot": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "react-router": {
+      "optional": true
+    },
+    "sst": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ballast-js/config": "workspace:^",
+    "@ballast-js/database": "workspace:^",
+    "@ballast-js/errors": "workspace:^",
+    "@ballast-js/jobs": "workspace:^",
+    "@react-router/node": "^8.5.4",
+    "@sentry/react-router": "^11.23.0",
+    "@types/node": "^24",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "isbot": "^5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
