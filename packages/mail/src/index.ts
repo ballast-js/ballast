@@ -1,10 +1,39 @@
-import { createTransport, type SendMailOptions, type Transporter } from "nodemailer";
+import { createTransport, type SendMailOptions, type SentMessageInfo, type Transporter } from "nodemailer";
+
+/** How mail leaves when there's no SMTP server: a function that makes the nodemailer transport. `sesDelivery()` from `@ballast-js/mail/ses` is one. */
+export type MailAdapter = () => Transporter;
+
+export type TestMailAdapter = MailAdapter & {
+  /** Every message sent so far, in order, as it would have left (after any `overrideRecipient`) */
+  sent: SendMailOptions[];
+};
+
+/** Keeps messages for a test to look at, sending nothing */
+export function testAdapter(): TestMailAdapter {
+  const sent: SendMailOptions[] = [];
+  const transport = createTransport<SentMessageInfo>({
+    name: "ballast-test",
+    version: "1",
+    send: (mail, callback) => {
+      sent.push(mail.data);
+      callback(null, {
+        messageId: `test-${sent.length}`,
+        envelope: { from: false, to: [] },
+        accepted: [],
+        rejected: [],
+        pending: [],
+        response: "kept by testAdapter",
+      });
+    },
+  });
+  return Object.assign(() => transport, { sent });
+}
 
 export type MailTransportConfig = {
   /** An SMTP server, which wins over `delivery`. Local development points it at a catcher such as Mailpit. */
   smtpUrl?: string;
   /** How to send when there's no `smtpUrl`, such as `sesDelivery()` from `@ballast-js/mail/ses` */
-  delivery?: () => Transporter;
+  delivery?: MailAdapter;
   /** Send every message here instead, with the intended recipients in the subject. For staging. */
   overrideRecipient?: string;
 };
