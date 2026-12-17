@@ -1,5 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "noEmit": true, "types": ["node"] },
+  // The work claims tests came from an app without noUncheckedIndexedAccess; `typecheck` checks src with it, via tsconfig.build.json
+  "compilerOptions": { "noEmit": true, "types": ["node"], "noUncheckedIndexedAccess": false },
   "include": ["src", "test"]
 }

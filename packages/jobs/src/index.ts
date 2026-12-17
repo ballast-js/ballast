@@ -186,3 +186,5 @@ export function createJobQueue<TContext>(
 
   return { defineJob, dispatchJob, startBatch, assertUniqueNames };
 }
+
+export { processTracked, type WorkTracker } from "./tracking.js";

@@ -136,3 +136,34 @@ The queue and its consumer need:
 - A dead-letter queue, with an alarm on it.
 - A visibility timeout about six times the consumer's timeout, so a slow job isn't redelivered while still running.
 - `sqs:SendMessage` on the queue for whatever enqueues.
+
+## Work claims
+
+A unit of work with a side effect that can't be repeated (an email) needs to be claimed before it's acted on, so two
+overlapping runs, or a retry, don't do it twice. `processTracked` runs the lifecycle (recover, claim, act, finish) over a
+`WorkTracker`, and `createWorkClaims` from `@ballast-js/jobs/claims` is a tracker that keeps its progress in a
+`work_claims` table, in your own schema:
+
+```ts
+import { createWorkClaims, workClaimsTable } from "@ballast-js/jobs/claims";
+
+export const workClaims = workClaimsTable(); // in your schema, then generate a migration
+
+export const { processClaimed, pruneCompletedWork, findStuckWork } = createWorkClaims({ db, table: workClaims });
+
+await processClaimed({
+  scope: "expire-reminders",
+  items: ads,
+  keyOf: (ad) => `${ad.id}:${ad.expiresAt.toISOString()}`, // what makes it "this time"
+  act: (ad) => sendReminder(ad),
+  now,
+  leaseMs: 30 * 60_000, // retried if a run dies; null for at most once
+});
+```
+
+An item another run holds, or has finished, is skipped. If `act` throws, the claim is given up so the next run retries it,
+and every failure is reported together in an `AggregateError`. `keepWhenDone: false` makes it a lock instead of a record.
+Run `pruneCompletedWork(olderThan)` daily, and report `findStuckWork(5)` to your error tracker: it lists units whose runs
+keep dying.
+
+Needs `drizzle-orm` and a Postgres database.
