@@ -1,0 +1,69 @@
+{
+  "name": "@ballast-js/mail",
+  "version": "0.4.1",
+  "description": "A nodemailer transport for Ballast apps: local SMTP or SES, a catch-all recipient for staging, and React Email.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ballast-js/ballast.git",
+    "directory": "packages/mail"
+  },
+  "homepage": "https://github.com/ballast-js/ballast/tree/main/packages/mail#readme",
+  "bugs": "https://github.com/ballast-js/ballast/issues",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./ses": {
+      "types": "./dist/ses.d.ts",
+      "default": "./dist/ses.js"
+    },
+    "./react-email": {
+      "types": "./dist/react-email.d.ts",
+      "default": "./dist/react-email.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "yarn build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@aws-sdk/client-sesv2": "^3.0.0",
+    "@react-email/render": "^2.0.0",
+    "nodemailer": "^10.0.0",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@aws-sdk/client-sesv2": {
+      "optional": true
+    },
+    "@react-email/render": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@aws-sdk/client-sesv2": "^3.1185.0",
+    "@react-email/render": "^2.3.1",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "nodemailer": "^10.6.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
