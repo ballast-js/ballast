@@ -52,24 +52,32 @@ export default defineConfig({ plugins: [appVite(), reactRouter(), sentryReactRou
 // app/entry.server.tsx
 const server = appServer({
   errors,
-  sentry: { sdk: Sentry, init: env.SENTRY_DSN ? { dsn: env.SENTRY_DSN, tracesSampleRate: 1 } : undefined },
+  sentry: {
+    sdk: Sentry,
+    init: env.SENTRY_DSN ? { dsn: env.SENTRY_DSN, tracesSampleRate: 1 } : undefined,
+    tracing: true, // see Tracing below
+  },
 });
 export const { handleError, instrumentations, streamTimeout } = server; // React Router reads these by name
 export default server.handleRequest;
 
 // app/entry.client.tsx
-appClient({ sentry: { sdk: Sentry, env: import.meta.env } }).hydrate();
+appClient({ sentry: { sdk: Sentry, env: import.meta.env, tracing: true } }).hydrate();
 ```
 
 `appServer` starts Sentry (when given `init`), reports what React Router catches as unhandled, holds each response until the report is sent, and provides React Router's streaming `handleRequest`. `appClient` starts Sentry from the `VITE_SENTRY_*` settings that `appInfra`'s `sentry.browserDsn` builds into the bundle, skips routine errors (404s) and hydrates. The Sentry SDK is the app's own, passed in, so there is one instance. They need `react`, `react-dom`, `react-router`, `@react-router/node` and `isbot`, which an app has already.
 
 ### Tracing
 
-Off by default, because it sends Sentry a transaction per request. Turn it on in both entry points:
+The recommended setup is tracing on in both entry points (as above) and `appVite()` in `vite.config.ts`. Together they give you, in Sentry:
 
-```tsx
-appServer({ errors, sentry: { sdk: Sentry, init: { dsn, tracesSampleRate: 0.2 }, tracing: true } });
-appClient({ sentry: { sdk: Sentry, env: import.meta.env, tracing: { tracesSampleRate: 0.2 } } }).hydrate();
-```
+- a trace per request, with the page load, the server's loaders, actions and middleware, and the browser's later data requests all linked: a client-side navigation continues the browser's trace on the server
+- every database query under the loader or middleware that ran it, with its statement (parameterized: `$1`, not the values) and the time spent connecting
 
-Server side it adds Sentry's React Router instrumentation (loader, action and middleware spans), pipes the page through the trace meta tag transformer so the browser continues the server's trace, wraps the request handler, and starts each request on a trace of its own in its own scope (a Lambda handler doesn't, so without it every request in a warm Lambda shares one trace ID), continuing the trace of a request that arrives with `sentry-trace` and `baggage` headers. Browser side it adds `reactRouterTracingIntegration` and the matching client instrumentation. It uses React Router's instrumentation API, not Node's HTTP hooks (which a Lambda doesn't go through), so there's no `instrument.server.mjs`: `appServer` starts Sentry when the entry module loads. Errors in loaders and actions are reported by `handleError` and `onError` only, so Sentry's own error capture is turned off to avoid reporting them twice. Replay and other browser integrations go in `init.integrations`.
+Rotator runs this in production on a Lambda. Without `appVite()` everything but the database spans still works.
+
+Pick how many transactions to send with `tracesSampleRate` in `init` (server) and `tracing: { tracesSampleRate }` (browser; `true` is 1.0). Every request is a transaction, so lower it for a busy app. It's off unless set, so an app that wants no transactions leaves `tracing` out.
+
+What it does: server side it adds Sentry's React Router instrumentation (loader, action and middleware spans), pipes the page through the trace meta tag transformer so the browser continues the server's trace, wraps the request handler, and starts each request on a trace of its own in its own scope (a Lambda handler doesn't, so without it every request in a warm Lambda shares one trace ID), continuing the trace of a request that arrives with `sentry-trace` and `baggage` headers. Browser side it adds `reactRouterTracingIntegration` and the matching client instrumentation. It uses React Router's instrumentation API, not Node's HTTP hooks (which a Lambda doesn't go through), so there's no `instrument.server.mjs` and no `--import`: `appServer` starts Sentry when the entry module loads. Errors in loaders and actions are reported by `handleError` and `onError` only, so Sentry's own error capture is turned off to avoid reporting them twice. Replay and other browser integrations go in `init.integrations`.
+
+What Sentry collects is the app's choice, and by default it is a lot: Sentry 11 collects more than 10 did, including the bound parameters and returned data of database queries (`dataCollection.databaseQueryData` defaults to `true`; the statement itself is always parameterized). Set `dataCollection` in `init` to keep personal data out of spans and events, for example `databaseQueryData: false`, `httpBodies: []` and `cookies: false`, as Rotator does.
