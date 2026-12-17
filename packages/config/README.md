@@ -94,3 +94,22 @@ is the ordinary `loadEnv`. A secret whose schema would reject that text still ne
 
 **Nothing prerendered may read a secret.** Nothing checks this: a page that does is built from the stand-in, or from
 nothing for an optional secret. Render such a page on request instead.
+
+## Console
+
+A REPL with a stage's secrets loaded, like `rails console`. In `scripts/console.ts`:
+
+```ts
+import { openConsole } from "@ballast-js/config/console";
+import { manifest } from "../app/config/manifest";
+
+process.exit(await openConsole(manifest, { hints: [`const { db } = await import("~/lib/db")`] }));
+```
+
+```sh
+yarn sst shell --stage staging -- yarn tsx scripts/console.ts
+```
+
+It loads the manifest's secrets that have a value into the environment, asks you to type the stage's name before opening
+`production` (change that with `confirmStages`), and runs `yarn tsx` (change that with `command`). Run it outside
+`sst shell` and it refuses.
