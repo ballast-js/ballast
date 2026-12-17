@@ -1,0 +1,81 @@
+import * as Sentry from "@sentry/react-router";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { appServer } from "../src/server.js";
+
+// These run the real Sentry SDK, since what matters is how its scopes and traces behave across requests.
+
+const envelopes: any[] = [];
+let instrumentations: ReturnType<typeof appServer>["instrumentations"];
+
+beforeAll(() => {
+  const errors = { use() {}, report() {}, flush: async () => {} };
+  ({ instrumentations } = appServer({
+    errors: errors as never,
+    sentry: {
+      sdk: Sentry,
+      tracing: true,
+      init: {
+        dsn: "https://key@o1.ingest.sentry.io/1",
+        tracesSampleRate: 1,
+        transport: () => ({
+          send: async (envelope: unknown) => {
+            envelopes.push(envelope);
+            return {};
+          },
+          flush: async () => true,
+        }),
+      },
+    },
+  }));
+});
+
+/** Runs a request through the instrumentations in order, outermost first, as React Router does */
+async function handle(url: string, headers: Record<string, string> = {}, inside?: () => void) {
+  const hooks: ((next: () => Promise<unknown>, info: unknown) => Promise<void>)[] = [];
+  for (const instrumentation of instrumentations) {
+    instrumentation.handler!({ instrument: (hooked: any) => hooked.request && hooks.push(hooked.request) } as never);
+  }
+  const info = { request: new Request(url, { headers }) };
+  const innermost = async () => {
+    inside?.();
+    return { status: "success" as const };
+  };
+  await hooks.reduceRight((next, hook) => () => hook(next, info) as Promise<never>, innermost)();
+}
+
+/** The trace each request's segment span was sent under, by path */
+async function sentTraces() {
+  await Sentry.flush(1000);
+  const spans = envelopes.flatMap((envelope) => envelope[1].flatMap((item: any) => item[1].items ?? []));
+  return Object.fromEntries(
+    spans.filter((span: any) => span.is_segment).map((span: any) => [span.attributes["url.path"].value, span.trace_id]),
+  );
+}
+
+describe("tracing", () => {
+  it("starts each request on a trace of its own", async () => {
+    await handle("https://example.test/first");
+    await handle("https://example.test/second");
+    const traces = await sentTraces();
+    expect(traces["/first"]).toMatch(/^[0-9a-f]{32}$/);
+    expect(traces["/second"]).toMatch(/^[0-9a-f]{32}$/);
+    expect(traces["/first"]).not.toBe(traces["/second"]);
+  });
+
+  it("continues the trace a request arrives with", async () => {
+    const traceId = "0123456789abcdef0123456789abcdef";
+    await handle("https://example.test/continued", {
+      "sentry-trace": `${traceId}-89c8651786263c89-1`,
+      baggage: `sentry-trace_id=${traceId},sentry-sampled=true,sentry-public_key=key`,
+    });
+    expect((await sentTraces())["/continued"]).toBe(traceId);
+  });
+
+  it("keeps what one request records out of the next", async () => {
+    await handle("https://example.test/tagged", {}, () => Sentry.getIsolationScope().setTag("only", "this request"));
+    let seen: unknown;
+    await handle("https://example.test/untagged", {}, () => (seen = Sentry.getIsolationScope().getScopeData().tags["only"]));
+    expect(seen).toBeUndefined();
+  });
+});

@@ -113,6 +113,12 @@ describe("tracing", () => {
       wrapped,
       sdk: {
         ...sdk,
+        withIsolationScope<T>(callback: () => T) {
+          return callback();
+        },
+        continueTrace<T>(_options: unknown, callback: () => T) {
+          return callback();
+        },
         createSentryServerInstrumentation: vi.fn(() => serverInstrumentation),
         getMetaTagTransformer: vi.fn((body: PassThrough) => {
           const transform = new Transform({
@@ -131,11 +137,11 @@ describe("tracing", () => {
     };
   }
 
-  it("adds Sentry's instrumentation after the wait for reports, without reporting errors twice", () => {
+  it("adds Sentry's instrumentation after the wait for reports and each request's own trace, without reporting errors twice", () => {
     const { sdk, errors, serverInstrumentation } = tracingSdk();
     const { instrumentations } = appServer({ errors: errors as never, sentry: { sdk, tracing: true } });
-    expect(instrumentations).toHaveLength(2);
-    expect(instrumentations[1]).toBe(serverInstrumentation);
+    expect(instrumentations).toHaveLength(3);
+    expect(instrumentations[2]).toBe(serverInstrumentation);
     expect(sdk.createSentryServerInstrumentation).toHaveBeenCalledWith({ captureErrors: false });
   });
 
