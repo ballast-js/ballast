@@ -545,14 +545,18 @@ __metadata:
     "@ballast-js/jobs": "workspace:^"
     "@react-router/node": "npm:^8.5.4"
     "@sentry/react-router": "npm:^11.23.0"
+    "@sentry/server-utils": "npm:^11.23.0"
     "@types/node": "npm:^24"
     "@types/react": "npm:^19.3.4"
     "@types/react-dom": "npm:^19.3.0"
+    drizzle-orm: "npm:^0.45.4"
     isbot: "npm:^5"
+    pg: "npm:^8.23.1"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
     react-router: "npm:^8.5.4"
     typescript: "npm:^7.0.2"
+    vite: "npm:^8.4.1"
     vitest: "npm:^5.1.2"
     zod: "npm:^4.0.0"
   peerDependencies:
@@ -565,6 +569,7 @@ __metadata:
     react-dom: ^19.0.0
     react-router: ^8.0.0
     sst: ^4.0.0
+    vite: ^8.0.0
   peerDependenciesMeta:
     "@ballast-js/errors":
       optional: true
@@ -579,6 +584,8 @@ __metadata:
     react-router:
       optional: true
     sst:
+      optional: true
+    vite:
       optional: true
   languageName: unknown
   linkType: soft
@@ -2375,7 +2382,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@sentry/server-utils@npm:11.27.0":
+"@sentry/server-utils@npm:11.27.0, @sentry/server-utils@npm:^11.23.0":
   version: 11.27.0
   resolution: "@sentry/server-utils@npm:11.27.0"
   dependencies:
