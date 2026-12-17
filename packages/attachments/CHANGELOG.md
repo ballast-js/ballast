@@ -1,5 +1,13 @@
 # @ballast-js/attachments
 
+## 0.4.3
+
+### Patch Changes
+
+- [#22](https://github.com/ballast-js/ballast/pull/22) [`849d5ed`](https://github.com/ballast-js/ballast/commit/849d5ed51daf97de2408db73e5f3483e9ee2c7c5) - Take downloads: `contentTypes: "any"`, a `download` option that signs the file's real name into the upload, a per-upload `publicRead`, and the signed headers returned by `createDirectUpload` and sent by `directUpload`. The upload now signs `Content-Type`, so a PUT has to send the type it declared.
+- Updated dependencies []:
+  - @ballast-js/database@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes

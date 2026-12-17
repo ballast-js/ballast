@@ -1,5 +1,9 @@
 # @ballast-js/jobs
 
+## 0.4.3
+
+No changes in this release.
+
 ## 0.4.2
 
 ### Patch Changes
