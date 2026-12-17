@@ -23,6 +23,11 @@ export type SentryTracingSdk = {
   /** Continues the trace in these headers, or starts a new one if there are none */
   continueTrace<T>(options: { sentryTrace: string | undefined; baggage: string | undefined }, callback: () => T): T;
   createSentryServerInstrumentation(options?: { captureErrors?: boolean }): ServerInstrumentation;
+  /** These four name the request after the route it matched, in full (see `nameByFullPattern`) */
+  getActiveSpan(): unknown;
+  getRootSpan(span: any): { setAttributes(attributes: Record<string, string>): unknown } | undefined;
+  updateSpanName(span: any, name: string): void;
+  getCurrentScope(): { setTransactionName(name: string): unknown };
   /** Puts the trace's ID in the page, so the browser's trace continues the server's */
   getMetaTagTransformer(body: PassThrough): Writable;
   wrapSentryHandleRequest(
@@ -72,12 +77,24 @@ export type AppServerOptions = {
   handleRequest?: HandleRequest;
 };
 
+const TRACING_MEMBERS = [
+  "withIsolationScope",
+  "continueTrace",
+  "createSentryServerInstrumentation",
+  "getActiveSpan",
+  "getRootSpan",
+  "updateSpanName",
+  "getCurrentScope",
+  "getMetaTagTransformer",
+  "wrapSentryHandleRequest",
+] as const;
+
 function tracingSdk(sdk: Partial<SentryTracingSdk>): SentryTracingSdk {
-  const { withIsolationScope, continueTrace, createSentryServerInstrumentation, getMetaTagTransformer, wrapSentryHandleRequest } = sdk;
-  if (!withIsolationScope || !continueTrace || !createSentryServerInstrumentation || !getMetaTagTransformer || !wrapSentryHandleRequest) {
-    throw new Error("sentry.tracing needs an SDK with withIsolationScope, continueTrace, createSentryServerInstrumentation, getMetaTagTransformer and wrapSentryHandleRequest, such as @sentry/react-router");
+  const missing = TRACING_MEMBERS.filter((name) => !sdk[name]);
+  if (missing.length > 0) {
+    throw new Error(`sentry.tracing needs an SDK with ${missing.join(", ")}, such as @sentry/react-router`);
   }
-  return { withIsolationScope, continueTrace, createSentryServerInstrumentation, getMetaTagTransformer, wrapSentryHandleRequest };
+  return sdk as SentryTracingSdk;
 }
 
 /**
@@ -105,6 +122,41 @@ function traceEachRequest(tracing: SentryTracingSdk): ServerInstrumentation {
         },
       });
     },
+  };
+}
+
+/** The full pattern of the routes a request matched, such as `/schedules/:scheduleId/shifts` */
+function fullRoutePattern(routerContext: EntryContext) {
+  const matches = routerContext.staticHandlerContext?.matches;
+  if (!matches?.length) return undefined;
+  const paths = matches.map((match) => match.route.path).filter((path): path is string => Boolean(path));
+  return `/${paths.join("/")}`.replace(/\/\/+/g, "/");
+}
+
+/**
+ * Names each page request after the route it matched, in full.
+ *
+ * Sentry's instrumentation names a request from the full pattern React Router gives it, but its wrapper of the request
+ * handler then renames a page's request to the last matched route's own `path`, which is only the part after its parent's
+ * (`/shifts` for `/schedules/:scheduleId/shifts`). A route in two places in Sentry, one for the page and one for the data
+ * requests that follow it, is what that leaves. This puts the full pattern back once the wrapper is done.
+ */
+function nameByFullPattern(tracing: SentryTracingSdk, handleRequest: ReturnType<SentryTracingSdk["wrapSentryHandleRequest"]>) {
+  return async (...args: Parameters<typeof handleRequest>) => {
+    try {
+      return await handleRequest(...args);
+    } finally {
+      const [request, , , routerContext] = args;
+      const pattern = fullRoutePattern(routerContext);
+      const activeSpan = tracing.getActiveSpan();
+      const rootSpan = activeSpan ? tracing.getRootSpan(activeSpan) : undefined;
+      if (pattern && rootSpan) {
+        const name = `${request.method} ${pattern}`;
+        tracing.updateSpanName(rootSpan, name);
+        tracing.getCurrentScope().setTransactionName(name);
+        rootSpan.setAttributes({ "http.route": pattern });
+      }
+    }
   };
 }
 
@@ -149,6 +201,6 @@ export function appServer({ errors, sentry, streamTimeout = 5_000, handleRequest
       ? [tracing.createSentryServerInstrumentation({ captureErrors: false }), traceEachRequest(tracing), ...instrumentations]
       : instrumentations,
     streamTimeout,
-    handleRequest: tracing ? tracing.wrapSentryHandleRequest(baseHandleRequest) : baseHandleRequest,
+    handleRequest: tracing ? nameByFullPattern(tracing, tracing.wrapSentryHandleRequest(baseHandleRequest)) : baseHandleRequest,
   };
 }
