@@ -1,5 +1,16 @@
 # @ballast-js/app
 
+## 0.5.2
+
+### Patch Changes
+
+- [#29](https://github.com/ballast-js/ballast/pull/29) [`582c1f4`](https://github.com/ballast-js/ballast/commit/582c1f4db4423164c5e64e95474a978801056542) - `appServer`'s `tracing` starts each request on a trace of its own, in its own Sentry scope. Before, every request in a warm Lambda got the same trace ID (and shared tags and breadcrumbs), because the Lambda handler doesn't go through the Node HTTP integration that normally forks a scope per request. A request that arrives with `sentry-trace` and `baggage` headers, such as the browser's data requests, continues that trace.
+- Updated dependencies []:
+  - @ballast-js/config@0.5.2
+  - @ballast-js/database@0.5.2
+  - @ballast-js/errors@0.5.2
+  - @ballast-js/jobs@0.5.2
+
 ## 0.5.1
 
 ### Patch Changes
