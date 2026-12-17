@@ -17,7 +17,7 @@ export const mailTransport = createMailTransport({
 - `smtpUrl` wins over `delivery`. Set it locally to keep mail on your machine. With neither, creating the transport
   fails.
 - `overrideRecipient` sends every message to that address, drops CC and BCC, and puts the intended `to` in the subject.
-- `delivery` is any function returning a nodemailer transport. `sesDelivery` is the one provided; it needs
+- `delivery` is a `MailAdapter`: any function returning a nodemailer transport. `sesDelivery` is the one provided; it needs
   `@aws-sdk/client-sesv2`, which an app that only uses SMTP can leave out.
 
 Sending mail on SES also needs `ses:SendEmail` permission on whatever runs this.
@@ -31,3 +31,14 @@ await sendTemplatedMail({ transport: mailTransport, from: "App <noreply@example.
 ```
 
 Needs `@react-email/render` and `react`. `renderEmail(element)` returns the HTML and plain text on their own.
+
+## Testing
+
+`testAdapter()` is a `delivery` that sends nothing and keeps each message in `.sent`:
+
+```ts
+const mail = testAdapter();
+const transport = createMailTransport({ delivery: mail });
+// ...run the code that sends...
+expect(mail.sent[0]).toMatchObject({ to: "member@example.com" });
+```

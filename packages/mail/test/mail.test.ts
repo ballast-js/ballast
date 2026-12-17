@@ -1,7 +1,7 @@
 import { createTransport, type Transporter } from "nodemailer";
 import { createElement } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { createMailTransport } from "../src/index";
+import { createMailTransport, testAdapter } from "../src/index";
 import { sendTemplatedMail } from "../src/react-email";
 import { sesDelivery } from "../src/ses";
 
@@ -51,6 +51,23 @@ describe("createMailTransport", () => {
     expect(mail.subject).toBe("[to: b@example.com, c@example.com] Hi");
     expect(mail.cc).toBeUndefined();
     expect(mail.bcc).toBeUndefined();
+  });
+});
+
+describe("testAdapter", () => {
+  test("keeps what was sent, in order, and sends nothing", async () => {
+    const adapter = testAdapter();
+    const transport = createMailTransport({ delivery: adapter });
+    await transport.sendMail(message);
+    await transport.sendMail({ ...message, subject: "Again" });
+    expect(adapter.sent.map((mail) => mail.subject)).toEqual(["Hi", "Again"]);
+    expect(adapter.sent[0]).toMatchObject({ to: "b@example.com", text: "Hello" });
+  });
+
+  test("shows the override recipient, as the message would have left", async () => {
+    const adapter = testAdapter();
+    await createMailTransport({ delivery: adapter, overrideRecipient: "catch@example.com" }).sendMail(message);
+    expect(adapter.sent[0]).toMatchObject({ to: "catch@example.com", subject: "[to: b@example.com] Hi" });
   });
 });
 
