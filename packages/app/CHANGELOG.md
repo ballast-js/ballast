@@ -1,5 +1,19 @@
 # @ballast-js/app
 
+## 0.6.0
+
+### Minor Changes
+
+- [#33](https://github.com/ballast-js/ballast/pull/33) [`81b7baf`](https://github.com/ballast-js/ballast/commit/81b7baf86b31d601b06d392808d419a432b580b7) - Add `@ballast-js/app/vite`, with `appVite()` for `vite.config.ts`. It makes the production server build bundle `drizzle-orm`, so `pg` goes through Sentry's build-time instrumentation and database queries are recorded as spans. Before, requests had spans in Sentry but the queries under them did not, because Vite left `drizzle-orm/node-postgres` external and nothing else imports `pg`. It leaves `vite dev` alone.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ballast-js/config@0.6.0
+  - @ballast-js/database@0.6.0
+  - @ballast-js/errors@0.6.0
+  - @ballast-js/jobs@0.6.0
+
 ## 0.5.3
 
 ### Patch Changes
