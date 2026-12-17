@@ -1,5 +1,16 @@
 # @ballast-js/app
 
+## 0.5.1
+
+### Patch Changes
+
+- [#27](https://github.com/ballast-js/ballast/pull/27) [`821fa03`](https://github.com/ballast-js/ballast/commit/821fa036b178a64875d4f7180cd56d560778d543) - `@ballast-js/jobs` is now a dependency of `@ballast-js/app`, not an optional peer. `@ballast-js/app/sst` imports its types, and an app without jobs (so without that package installed) failed to type-check `sst.config.ts`.
+- Updated dependencies []:
+  - @ballast-js/config@0.5.1
+  - @ballast-js/database@0.5.1
+  - @ballast-js/errors@0.5.1
+  - @ballast-js/jobs@0.5.1
+
 ## 0.5.0
 
 ### Minor Changes
