@@ -120,6 +120,10 @@ describe("tracing", () => {
           return callback();
         },
         createSentryServerInstrumentation: vi.fn(() => serverInstrumentation),
+        getActiveSpan: () => undefined,
+        getRootSpan: () => undefined,
+        updateSpanName: () => {},
+        getCurrentScope: () => ({ setTransactionName() {} }),
         getMetaTagTransformer: vi.fn((body: PassThrough) => {
           const transform = new Transform({
             transform(chunk, _encoding, callback) {
