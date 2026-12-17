@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/attachments",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Files attached to records, in the style of ActiveStorage: direct uploads to S3, per-record limits, image variants and cleanup.",
   "type": "module",
   "license": "MIT",
