@@ -18,6 +18,10 @@ type HandleRequest = ReturnType<typeof createHandleRequest>;
 
 /** What `sentry.tracing` uses. `import * as Sentry from "@sentry/react-router"` has all of it. */
 export type SentryTracingSdk = {
+  /** Gives the code run in it its own scope, so what one request records (tags, breadcrumbs, its trace) isn't shared */
+  withIsolationScope<T>(callback: () => T): T;
+  /** Continues the trace in these headers, or starts a new one if there are none */
+  continueTrace<T>(options: { sentryTrace: string | undefined; baggage: string | undefined }, callback: () => T): T;
   createSentryServerInstrumentation(options?: { captureErrors?: boolean }): ServerInstrumentation;
   /** Puts the trace's ID in the page, so the browser's trace continues the server's */
   getMetaTagTransformer(body: PassThrough): Writable;
@@ -69,11 +73,39 @@ export type AppServerOptions = {
 };
 
 function tracingSdk(sdk: Partial<SentryTracingSdk>): SentryTracingSdk {
-  const { createSentryServerInstrumentation, getMetaTagTransformer, wrapSentryHandleRequest } = sdk;
-  if (!createSentryServerInstrumentation || !getMetaTagTransformer || !wrapSentryHandleRequest) {
-    throw new Error("sentry.tracing needs an SDK with createSentryServerInstrumentation, getMetaTagTransformer and wrapSentryHandleRequest, such as @sentry/react-router");
+  const { withIsolationScope, continueTrace, createSentryServerInstrumentation, getMetaTagTransformer, wrapSentryHandleRequest } = sdk;
+  if (!withIsolationScope || !continueTrace || !createSentryServerInstrumentation || !getMetaTagTransformer || !wrapSentryHandleRequest) {
+    throw new Error("sentry.tracing needs an SDK with withIsolationScope, continueTrace, createSentryServerInstrumentation, getMetaTagTransformer and wrapSentryHandleRequest, such as @sentry/react-router");
   }
-  return { createSentryServerInstrumentation, getMetaTagTransformer, wrapSentryHandleRequest };
+  return { withIsolationScope, continueTrace, createSentryServerInstrumentation, getMetaTagTransformer, wrapSentryHandleRequest };
+}
+
+/**
+ * Starts every request on a trace of its own, in a scope of its own.
+ *
+ * Sentry's instrumentation starts each request's span from the current scope, which on a server is normally one a Node
+ * HTTP server integration forks per request. A Lambda handler doesn't go through one, so without this every request
+ * in a warm Lambda is given the same trace ID (and shares tags and breadcrumbs). A request that carries `sentry-trace`
+ * and `baggage` headers, such as the browser's data requests, continues that trace instead.
+ */
+function traceEachRequest(tracing: SentryTracingSdk): ServerInstrumentation {
+  return {
+    handler({ instrument }) {
+      instrument({
+        async request(handleRequest, { request }) {
+          await tracing.withIsolationScope(() =>
+            tracing.continueTrace(
+              {
+                sentryTrace: request.headers.get("sentry-trace") ?? undefined,
+                baggage: request.headers.get("baggage") ?? undefined,
+              },
+              () => handleRequest(),
+            ),
+          );
+        },
+      });
+    },
+  };
 }
 
 /**
@@ -110,9 +142,10 @@ export function appServer({ errors, sentry, streamTimeout = 5_000, handleRequest
 
   return {
     handleError,
-    // The wait for reports comes first, so that it's outermost and the request's span has ended by the time it flushes
+    // The wait for reports comes first, so that it's outermost and the request's span has ended by the time it flushes. Then
+    // the request's own scope and trace, which Sentry's instrumentation has to run inside.
     instrumentations: tracing
-      ? [...instrumentations, tracing.createSentryServerInstrumentation({ captureErrors: false })]
+      ? [...instrumentations, traceEachRequest(tracing), tracing.createSentryServerInstrumentation({ captureErrors: false })]
       : instrumentations,
     streamTimeout,
     handleRequest: tracing ? tracing.wrapSentryHandleRequest(baseHandleRequest) : baseHandleRequest,
