@@ -1,5 +1,12 @@
 # @ballast-js/config
 
+## 0.4.2
+
+### Patch Changes
+
+- [#17](https://github.com/ballast-js/ballast/pull/17) [`186c962`](https://github.com/ballast-js/ballast/commit/186c9622ebf91d1d68e69fa1bd64207fc272ab87) - Add `@ballast-js/config/console`: a REPL with a stage's secrets loaded, which asks for confirmation before opening
+  production.
+
 ## 0.4.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @ballast-js/jobs
 
+## 0.4.2
+
+### Patch Changes
+
+- [#21](https://github.com/ballast-js/ballast/pull/21) [`981450b`](https://github.com/ballast-js/ballast/commit/981450b37cb27105ec45062fd6f7c505c1b34d38) - Add work claims: `processTracked` and `WorkTracker` from the main entry, and `createWorkClaims` with its `work_claims` table in `@ballast-js/jobs/claims`.
+
 ## 0.4.1
 
 No changes in this release.
