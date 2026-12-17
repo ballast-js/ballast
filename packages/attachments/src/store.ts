@@ -2,14 +2,30 @@ import { randomUUID } from "node:crypto";
 
 export type StoredObjectInfo = { contentType: string; size: number };
 
+export type PresignRequest = {
+  key: string;
+  contentType: string;
+  byteSize: number;
+  /** The `Content-Disposition` the file is served with, such as one that downloads it under its real name */
+  contentDisposition?: string;
+  /** Whether anyone can read the file, for a bucket whose files aren't public by default */
+  publicRead?: boolean;
+};
+
+export type PresignedUpload = { url: string; headers: Record<string, string> };
+
 /** Where the files' bytes live. `s3Store` from `./s3` is the real one, `memoryStore` from `./testing` the fake. */
 export type FileStore = {
   /** The public URL of an object */
   url(key: string): string;
   /** The key of one of this store's own URLs; null for any other URL */
   keyFromUrl(url: string): string | null;
-  /** A URL to PUT exactly `byteSize` bytes of `contentType` to */
-  presignUpload(file: { key: string; contentType: string; byteSize: number }): Promise<string>;
+  /**
+   * A URL to PUT exactly `byteSize` bytes of `contentType` to. A bare string is a URL that needs nothing but the
+   * `Content-Type` header; otherwise the headers are what the browser has to send, exactly as given, because they're
+   * part of what was signed.
+   */
+  presignUpload(file: PresignRequest): Promise<string | PresignedUpload>;
   /** Null if there's nothing there */
   head(key: string): Promise<StoredObjectInfo | null>;
   get(key: string): Promise<Buffer>;
@@ -30,4 +46,14 @@ export function newUploadKey(filename: string): string {
 export function variantKey(blobKey: string, name: string, extension = "webp"): string {
   const base = (blobKey.split("/").pop() ?? blobKey).replace(/\.[^.]*$/, "");
   return `variants/${base}/${name}.${extension}`;
+}
+
+/**
+ * A `Content-Disposition` that makes browsers download the file under its real name. Header values can only hold
+ * Latin-1, so the name is given twice: plain ASCII for old clients, and percent-encoded UTF-8 (RFC 5987) for the rest.
+ */
+export function downloadDisposition(filename: string): string {
+  const asciiFallback = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
 }

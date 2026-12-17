@@ -62,6 +62,24 @@ The bucket's objects must be publicly readable, and its CORS rules must allow `P
 `attachBlob` only attaches a file its own uploader sent, of the declared type and size. It returns `{ error }` with a
 message fit to show.
 
+## Downloads
+
+For files that aren't images, such as a project's downloads:
+
+```ts
+project: { files: { many: true, max: 20, contentTypes: "any", maxBytes: 500 * 1024 * 1024 } },
+```
+
+`contentTypes: "any"` takes every type, and a file the browser couldn't type is stored as `application/octet-stream`.
+`createDirectUpload` also takes two options for a single upload:
+
+- `download: true` signs a `Content-Disposition` into the upload, so browsers save the file under its real name.
+- `publicRead: true` makes the object readable by anyone, for a bucket whose objects aren't public by default.
+
+The result carries `headers`: what the PUT has to send, exactly as given, because they're part of what was signed.
+`directUpload` from `./client` sends them for you. A store's `presignUpload` returns either a bare URL or
+`{ url, headers }`.
+
 `prepareImageUpload` from `./client/images` converts HEIC photos to JPEG first. It needs `heic-to`.
 
 ## Read, reorder, remove
