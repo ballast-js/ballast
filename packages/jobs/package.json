@@ -1,7 +1,7 @@
 {
   "name": "@ballast-js/jobs",
   "version": "0.4.1",
-  "description": "Background work for Ballast apps: defineJob with pluggable queue adapters, scheduled sweeps, and their SST infrastructure.",
+  "description": "Background work for Ballast apps: defineJob with pluggable queue adapters, scheduled sweeps, work claims, and their SST infrastructure.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -20,6 +20,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./claims": {
+      "types": "./dist/claims.d.ts",
+      "default": "./dist/claims.js"
+    },
     "./sqs": {
       "types": "./dist/sqs.d.ts",
       "default": "./dist/sqs.js"
@@ -33,7 +37,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "yarn build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
@@ -41,12 +45,17 @@
   },
   "peerDependencies": {
     "@aws-lambda-powertools/batch": "^2.36.0",
-    "@aws-sdk/client-sqs": "^3.1161.0"
+    "@aws-sdk/client-sqs": "^3.1161.0",
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@aws-lambda-powertools/batch": "^2.37.0",
     "@aws-sdk/client-sqs": "^3.1185.0",
     "@types/node": "^24",
+    "@types/pg": "^8",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
@@ -56,6 +65,9 @@
       "optional": true
     },
     "@aws-sdk/client-sqs": {
+      "optional": true
+    },
+    "drizzle-orm": {
       "optional": true
     }
   },

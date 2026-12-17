@@ -643,16 +643,23 @@ __metadata:
     "@aws-sdk/client-sqs": "npm:^3.1185.0"
     "@types/aws-lambda": "npm:^8.10.0"
     "@types/node": "npm:^24"
+    "@types/pg": "npm:^8"
+    drizzle-kit: "npm:^0.31.11"
+    drizzle-orm: "npm:^0.45.4"
+    pg: "npm:^8.23.1"
     typescript: "npm:^7.0.2"
     vite: "npm:^8.4.1"
     vitest: "npm:^5.1.2"
   peerDependencies:
     "@aws-lambda-powertools/batch": ^2.36.0
     "@aws-sdk/client-sqs": ^3.1161.0
+    drizzle-orm: ^0.45.4
   peerDependenciesMeta:
     "@aws-lambda-powertools/batch":
       optional: true
     "@aws-sdk/client-sqs":
+      optional: true
+    drizzle-orm:
       optional: true
   languageName: unknown
   linkType: soft
