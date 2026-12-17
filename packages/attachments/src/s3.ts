@@ -19,12 +19,28 @@ export function s3Store({ bucket, region }: { bucket: string; region: string }):
     keyFromUrl: (url) => (url.startsWith(prefix) ? url.slice(prefix.length) : null),
 
     // Signed for the length and type, so S3 itself refuses a bigger or differently typed upload
-    presignUpload: ({ key, contentType, byteSize }) =>
-      getSignedUrl(
+    async presignUpload({ key, contentType, byteSize, contentDisposition, publicRead }) {
+      const headers: Record<string, string> = { "Content-Type": contentType };
+      if (contentDisposition) headers["Content-Disposition"] = contentDisposition;
+      const url = await getSignedUrl(
         client(),
-        new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType, ContentLength: byteSize }),
-        { expiresIn: 300 },
-      ),
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          ContentType: contentType,
+          ContentLength: byteSize,
+          ContentDisposition: contentDisposition,
+          // Goes into the URL's query, so the browser doesn't have to send it
+          ACL: publicRead ? "public-read" : undefined,
+        }),
+        {
+          expiresIn: 300,
+          // A header that isn't signed is one the browser could change
+          signableHeaders: new Set(["content-type", ...(contentDisposition ? ["content-disposition"] : [])]),
+        },
+      );
+      return { url, headers };
+    },
 
     async head(key) {
       try {

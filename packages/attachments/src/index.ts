@@ -22,7 +22,8 @@ export type ImageVariantSpec = {
 
 /** A `many` attachment keeps up to `max` files in order; a single one is replaced by the next upload. */
 export type AttachmentDefinition = {
-  contentTypes: readonly string[];
+  /** The content types it accepts, or `"any"` for files of every type, such as downloads */
+  contentTypes: readonly string[] | "any";
   maxBytes: number;
   /** Named variants of each file, e.g. `thumb`. */
   variants?: Record<string, ImageVariantSpec>;
@@ -52,13 +53,26 @@ export function maxUploadBytes(definitions: AttachmentDefinitions): number {
   return Math.max(0, ...everyDefinition(definitions).map((d) => d.maxBytes));
 }
 
-/** Every content type some attachment accepts. */
+/** Every content type some attachment names. Files of any type are accepted if `acceptsAnyContentType`. */
 export function uploadContentTypes(definitions: AttachmentDefinitions): string[] {
-  return [...new Set(everyDefinition(definitions).flatMap((d) => d.contentTypes))];
+  return [
+    ...new Set(everyDefinition(definitions).flatMap((d) => (d.contentTypes === "any" ? [] : d.contentTypes))),
+  ];
+}
+
+/** Whether some attachment takes files of every type */
+export function acceptsAnyContentType(definitions: AttachmentDefinitions): boolean {
+  return everyDefinition(definitions).some((d) => d.contentTypes === "any");
+}
+
+/** Whether a definition's content types include this one */
+export function acceptsContentType(contentTypes: readonly string[] | "any", contentType: string): boolean {
+  return contentTypes === "any" || contentTypes.includes(contentType);
 }
 
 /** "JPEG, PNG, WEBP, GIF" for an error message. */
-export function describeContentTypes(contentTypes: readonly string[]): string {
+export function describeContentTypes(contentTypes: readonly string[] | "any"): string {
+  if (contentTypes === "any") return "any type";
   return contentTypes.map((type) => type.replace(/^image\//, "").toUpperCase()).join(", ");
 }
 

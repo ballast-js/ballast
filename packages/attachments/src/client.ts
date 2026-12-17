@@ -25,19 +25,24 @@ export async function directUpload(file: File, {
     const { error } = await start.json().catch(() => ({}));
     throw new Error(error ?? "Couldn't start the upload");
   }
-  const { blobId, uploadUrl } = await start.json();
+  const { blobId, uploadUrl, headers } = await start.json();
 
-  await put(uploadUrl, file, onProgress);
+  await put(uploadUrl, file, headers ?? { "Content-Type": file.type }, onProgress);
   return blobId;
 }
 
 /** XMLHttpRequest, since fetch can't report how much of a body has been sent */
-function put(url: string, file: File, onProgress?: (fraction: number) => void): Promise<void> {
+function put(
+  url: string,
+  file: File,
+  headers: Record<string, string>,
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     const failed = () => reject(new Error("The upload failed"));
     request.open("PUT", url);
-    request.setRequestHeader("Content-Type", file.type);
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress?.(event.loaded / event.total);
     };

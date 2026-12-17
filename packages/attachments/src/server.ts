@@ -13,6 +13,8 @@ import { and, asc, eq, inArray, lt, max, notExists, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AttachmentTables } from "./drizzle.js";
 import {
+  acceptsAnyContentType,
+  acceptsContentType,
   attachmentDefinition,
   describeBytes,
   describeContentTypes,
@@ -21,9 +23,17 @@ import {
   variantUrl,
   type AttachmentDefinitions,
 } from "./index.js";
-import { newUploadKey, type FileStore } from "./store.js";
+import { downloadDisposition, newUploadKey, type FileStore } from "./store.js";
 
-export { newUploadKey, variantKey, type FileStore, type StoredObjectInfo } from "./store.js";
+export {
+  downloadDisposition,
+  newUploadKey,
+  variantKey,
+  type FileStore,
+  type PresignRequest,
+  type PresignedUpload,
+  type StoredObjectInfo,
+} from "./store.js";
 
 /** Any drizzle Postgres database or transaction */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -82,6 +92,7 @@ export function createAttachments<TId extends string | number>({
 }: AttachmentsConfig) {
   const { attachments, blobs, blobVariants } = tables;
   const contentTypes = uploadContentTypes(definitions);
+  const anyContentType = acceptsAnyContentType(definitions);
   const maxBytes = maxUploadBytes(definitions);
 
   /**
@@ -95,15 +106,23 @@ export function createAttachments<TId extends string | number>({
       contentType,
       byteSize,
       createdById,
+      download = false,
+      publicRead = false,
     }: {
       filename: string;
       contentType: string;
       byteSize: number;
       createdById: TId;
+      /** Serve the file so browsers download it under `filename`, rather than showing it */
+      download?: boolean;
+      /** Make the file readable by anyone, for a bucket whose files aren't public by default */
+      publicRead?: boolean;
     },
     dbOrTx: Db = db,
-  ): Promise<{ blobId: number; uploadUrl: string } | { error: string }> {
-    if (!contentTypes.includes(contentType)) {
+  ): Promise<{ blobId: number; uploadUrl: string; headers: Record<string, string> } | { error: string }> {
+    // A browser reports no type for a file it doesn't know
+    const type = contentType || (anyContentType ? "application/octet-stream" : "");
+    if (!anyContentType && !contentTypes.includes(type)) {
       return {
         error: `Files must be ${describeContentTypes(contentTypes)}`,
       };
@@ -122,16 +141,22 @@ export function createAttachments<TId extends string | number>({
       .values({
         key,
         filename: filename.slice(0, 255),
-        contentType,
+        contentType: type,
         byteSize,
         createdById,
       })
       .returning({ id: blobs.id });
     if (!blob) throw new Error("Inserting the blob returned no row");
-    return {
-      blobId: blob.id,
-      uploadUrl: await store.presignUpload({ key, contentType, byteSize }),
-    };
+    const presigned = await store.presignUpload({
+      key,
+      contentType: type,
+      byteSize,
+      ...(download ? { contentDisposition: downloadDisposition(filename.slice(0, 255)) } : {}),
+      ...(publicRead ? { publicRead } : {}),
+    });
+    const { url, headers } =
+      typeof presigned === "string" ? { url: presigned, headers: { "Content-Type": type } } : presigned;
+    return { blobId: blob.id, uploadUrl: url, headers };
   }
 
   /**
@@ -206,7 +231,7 @@ export function createAttachments<TId extends string | number>({
     }
     if (
       stored.contentType !== blob.contentType ||
-      !definition.contentTypes.includes(stored.contentType)
+      !acceptsContentType(definition.contentTypes, stored.contentType)
     ) {
       await purgeBlob(blob, dbOrTx);
       return {
@@ -353,7 +378,7 @@ export function createAttachments<TId extends string | number>({
 
     const stored = await store.head(key);
     if (!stored) return { error: "That file isn't in storage" };
-    if (!definition.contentTypes.includes(stored.contentType)) {
+    if (!acceptsContentType(definition.contentTypes, stored.contentType)) {
       return {
         error: `Files must be ${describeContentTypes(definition.contentTypes)}`,
       };

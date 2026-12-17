@@ -76,6 +76,8 @@ describe("createDirectUpload", () => {
 
     if ("error" in result) throw new Error(result.error);
     expect(result.uploadUrl).toBe("https://signed.example/put");
+    // A store that returns a bare URL needs nothing but the content type
+    expect(result.headers).toEqual({ "Content-Type": "image/png" });
     const [blob] = await db.select().from(blobs);
     expect(blob).toMatchObject({
       id: result.blobId,
@@ -110,6 +112,76 @@ describe("createDirectUpload", () => {
       "blobId",
     );
     expect(await db.select().from(blobs)).toHaveLength(1);
+  });
+});
+
+describe("files of any type", () => {
+  const downloads = defineAttachments({
+    classified_ad: { photos: PHOTOS },
+    project: { files: { many: true, max: 20, contentTypes: "any", maxBytes: 10 * 1024 * 1024 } },
+  });
+  const { attachBlob, createDirectUpload } = createAttachments<string>({ db, tables, definitions: downloads, store });
+  const upload = async (options: Parameters<typeof createDirectUpload>[0]) => createDirectUpload(options, db);
+  const attachPhoto = (recordId: number, blobId: number, actorId: string) =>
+    attachBlob({ recordType: "classified_ad", recordId, name: "photos", blobId, actorId }, db);
+
+  it("takes any content type, and treats a file the browser couldn't type as binary", async () => {
+    const createdById = await insertTestUser();
+
+    const pdf = await upload({ filename: "Rules.pdf", contentType: "application/pdf", byteSize: 100, createdById });
+    expect(pdf).toHaveProperty("blobId");
+    const untyped = await upload({ filename: "scenario", contentType: "", byteSize: 100, createdById });
+    expect(untyped).toHaveProperty("blobId");
+    expect((await db.select().from(blobs)).map((blob) => blob.contentType).sort()).toEqual([
+      "application/octet-stream",
+      "application/pdf",
+    ]);
+  });
+
+  it("attaches a file of a type its attachment accepts, whatever it is", async () => {
+    const createdById = await insertTestUser();
+    const { id } = await insertBlob(createdById, { contentType: "application/pdf", filename: "Rules.pdf" });
+    storedAs({ contentType: "application/pdf", size: 1000 });
+
+    const result = await attachBlob(
+      { recordType: "project", recordId: 1, name: "files", blobId: id, actorId: createdById },
+      db,
+    );
+    expect(result).toHaveProperty("attachment");
+  });
+
+  it("still holds a typed attachment to its types", async () => {
+    const createdById = await insertTestUser();
+    const { id } = await insertBlob(createdById, { contentType: "application/pdf" });
+    storedAs({ contentType: "application/pdf", size: 1000 });
+
+    expect(await attachPhoto(1, id, createdById)).toEqual({ error: "Files must be JPEG, PNG, WEBP, GIF, AVIF" });
+  });
+
+  it("asks the store to serve a download under its real name, and to make a file public, only when told to", async () => {
+    const createdById = await insertTestUser();
+    presignUpload.mockResolvedValueOnce({
+      url: "https://signed.example/put",
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": "attachment" },
+    });
+
+    const result = await upload({
+      filename: "Rules of Play.pdf",
+      contentType: "application/pdf",
+      byteSize: 100,
+      createdById,
+      download: true,
+      publicRead: true,
+    });
+
+    if ("error" in result) throw new Error(result.error);
+    expect(result.headers).toEqual({ "Content-Type": "application/pdf", "Content-Disposition": "attachment" });
+    expect(presignUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentDisposition: `attachment; filename="Rules of Play.pdf"; filename*=UTF-8''Rules%20of%20Play.pdf`,
+        publicRead: true,
+      }),
+    );
   });
 });
 
