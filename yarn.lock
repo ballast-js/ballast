@@ -535,6 +535,57 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@ballast-js/app@workspace:packages/app":
+  version: 0.0.0-use.local
+  resolution: "@ballast-js/app@workspace:packages/app"
+  dependencies:
+    "@ballast-js/config": "workspace:^"
+    "@ballast-js/database": "workspace:^"
+    "@ballast-js/errors": "workspace:^"
+    "@ballast-js/jobs": "workspace:^"
+    "@react-router/node": "npm:^8.5.4"
+    "@sentry/react-router": "npm:^11.23.0"
+    "@types/node": "npm:^24"
+    "@types/react": "npm:^19.3.4"
+    "@types/react-dom": "npm:^19.3.0"
+    isbot: "npm:^5"
+    react: "npm:^19.3.1"
+    react-dom: "npm:^19.3.1"
+    react-router: "npm:^8.5.4"
+    typescript: "npm:^7.0.2"
+    vitest: "npm:^5.1.2"
+    zod: "npm:^4.0.0"
+  peerDependencies:
+    "@ballast-js/config": "workspace:^"
+    "@ballast-js/database": "workspace:^"
+    "@ballast-js/errors": "workspace:^"
+    "@ballast-js/jobs": "workspace:^"
+    "@react-router/node": ^8.0.0
+    isbot: ^5.0.0
+    react: ^19.0.0
+    react-dom: ^19.0.0
+    react-router: ^8.0.0
+    sst: ^4.0.0
+  peerDependenciesMeta:
+    "@ballast-js/errors":
+      optional: true
+    "@ballast-js/jobs":
+      optional: true
+    "@react-router/node":
+      optional: true
+    isbot:
+      optional: true
+    react:
+      optional: true
+    react-dom:
+      optional: true
+    react-router:
+      optional: true
+    sst:
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@ballast-js/attachments@workspace:packages/attachments":
   version: 0.0.0-use.local
   resolution: "@ballast-js/attachments@workspace:packages/attachments"
@@ -569,7 +620,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ballast-js/config@workspace:packages/config":
+"@ballast-js/config@workspace:^, @ballast-js/config@workspace:packages/config":
   version: 0.0.0-use.local
   resolution: "@ballast-js/config@workspace:packages/config"
   dependencies:
@@ -610,7 +661,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ballast-js/errors@workspace:packages/errors":
+"@ballast-js/errors@workspace:^, @ballast-js/errors@workspace:packages/errors":
   version: 0.0.0-use.local
   resolution: "@ballast-js/errors@workspace:packages/errors"
   dependencies:
@@ -635,7 +686,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ballast-js/jobs@workspace:packages/jobs":
+"@ballast-js/jobs@workspace:^, @ballast-js/jobs@workspace:packages/jobs":
   version: 0.0.0-use.local
   resolution: "@ballast-js/jobs@workspace:packages/jobs"
   dependencies:
@@ -1961,6 +2012,28 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@react-router/node@npm:^8.5.4":
+  version: 8.5.5
+  resolution: "@react-router/node@npm:8.5.5"
+  dependencies:
+    "@remix-run/node-fetch-server": "npm:^1.1.0"
+  peerDependencies:
+    react-router: 8.5.5
+    typescript: ^5.1.0 || ^6.0.0 || ^7.0.0
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10c0/f4b43da2252935a10492b6e54418f0ce10a55f516615067886f77b97b667548e2422d3f343bab4f4655fdcb2860f699504092a2db85f52df8f61c6fe2b2c35c8
+  languageName: node
+  linkType: hard
+
+"@remix-run/node-fetch-server@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "@remix-run/node-fetch-server@npm:1.1.0"
+  checksum: 10c0/854668d8257a8f111011df65a10891d343db962e73f553cee051c1dc80f7e0b9b1f70742ed8460f79e542953eaa821a37851870a6dcf7e7bec1212fd0f71775c
+  languageName: node
+  linkType: hard
+
 "@remix-run/route-pattern@npm:^0.22.1":
   version: 0.22.1
   resolution: "@remix-run/route-pattern@npm:0.22.1"
@@ -2446,7 +2519,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:^19":
+"@types/react-dom@npm:^19.3.0":
+  version: 19.3.0
+  resolution: "@types/react-dom@npm:19.3.0"
+  peerDependencies:
+    "@types/react": ^19.3.0
+  checksum: 10c0/ce0066d28b62bc6afdd17ca84756b8fbe0f6ffc0c8b1e60739abc30e81510da2edbc1007e6ab3d974d30f5a8c25bb0f7de8d7ce09736c909fe84c0f9aed0b946
+  languageName: node
+  linkType: hard
+
+"@types/react@npm:^19, @types/react@npm:^19.3.4":
   version: 19.3.4
   resolution: "@types/react@npm:19.3.4"
   dependencies:
@@ -3333,6 +3415,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"isbot@npm:^5":
+  version: 5.2.6
+  resolution: "isbot@npm:5.2.6"
+  checksum: 10c0/69a3fc797328691f5e5477d110b9333a7fdc1da5e700282d50d12f20fce52ecd6c218e4679fbb36ad48c155d4df46ef541b1db1398f1c1dcffa7d5711446c5ee
+  languageName: node
+  linkType: hard
+
 "isexe@npm:^4.0.0":
   version: 4.0.0
   resolution: "isexe@npm:4.0.0"
@@ -3933,6 +4022,28 @@ __metadata:
     react-dom:
       optional: true
   checksum: 10c0/3941806b91d3c1d983b4943f07919bb6baa7f30108c11140ebe7bf31f72ed6a16f9d0682de007cec4f326d32d2567b1c27152e8d1ba7bd0b4f585223b07bae2e
+  languageName: node
+  linkType: hard
+
+"react-router@npm:^8.5.4":
+  version: 8.5.5
+  resolution: "react-router@npm:8.5.5"
+  dependencies:
+    "@remix-run/route-pattern": "npm:^0.22.1"
+    cookie-es: "npm:^3.1.1"
+  peerDependencies:
+    "@types/react": ">=19.2.0"
+    "@types/react-dom": ">=19.2.0"
+    react: ">=19.2.7"
+    react-dom: ">=19.2.7"
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    "@types/react-dom":
+      optional: true
+    react-dom:
+      optional: true
+  checksum: 10c0/16c47e0022ca908e4d01b411cbe0693344f74074ca24886f385e50b77a05879d0c07f3e078e1de55891444502562eaf91dfe1feceb07eb0e51c3c20a6d500f3b
   languageName: node
   linkType: hard
 

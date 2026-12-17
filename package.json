@@ -6,7 +6,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "yarn workspaces foreach -At run build",
+    "build": "yarn workspaces foreach -At --topological-dev run build",
     "typecheck": "yarn workspaces foreach -A run typecheck",
     "test": "yarn workspaces foreach -A run test",
     "changeset": "changeset",

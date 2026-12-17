@@ -1,0 +1,192 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
+import { appInfra } from "../src/sst.js";
+
+const uploadSourceMaps = vi.fn();
+vi.mock("@ballast-js/errors/sentry/sourcemaps", () => ({ uploadSourceMaps }));
+
+type Call = { type: string; name: string; args: any; opts: any };
+let created: Call[];
+let subscriptions: { args: any; opts: any }[];
+
+const find = (type: string, name?: string) => created.filter((c) => c.type === type && (!name || c.name === name));
+
+function stubSst({ dev = false } = {}) {
+  created = [];
+  subscriptions = [];
+  const record = (type: string) =>
+    class {
+      constructor(name: string, args: unknown, opts: unknown) {
+        created.push({ type, name, args, opts });
+        Object.assign(this, { name, arn: `arn:${name}`, url: `url:${name}`, value: `value:${name}` });
+      }
+    };
+  class Queue extends record("Queue") {
+    nodes = { queue: { name: "q" } };
+    subscribe(args: unknown, _batch: unknown, opts: unknown) {
+      subscriptions.push({ args, opts });
+    }
+  }
+  vi.stubGlobal("sst", {
+    Secret: record("Secret"),
+    aws: { Function: record("Function"), React: record("React"), CronV2: record("CronV2"), Queue },
+  });
+  vi.stubGlobal("aws", { lambda: { Invocation: record("Invocation") }, cloudwatch: { MetricAlarm: record("MetricAlarm") } });
+  vi.stubGlobal("$app", { name: "app", stage: "production" });
+  vi.stubGlobal("$dev", dev);
+  vi.stubGlobal("$resolve", (values: unknown[]) => ({ apply: (fn: (v: unknown[]) => unknown) => fn(values) }));
+}
+
+const manifest = defineConfig({
+  DATABASE_URL: secret(),
+  SENTRY_DSN: deployed(),
+  JOBS_QUEUE_URL: variable().optional(),
+  JOB_ADAPTER: variable().optional(),
+});
+
+const base = {
+  manifest,
+  values: { SENTRY_DSN: "dsn" },
+  migrator: { handler: "migrate.handler" },
+  web: { name: "Web" },
+};
+
+beforeEach(() => {
+  vi.unstubAllEnvs();
+  vi.stubEnv("SENTRY_RELEASE", "abc123");
+  uploadSourceMaps.mockReset();
+  stubSst();
+});
+
+describe("appInfra", () => {
+  it("makes everything that runs app code wait for the migration", async () => {
+    stubSst();
+    const app = await appInfra({
+      ...base,
+      jobs: { handler: "jobs.handler" },
+      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+    });
+    const invocation = app.migrator.invocation;
+    expect(find("React")[0]!.opts.dependsOn).toEqual([invocation]);
+    expect(find("CronV2")[0]!.opts.dependsOn).toEqual([invocation]);
+    expect(subscriptions[0]!.opts.dependsOn).toEqual([invocation]);
+  });
+
+  it("gives every function the same environment, links and permissions", async () => {
+    stubSst();
+    const bucket = { name: "bucket" };
+    await appInfra({
+      ...base,
+      links: [bucket],
+      mail: true,
+      environment: { NODE_EXTRA_CA_CERTS: "/ca.pem" },
+      jobs: { handler: "jobs.handler" },
+      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+    });
+    const functions = [
+      find("Function", "MigratorFn")[0]!.args,
+      find("CronV2")[0]!.args.function,
+      subscriptions[0]!.args,
+    ];
+    for (const fn of functions) {
+      expect(fn.environment).toMatchObject({ SENTRY_DSN: "dsn", NODE_EXTRA_CA_CERTS: "/ca.pem", JOBS_QUEUE_URL: "url:Jobs", JOB_ADAPTER: "sqs" });
+      expect(fn.link).toContain(bucket);
+      expect(fn.link).toHaveLength(2); // the bucket and the one secret
+      expect(fn.permissions).toEqual([
+        { actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] },
+        { actions: ["sqs:SendMessage"], resources: ["arn:Jobs"] },
+      ]);
+      expect(fn.runtime).toBe("nodejs22.x");
+    }
+  });
+
+  it("links the secrets to the web function alone, except under sst dev", async () => {
+    stubSst();
+    const bucket = { name: "bucket" };
+    await appInfra({ ...base, links: [bucket] });
+    const web = find("React")[0]!.args;
+    expect(web.link).toEqual([bucket]);
+    const server: any = { link: ["existing"] };
+    web.transform.server(server);
+    expect(server.link).toHaveLength(2); // what was there, and the one secret
+    expect(server.link[0]).toBe("existing");
+
+    stubSst({ dev: true });
+    await appInfra({ ...base, links: [bucket] });
+    expect(find("React")[0]!.args.link).toHaveLength(2);
+  });
+
+  it("tags events with the stage and release, and finalizes the release in the web function alone", async () => {
+    stubSst();
+    await appInfra({ ...base, sentry: { browserDsn: "browser-dsn" } });
+    const migrator = find("Function", "MigratorFn")[0]!.args;
+    expect(migrator.environment).toMatchObject({ SENTRY_ENVIRONMENT: "production", SENTRY_RELEASE: "abc123" });
+    await migrator.hook.postbuild("/dir");
+    expect(uploadSourceMaps).toHaveBeenLastCalledWith("/dir", { finalizeRelease: false });
+
+    const web = find("React")[0]!.args;
+    expect(web.environment).toMatchObject({ VITE_SENTRY_DSN: "browser-dsn", VITE_SENTRY_ENVIRONMENT: "production", VITE_SENTRY_RELEASE: "abc123" });
+    const server: any = {};
+    web.transform.server(server);
+    await server.hook.postbuild("/web");
+    expect(uploadSourceMaps).toHaveBeenLastCalledWith("/web", { finalizeRelease: true });
+    expect(server.nodejs.sourcemap).toBe(true);
+  });
+
+  it("leaves Sentry out when the app doesn't use it", async () => {
+    stubSst();
+    await appInfra(base);
+    const migrator = find("Function", "MigratorFn")[0]!.args;
+    expect(migrator.environment).not.toHaveProperty("SENTRY_ENVIRONMENT");
+    expect(migrator.hook).toBeUndefined();
+    const server: any = {};
+    find("React")[0]!.args.transform.server(server);
+    expect(server.hook).toBeUndefined();
+  });
+
+  it("installs sharp where images are resized: the job consumer if there is one, else the web function", async () => {
+    stubSst();
+    await appInfra({ ...base, images: true, jobs: { handler: "jobs.handler" } });
+    expect(subscriptions[0]!.args.nodejs.install).toEqual(["sharp"]);
+    expect(find("Function", "MigratorFn")[0]!.args.nodejs.install).toBeUndefined();
+    const withJobs: any = {};
+    find("React")[0]!.args.transform.server(withJobs);
+    expect(withJobs.nodejs.install).toBeUndefined();
+
+    stubSst();
+    await appInfra({ ...base, images: true });
+    const server: any = { nodejs: { install: ["other"] } };
+    find("React")[0]!.args.transform.server(server);
+    expect(server.nodejs.install).toEqual(["other", "sharp"]);
+  });
+
+  it("keeps the resource names apps already use", async () => {
+    stubSst();
+    await appInfra({ ...base, jobs: { handler: "jobs.handler" } });
+    expect(created.map((c) => `${c.type}:${c.name}`).sort()).toEqual(
+      [
+        "Function:MigratorFn",
+        "Invocation:MigratorInvocation",
+        "Queue:Jobs",
+        "Queue:JobsDLQ",
+        "React:Web",
+        "Secret:DATABASE_URL",
+      ],
+    );
+  });
+
+  it("adds an app's extras to what every function gets", async () => {
+    stubSst();
+    await appInfra({
+      ...base,
+      copyFiles: [{ from: "ca.pem" }],
+      web: { name: "Web", copyFiles: [{ from: "drizzle", to: "./drizzle" }], transformServer: (args) => (args.concurrency = { reserved: 15 }) },
+      jobs: { handler: "jobs.handler", function: { memory: "1024 MB", nodejs: { install: ["sharp"] } } },
+    });
+    expect(subscriptions[0]!.args).toMatchObject({ memory: "1024 MB", copyFiles: [{ from: "ca.pem" }] });
+    const server: any = {};
+    find("React")[0]!.args.transform.server(server);
+    expect(server.copyFiles).toEqual([{ from: "ca.pem" }, { from: "drizzle", to: "./drizzle" }]);
+    expect(server.concurrency).toEqual({ reserved: 15 });
+  });
+});
