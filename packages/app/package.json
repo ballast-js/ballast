@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/app",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "description": "Wires the Ballast packages together for an app: one call in sst.config.ts creates the migrator, web app, jobs and sweeps, and applies the rules that tie them together.",
   "type": "module",
   "license": "MIT",
