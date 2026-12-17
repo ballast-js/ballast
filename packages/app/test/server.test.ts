@@ -141,7 +141,7 @@ describe("tracing", () => {
     const { sdk, errors, serverInstrumentation } = tracingSdk();
     const { instrumentations } = appServer({ errors: errors as never, sentry: { sdk, tracing: true } });
     expect(instrumentations).toHaveLength(3);
-    expect(instrumentations[2]).toBe(serverInstrumentation);
+    expect(instrumentations[0]).toBe(serverInstrumentation);
     expect(sdk.createSentryServerInstrumentation).toHaveBeenCalledWith({ captureErrors: false });
   });
 

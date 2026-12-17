@@ -142,10 +142,11 @@ export function appServer({ errors, sentry, streamTimeout = 5_000, handleRequest
 
   return {
     handleError,
-    // The wait for reports comes first, so that it's outermost and the request's span has ended by the time it flushes. Then
-    // the request's own scope and trace, which Sentry's instrumentation has to run inside.
+    // React Router runs the last instrumentation outermost. So the wait for reports is last, and the request's span has ended
+    // by the time it flushes. Next comes the request's own scope and trace, which Sentry's instrumentation, first and so
+    // innermost, has to run inside: its request span starts its trace from the current scope.
     instrumentations: tracing
-      ? [...instrumentations, traceEachRequest(tracing), tracing.createSentryServerInstrumentation({ captureErrors: false })]
+      ? [tracing.createSentryServerInstrumentation({ captureErrors: false }), traceEachRequest(tracing), ...instrumentations]
       : instrumentations,
     streamTimeout,
     handleRequest: tracing ? tracing.wrapSentryHandleRequest(baseHandleRequest) : baseHandleRequest,

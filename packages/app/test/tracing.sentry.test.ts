@@ -30,7 +30,7 @@ beforeAll(() => {
   }));
 });
 
-/** Runs a request through the instrumentations in order, outermost first, as React Router does */
+/** Runs a request through the instrumentations as React Router does: the last one is outermost */
 async function handle(url: string, headers: Record<string, string> = {}, inside?: () => void) {
   const hooks: ((next: () => Promise<unknown>, info: unknown) => Promise<void>)[] = [];
   for (const instrumentation of instrumentations) {
@@ -41,7 +41,7 @@ async function handle(url: string, headers: Record<string, string> = {}, inside?
     inside?.();
     return { status: "success" as const };
   };
-  await hooks.reduceRight((next, hook) => () => hook(next, info) as Promise<never>, innermost)();
+  await hooks.reduce((next, hook) => () => hook(next, info) as Promise<never>, innermost)();
 }
 
 /** The trace each request's segment span was sent under, by path */
@@ -61,6 +61,15 @@ describe("tracing", () => {
     expect(traces["/first"]).toMatch(/^[0-9a-f]{32}$/);
     expect(traces["/second"]).toMatch(/^[0-9a-f]{32}$/);
     expect(traces["/first"]).not.toBe(traces["/second"]);
+  });
+
+  it("keeps what a request does inside it on the same trace as its request span", async () => {
+    let inside: string | undefined;
+    await handle("https://example.test/with-children", {}, () => {
+      inside = Sentry.getActiveSpan()?.spanContext().traceId;
+    });
+    expect(inside).toBeDefined();
+    expect((await sentTraces())["/with-children"]).toBe(inside);
   });
 
   it("continues the trace a request arrives with", async () => {
