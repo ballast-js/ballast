@@ -38,11 +38,12 @@ What stays in the app: the bucket, domains, and anything specific to it, passed 
 ```ts
 // vite.config.ts
 import { appVite } from "@ballast-js/app/vite";
+import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
 
-export default defineConfig({ plugins: [appVite(), reactRouter(), sentryReactRouter(/* ... */)] });
+export default defineConfig({ plugins: [appVite(databaseAppViteOptionsTransform({})), reactRouter()] });
 ```
 
-`appVite` makes the production server build bundle what Ballast's packages rely on. Today that is `drizzle-orm`, and it is what makes database queries show up as spans in Sentry: `sentryReactRouter` instruments `pg` while the server is built, but only code that goes through the build, and `pg` is only imported by `drizzle-orm/node-postgres`, which Vite otherwise leaves external. Without it, requests have spans and the queries under them don't. Pass `bundle: ["some-package"]` for others the app needs bundled. It leaves `vite dev` alone.
+`appVite` makes the production server build bundle the packages you list in `bundle`, rather than leaving them to be loaded from `node_modules`. It leaves `vite dev` alone. `databaseAppViteOptionsTransform` adds `drizzle-orm` to that list, which you need if you want database queries to show up as spans (see [the `@ballast-js/database` README](../database/README.md#tracing-queries)).
 
 ## The React Router entry files
 

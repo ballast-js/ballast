@@ -162,12 +162,12 @@ The Sentry SDK is your app's own, passed in, so there's only one instance.
 
 ### Tracing
 
-The recommended setup is `tracing` on in both entry points (as above) and `appVite()` in `vite.config.ts`. Together they give you, in Sentry:
+The recommended setup is `tracing` on in both entry points (as above) and `appVite(databaseAppViteOptionsTransform({}))` in `vite.config.ts`. Together they give you, in Sentry:
 
 - a trace per request, with the page load, the server's loaders, actions and middleware, and the browser's later data requests all linked: a client-side navigation continues the browser's trace on the server
 - every database query under the loader or middleware that ran it, with its statement (parameterized: `$1`, not the values) and the time spent connecting
 
-Rotator runs this in production on a Lambda. Without `appVite()` everything but the database spans still works.
+Rotator runs this in production on a Lambda. Without the database transform everything but the database spans still works (see [the `@ballast-js/database` README](../database/README.md#tracing-queries)).
 
 Pick how many transactions to send with `tracesSampleRate` in `init` (server) and `tracing: { tracesSampleRate }` (browser; `true` is 1.0). Every request is a transaction, so lower it for a busy app. It's off unless set, so an app that wants no transactions leaves `tracing` out.
 

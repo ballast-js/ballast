@@ -117,3 +117,18 @@ export const readDbContext = createReadDbContext<ReadDb>(db);
 ```
 
 The type stops a write at compile time only if routes cannot import `db` directly; add a lint rule that bans it.
+
+## Tracing queries
+
+An error tracker that instruments your code while it's built (such as `sentryReactRouter`) only reaches code that goes
+through the build. `pg` is only imported by `drizzle-orm/node-postgres`, which Vite otherwise leaves external, so
+requests get spans and the queries under them don't. If your app uses [`@ballast-js/app`](../app/README.md), this fixes
+it:
+
+```ts
+// vite.config.ts
+import { appVite } from "@ballast-js/app/vite";
+import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
+
+export default defineConfig({ plugins: [appVite(databaseAppViteOptionsTransform({})), reactRouter()] });
+```

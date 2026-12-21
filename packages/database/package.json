@@ -32,6 +32,10 @@
       "types": "./dist/react-router.d.ts",
       "default": "./dist/react-router.js"
     },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
     "./sst": "./src/sst.ts"
   },
   "scripts": {
