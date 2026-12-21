@@ -167,4 +167,64 @@ describe("appInfra", () => {
     expect(server.copyFiles).toEqual([{ from: "ca.pem" }, { from: "drizzle", to: "./drizzle" }]);
     expect(server.concurrency).toEqual({ reserved: 15 });
   });
+
+  it("applies environment transforms to every function and the web app, telling them the stage", async () => {
+    const app = await appInfra({
+      ...base,
+      jobs: { handler: "jobs.handler" },
+      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+      transforms: { environment: [(env, { stage }) => ({ ...env, STAGE: stage })] },
+    });
+    const environments = [
+      app.environment,
+      find("Function", "MigratorFn")[0]!.args.environment,
+      find("CronV2")[0]!.args.function.environment,
+      subscriptions[0]!.args.environment,
+      find("React")[0]!.args.environment,
+    ];
+    for (const environment of environments) {
+      expect(environment).toMatchObject({ SENTRY_DSN: "dsn", STAGE: "production" });
+    }
+  });
+
+  it("applies function transforms to every function, but not the web server", async () => {
+    await appInfra({
+      ...base,
+      jobs: { handler: "jobs.handler" },
+      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+      transforms: { function: [(fn) => ({ ...fn, hook: { postbuild: async () => {} } })] },
+    });
+    const functions = [find("Function", "MigratorFn")[0]!.args, find("CronV2")[0]!.args.function, subscriptions[0]!.args];
+    for (const fn of functions) {
+      expect(fn.hook.postbuild).toBeTypeOf("function");
+      expect(fn.handler).toBeDefined(); // the rest of the function's args are kept
+    }
+    const server: any = {};
+    find("React")[0]!.args.transform.server(server);
+    expect(server.hook).toBeUndefined();
+  });
+
+  it("applies web server transforms in place, before the app's transformServer", async () => {
+    await appInfra({
+      ...base,
+      web: { name: "Web", transformServer: (args) => (args.memory = `${args.memory}, then the app`) },
+      transforms: { webServer: [(fn) => ({ ...fn, memory: "transformed" })] },
+    });
+    const server: any = {};
+    find("React")[0]!.args.transform.server(server); // SST ignores what this returns
+    expect(server.memory).toBe("transformed, then the app");
+  });
+
+  it("applies web build environment transforms to the web app alone, under the app's own settings", async () => {
+    const app = await appInfra({
+      ...base,
+      web: { name: "Web", args: { environment: { VITE_OWN: "app" } } },
+      transforms: {
+        webBuildEnvironment: [(env, { stage }) => ({ ...env, VITE_STAGE: stage, VITE_OWN: "transform" })],
+      },
+    });
+    expect(find("React")[0]!.args.environment).toMatchObject({ VITE_STAGE: "production", VITE_OWN: "app" });
+    expect(app.environment).not.toHaveProperty("VITE_STAGE");
+    expect(find("Function", "MigratorFn")[0]!.args.environment).not.toHaveProperty("VITE_STAGE");
+  });
 });
