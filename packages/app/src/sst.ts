@@ -39,6 +39,11 @@
  */
 import type { Manifest } from "@ballast-js/config";
 import type { DeployValues } from "@ballast-js/config/sst";
+import type {
+  AppInfraTransforms,
+  InfraFunctionArgs,
+} from "@ballast-js/core/sst";
+import { applyTransformList } from "@ballast-js/core/transforms";
 import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
 
 type FunctionArgs = sst.aws.FunctionArgs;
@@ -52,7 +57,8 @@ export type Permission = {
   resources: $util.Input<string>[];
 };
 
-type Loader = "file" | "text" | "binary" | "base64" | "dataurl" | "copy" | "empty" | "json";
+type Loader =
+  "file" | "text" | "binary" | "base64" | "dataurl" | "copy" | "empty" | "json";
 
 export type Nodejs = {
   sourcemap?: boolean;
@@ -64,7 +70,14 @@ export type Nodejs = {
 /** What one function needs beyond what every function gets. It's added to the shared settings, not a replacement for them. */
 export type FunctionExtras = Omit<
   FunctionArgs,
-  "handler" | "link" | "copyFiles" | "nodejs" | "environment" | "permissions" | "hook" | "runtime"
+  | "handler"
+  | "link"
+  | "copyFiles"
+  | "nodejs"
+  | "environment"
+  | "permissions"
+  | "hook"
+  | "runtime"
 > & {
   link?: unknown[];
   copyFiles?: CopyFile[];
@@ -87,11 +100,6 @@ export type AppInfraOptions<M extends Manifest> = {
   copyFiles?: CopyFile[];
   /** Resource options for everything created here, such as a region's provider. */
   opts?: ResourceOpts;
-  /** Report errors to Sentry: tags every function's events with the stage and release, and uploads each bundle's source maps. Needs `@ballast-js/errors`. */
-  sentry?: {
-    /** Ships the browser SDK its DSN (a `VITE_SENTRY_DSN`), with the stage and release, in the web app's build */
-    browserDsn?: $util.Input<string>;
-  };
   /** The app sends email through SES */
   mail?: boolean;
   /** The app resizes images with `@ballast-js/attachments`, which needs sharp installed (it's native) where the work runs */
@@ -124,7 +132,10 @@ export type AppInfraOptions<M extends Manifest> = {
     /** The component's SST name */
     name: string;
     /** Passed to `sst.aws.React`. `link`, `environment` and `transform` are managed here: use the options below. */
-    args?: Omit<WebArgs, "link" | "environment" | "transform" | "permissions"> & {
+    args?: Omit<
+      WebArgs,
+      "link" | "environment" | "transform" | "permissions"
+    > & {
       environment?: Record<string, $util.Input<string>>;
     };
     /** Files bundled with the web function alone, after `copyFiles` */
@@ -132,112 +143,119 @@ export type AppInfraOptions<M extends Manifest> = {
     /** Last word on the server function's args, after everything here has been applied */
     transformServer?: (args: FunctionArgs) => void;
   };
+  transforms?: AppInfraTransforms<$util.Input<string>>;
 };
 
-/** The release Sentry events are tagged with. It must match the one the web build's source maps are uploaded under. */
-async function sentryRelease() {
-  if (process.env["SENTRY_RELEASE"]) return process.env["SENTRY_RELEASE"];
-  if (process.env["GITHUB_SHA"]) return process.env["GITHUB_SHA"];
-  const { execSync } = await import("node:child_process");
-  try {
-    return execSync("git rev-parse HEAD", { encoding: "utf-8" }).trim();
-  } catch {
-    return undefined;
-  }
-}
-
 /** `extras` on top of `base`, in order: what's a list or a record is added to, anything else replaces. */
-function withExtras<Base extends { link: unknown[]; copyFiles: CopyFile[]; nodejs: Nodejs; environment: Record<string, $util.Input<string>> }>(
-  base: Base,
-  ...extras: (FunctionExtras | undefined)[]
-) {
+function withExtras<
+  Base extends {
+    link: unknown[];
+    copyFiles: CopyFile[];
+    nodejs: Nodejs;
+    environment: Record<string, $util.Input<string>>;
+  },
+>(base: Base, ...extras: (FunctionExtras | undefined)[]) {
   return extras.reduce<Base & FunctionExtras>((merged, next) => {
     if (!next) return merged;
     const { link, copyFiles, nodejs, environment, ...rest } = next;
-    const install = [...(merged.nodejs.install ?? []), ...(nodejs?.install ?? [])];
+    const install = [
+      ...(merged.nodejs.install ?? []),
+      ...(nodejs?.install ?? []),
+    ];
     return {
       ...merged,
       ...rest,
       link: [...merged.link, ...(link ?? [])],
       copyFiles: [...merged.copyFiles, ...(copyFiles ?? [])],
-      nodejs: { ...merged.nodejs, ...nodejs, ...(install.length ? { install } : {}) },
+      nodejs: {
+        ...merged.nodejs,
+        ...nodejs,
+        ...(install.length ? { install } : {}),
+      },
       environment: { ...merged.environment, ...environment },
     };
   }, base);
 }
 
-export async function appInfra<M extends Manifest>(options: AppInfraOptions<M>) {
-  const { manifest, values, links = [], copyFiles = [], opts, sentry } = options;
-  const release = sentry ? await sentryRelease() : undefined;
-
+export async function appInfra<M extends Manifest>(
+  options: AppInfraOptions<M>,
+) {
+  const {
+    manifest,
+    values,
+    links = [],
+    copyFiles = [],
+    opts,
+    transforms,
+  } = options;
   const { configInfra } = await import("@ballast-js/config/sst");
   const { databaseMigratorInfra } = await import("@ballast-js/database/sst");
 
   // The queue comes first: its URL is one of the app's settings
   const jobsInfra = options.jobs
-    ? (await import("@ballast-js/jobs/sst")).jobsQueueInfra(options.jobs.name ?? "Jobs", {
-        consumerTimeoutMinutes: options.jobs.consumerTimeoutMinutes,
-        alarmTopicArn: options.jobs.alarmTopicArn,
-        opts,
-      })
+    ? (await import("@ballast-js/jobs/sst")).jobsQueueInfra(
+        options.jobs.name ?? "Jobs",
+        {
+          consumerTimeoutMinutes: options.jobs.consumerTimeoutMinutes,
+          alarmTopicArn: options.jobs.alarmTopicArn,
+          opts,
+        },
+      )
     : undefined;
 
   const config = configInfra(manifest, {
-    ...(jobsInfra ? { JOBS_QUEUE_URL: jobsInfra.queue.url, JOB_ADAPTER: "sqs" } : {}),
+    ...(jobsInfra
+      ? { JOBS_QUEUE_URL: jobsInfra.queue.url, JOB_ADAPTER: "sqs" }
+      : {}),
     ...values,
   });
 
-  const environment = {
-    ...config.environment,
-    ...options.environment,
-    ...(sentry
-      ? {
-          // Read by the Sentry SDKs themselves, which otherwise tag every event with the default environment and no release
-          SENTRY_ENVIRONMENT: $app.stage,
-          ...(release ? { SENTRY_RELEASE: release } : {}),
-        }
-      : {}),
-  };
+  const environment = applyTransformList(
+    {
+      ...config.environment,
+      ...options.environment,
+    },
+    transforms?.environment,
+    { stage: $app.stage },
+  );
 
   const permissions: Permission[] = [
     ...(options.permissions ?? []),
-    ...(options.mail ? [{ actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] }] : []),
+    ...(options.mail
+      ? [{ actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] }]
+      : []),
     // Lets .perform() enqueue from any function
-    ...(jobsInfra ? [{ actions: ["sqs:SendMessage"], resources: [jobsInfra.queue.arn] }] : []),
+    ...(jobsInfra
+      ? [{ actions: ["sqs:SendMessage"], resources: [jobsInfra.queue.arn] }]
+      : []),
   ];
 
-  // Maps stack frames back to source: injects debug IDs into the bundle, uploads its source maps, and strips the .map
-  // files from the deployed zip. Only the web function finalizes the release, so it isn't finalized once per function.
-  const sourceMaps = (finalizeRelease: boolean) =>
-    sentry
-      ? {
-          hook: {
-            postbuild: async (dir: string) => {
-              const { uploadSourceMaps } = await import("@ballast-js/errors/sentry/sourcemaps");
-              await uploadSourceMaps(dir, { finalizeRelease });
-            },
-          },
-        }
-      : {};
-
   // What every function that runs app code is given
-  const shared = (...extras: (FunctionExtras | undefined)[]) => ({
-    ...withExtras(
-      {
-        link: [...links, ...config.links],
-        copyFiles,
-        nodejs: { sourcemap: true } as Nodejs,
-        environment,
-      },
-      ...extras,
-    ),
-    runtime: "nodejs22.x" as const,
-    permissions,
-    ...sourceMaps(false),
-  });
+  const shared = (...extras: (FunctionExtras | undefined)[]) => {
+    const base = {
+      ...withExtras(
+        {
+          link: [...links, ...config.links],
+          copyFiles,
+          nodejs: { sourcemap: true } as Nodejs,
+          environment,
+        },
+        ...extras,
+      ),
+      runtime: "nodejs22.x" as const,
+      permissions,
+    };
+    const fn: typeof base & InfraFunctionArgs = base;
+    return {
+      ...fn,
+      ...applyTransformList<InfraFunctionArgs>(fn, transforms?.function),
+    };
+  };
 
   // With a jobs queue the image variants are made by its consumer, and without one by the web function
-  const sharp: FunctionExtras | undefined = options.images ? { nodejs: { install: ["sharp"] } } : undefined;
+  const sharp: FunctionExtras | undefined = options.images
+    ? { nodejs: { install: ["sharp"] } }
+    : undefined;
 
   const migrator = databaseMigratorInfra(
     { handler: options.migrator.handler, ...shared(options.migrator.function) },
@@ -248,17 +266,23 @@ export async function appInfra<M extends Manifest>(options: AppInfraOptions<M>) 
   const afterMigration = { dependsOn: [migrator.invocation] };
 
   const sweeps = options.sweeps
-    ? (await import("@ballast-js/jobs/sst")).sweepsInfra(options.sweeps.schedules, {
-        handlerDir: options.sweeps.handlerDir,
-        function: shared(options.sweeps.function),
-        opts: { ...opts, ...afterMigration },
-      })
+    ? (await import("@ballast-js/jobs/sst")).sweepsInfra(
+        options.sweeps.schedules,
+        {
+          handlerDir: options.sweeps.handlerDir,
+          function: shared(options.sweeps.function),
+          opts: { ...opts, ...afterMigration },
+        },
+      )
     : undefined;
 
   const jobsConsumer =
     jobsInfra && options.jobs
       ? jobsInfra.subscribe(
-          { handler: options.jobs.handler, ...shared(sharp, options.jobs.function) },
+          {
+            handler: options.jobs.handler,
+            ...shared(sharp, options.jobs.function),
+          },
           afterMigration,
         )
       : undefined;
@@ -272,36 +296,47 @@ export async function appInfra<M extends Manifest>(options: AppInfraOptions<M>) 
       link: $dev ? [...links, ...config.links] : links,
       permissions,
       environment: {
-        ...environment,
-        ...(sentry?.browserDsn !== undefined
-          ? {
-              VITE_SENTRY_DSN: sentry.browserDsn,
-              VITE_SENTRY_ENVIRONMENT: $app.stage,
-              ...(release ? { VITE_SENTRY_RELEASE: release } : {}),
-            }
-          : {}),
+        ...applyTransformList(environment, transforms?.webBuildEnvironment, {
+          stage: $app.stage,
+        }),
         ...options.web.args?.environment,
       },
       transform: {
         server(args: FunctionArgs) {
           // Linked to the server function alone: linking the component would also give them to the build command
-          args.link = $resolve([args.link]).apply(([link]) => [...(link ?? []), ...config.links]);
+          args.link = $resolve([args.link]).apply(([link]) => [
+            ...(link ?? []),
+            ...config.links,
+          ]);
           const existing = Array.isArray(args.copyFiles) ? args.copyFiles : [];
-          args.copyFiles = [...existing, ...copyFiles, ...(options.web.copyFiles ?? [])];
+          args.copyFiles = [
+            ...existing,
+            ...copyFiles,
+            ...(options.web.copyFiles ?? []),
+          ];
           // SST re-bundles the server build, so the maps the Sentry Vite plugin uploads don't match what runs
           const install = jobsInfra ? [] : (sharp?.nodejs?.install ?? []);
           args.nodejs = $resolve([args.nodejs]).apply(([nodejs]) => {
             const existing = nodejs?.install;
             if (install.length && existing && !Array.isArray(existing)) {
-              throw new Error("`images` can't add sharp to a web function whose nodejs.install is a record of versions");
+              throw new Error(
+                "`images` can't add sharp to a web function whose nodejs.install is a record of versions",
+              );
             }
             return {
               ...nodejs,
               sourcemap: true,
-              ...(install.length ? { install: [...(Array.isArray(existing) ? existing : []), ...install] } : {}),
+              ...(install.length
+                ? {
+                    install: [
+                      ...(Array.isArray(existing) ? existing : []),
+                      ...install,
+                    ],
+                  }
+                : {}),
             };
           });
-          if (sentry) args.hook = sourceMaps(true).hook;
+          Object.assign(args, applyTransformList(args, transforms?.webServer));
           options.web.transformServer?.(args);
         },
       },
@@ -309,5 +344,14 @@ export async function appInfra<M extends Manifest>(options: AppInfraOptions<M>) 
     { ...opts, ...afterMigration },
   );
 
-  return { config, environment, permissions, migrator, jobs: jobsInfra, jobsConsumer, sweeps, web };
+  return {
+    config,
+    environment,
+    permissions,
+    migrator,
+    jobs: jobsInfra,
+    jobsConsumer,
+    sweeps,
+    web,
+  };
 }

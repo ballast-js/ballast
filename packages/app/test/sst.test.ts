@@ -2,9 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
 import { appInfra } from "../src/sst.js";
 
-const uploadSourceMaps = vi.fn();
-vi.mock("@ballast-js/errors/sentry/sourcemaps", () => ({ uploadSourceMaps }));
-
 type Call = { type: string; name: string; args: any; opts: any };
 let created: Call[];
 let subscriptions: { args: any; opts: any }[];
@@ -53,8 +50,6 @@ const base = {
 
 beforeEach(() => {
   vi.unstubAllEnvs();
-  vi.stubEnv("SENTRY_RELEASE", "abc123");
-  uploadSourceMaps.mockReset();
   stubSst();
 });
 
@@ -114,23 +109,6 @@ describe("appInfra", () => {
     stubSst({ dev: true });
     await appInfra({ ...base, links: [bucket] });
     expect(find("React")[0]!.args.link).toHaveLength(2);
-  });
-
-  it("tags events with the stage and release, and finalizes the release in the web function alone", async () => {
-    stubSst();
-    await appInfra({ ...base, sentry: { browserDsn: "browser-dsn" } });
-    const migrator = find("Function", "MigratorFn")[0]!.args;
-    expect(migrator.environment).toMatchObject({ SENTRY_ENVIRONMENT: "production", SENTRY_RELEASE: "abc123" });
-    await migrator.hook.postbuild("/dir");
-    expect(uploadSourceMaps).toHaveBeenLastCalledWith("/dir", { finalizeRelease: false });
-
-    const web = find("React")[0]!.args;
-    expect(web.environment).toMatchObject({ VITE_SENTRY_DSN: "browser-dsn", VITE_SENTRY_ENVIRONMENT: "production", VITE_SENTRY_RELEASE: "abc123" });
-    const server: any = {};
-    web.transform.server(server);
-    await server.hook.postbuild("/web");
-    expect(uploadSourceMaps).toHaveBeenLastCalledWith("/web", { finalizeRelease: true });
-    expect(server.nodejs.sourcemap).toBe(true);
   });
 
   it("leaves Sentry out when the app doesn't use it", async () => {
