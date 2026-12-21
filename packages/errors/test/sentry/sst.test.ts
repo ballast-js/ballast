@@ -1,3 +1,4 @@
+import type { AppInfraTransforms } from "@ballast-js/core/sst";
 import { applyTransformList } from "@ballast-js/core/transforms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sentryAppInfraTransform } from "../../src/sentry/sst";
@@ -7,10 +8,12 @@ vi.mock("@ballast-js/errors/sentry/sourcemaps", () => ({ uploadSourceMaps }));
 
 const context = { stage: "production" };
 
+type Options = { transforms?: AppInfraTransforms };
+
 /** What the transform adds to an app's options, applied the way `appInfra` applies it */
 async function transformsFor(browserDsn?: string) {
   const transform = await sentryAppInfraTransform({ browserDsn });
-  return transform({}).transforms!;
+  return transform<Options>({}).transforms!;
 }
 
 beforeEach(() => {
@@ -75,10 +78,18 @@ describe("sentryAppInfraTransform", () => {
     expect(applyTransformList({}, webBuildEnvironment, context)).toEqual({});
   });
 
+  // The type annotation is the check: `yarn typecheck` fails if the transform narrows the options
+  it("takes the app's other options, and keeps their types", async () => {
+    const transform = await sentryAppInfraTransform();
+    const options = transform({ mail: true });
+    const mail: boolean = options.mail;
+    expect(mail).toBe(true);
+  });
+
   it("adds to what the app already transforms, and keeps its build hooks", async () => {
     const earlier = vi.fn(async () => {});
     const transform = await sentryAppInfraTransform();
-    const { function: functions, environment } = transform({
+    const { function: functions, environment } = transform<Options>({
       transforms: {
         environment: [(env) => ({ ...env, EARLIER: "1" })],
         function: [(fn) => ({ ...fn, hook: { postbuild: earlier } })],

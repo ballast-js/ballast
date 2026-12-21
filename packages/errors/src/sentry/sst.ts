@@ -35,12 +35,15 @@ async function sentryRelease() {
   }
 }
 
-export async function sentryAppInfraTransform<
-  T extends { transforms?: AppInfraTransforms },
->({ browserDsn }: { browserDsn?: unknown } = {}): Promise<Transform<T>> {
+export async function sentryAppInfraTransform({
+  browserDsn,
+}: { browserDsn?: unknown } = {}) {
   const release = await sentryRelease();
 
-  return (options) => ({
+  // `object &` because a constraint with only optional properties refuses options that have no `transforms`
+  return <T extends object & { transforms?: AppInfraTransforms }>(
+    options: T,
+  ): T => ({
     ...options,
     transforms: {
       ...options.transforms,
