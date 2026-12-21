@@ -39,6 +39,10 @@
     "./sentry/sourcemaps": {
       "types": "./dist/sentry/sourcemaps.d.ts",
       "default": "./dist/sentry/sourcemaps.js"
+    },
+    "./sentry/sst": {
+      "types": "./dist/sentry/sst.d.ts",
+      "default": "./dist/sentry/sst.js"
     }
   },
   "scripts": {
