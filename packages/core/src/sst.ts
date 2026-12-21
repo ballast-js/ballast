@@ -1,4 +1,4 @@
-import type { TransformList } from "./transforms";
+import type { TransformList } from "./transforms.js";
 
 export type InfraContext = { stage: string };
 export type InfraEnvironment<Value = unknown> = Record<string, Value>;
