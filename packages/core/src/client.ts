@@ -4,9 +4,11 @@ import type {
 } from "react-router";
 import type { TransformList } from "./transforms.js";
 
+export type AppClientTransforms = {
+  onError?: TransformList<ClientOnErrorFunction | undefined>;
+  instrumentations?: TransformList<ClientInstrumentation[]>;
+};
+
 export type AppClientOptions = {
-  transforms?: {
-    onError?: TransformList<ClientOnErrorFunction | undefined>;
-    instrumentations?: TransformList<ClientInstrumentation[]>;
-  };
+  transforms?: AppClientTransforms;
 };

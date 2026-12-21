@@ -16,14 +16,16 @@ export type AppServer = {
   handleRequest: ServerEntryModule["default"];
 };
 
+export type AppServerTransforms = {
+  appServer?: TransformList<AppServer>;
+  errorReporter?: TransformList<ErrorReporter>;
+  handleRequestOptions?: TransformList<HandleRequestOptions>;
+  reactRouterErrorsOptions?: TransformList<ReactRouterErrorsOptions>;
+};
+
 export type AppServerOptions = {
   errors: ErrorReporter;
   /** The longest React Router waits for slow data while streaming. React Router reads it from the entry module's exports. */
   streamTimeout?: number;
-  transforms?: {
-    appServer?: TransformList<AppServer>;
-    errorReporter?: TransformList<ErrorReporter>;
-    handleRequestOptions?: TransformList<HandleRequestOptions>;
-    reactRouterErrorsOptions?: TransformList<ReactRouterErrorsOptions>;
-  };
+  transforms?: AppServerTransforms;
 };

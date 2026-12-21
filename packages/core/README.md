@@ -17,8 +17,10 @@ applyTransformList(["a"], transforms); // ["a", "b", "c"]
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/core/transforms` | `Transform`, `TransformList` and `applyTransformList` |
+| `@ballast-js/core/transforms` | `Transform`, `TransformList`, `applyTransformList` and `joinTransforms` |
+| `@ballast-js/core/plugin` | `defineBallast`, and the types of a plugin and its factories |
 | `@ballast-js/core/client` | `AppClientOptions`, for `appClient` |
 | `@ballast-js/core/server` | `AppServerOptions` and what `appServer` builds |
 | `@ballast-js/core/sst` | `AppInfraTransforms`, for `appInfra` |
+| `@ballast-js/core/vite` | `ViteTransforms`, for `appVite` |
 | `@ballast-js/core/errors` | `ErrorReporter`, `ErrorAdapter` and related types |

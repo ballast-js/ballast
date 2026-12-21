@@ -650,6 +650,7 @@ __metadata:
     "@types/node": "npm:^24"
     react-router: "npm:^8.5.4"
     typescript: "npm:^7.0.2"
+    vitest: "npm:^5.1.2"
   peerDependencies:
     react-router: ^8.0.0
   peerDependenciesMeta:

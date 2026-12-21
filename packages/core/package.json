@@ -32,6 +32,14 @@
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
     },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
     "./transforms": {
       "types": "./dist/transforms.d.ts",
       "default": "./dist/transforms.js"
@@ -40,7 +48,8 @@
   "devDependencies": {
     "@types/node": "^24",
     "react-router": "^8.5.4",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react-router": "^8.0.0"
@@ -53,7 +62,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "yarn build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "publishConfig": {
     "access": "public"
