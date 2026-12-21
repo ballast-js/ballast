@@ -81,7 +81,7 @@ export type SentryServerEntryOption = {
    *
    * It uses React Router's instrumentation API, not Node's HTTP hooks, which a Lambda doesn't go through. Errors in
    * loaders and actions are reported by `handleError`, so they aren't reported again here. Pair it with
-   * `appClient`'s `tracing`.
+   * `sentryAppClientOptionsTransform`'s `tracing`.
    */
   tracing?: boolean;
 };

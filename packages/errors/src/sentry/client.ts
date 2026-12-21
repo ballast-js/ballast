@@ -18,15 +18,15 @@ export type SentryAppClientOptions = {
     }): ClientInstrumentation;
   }>;
   /**
-   * `import.meta.env`, passed in: Vite replaces it in the app's own code, so it's the app that reads it. `appInfra`'s
-   * `sentry.browserDsn` builds `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` and `VITE_SENTRY_RELEASE` into the bundle.
+   * `import.meta.env`, passed in: Vite replaces it in the app's own code, so it's the app that reads it. `sentryAppInfraTransform`'s
+   * `browserDsn` builds `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` and `VITE_SENTRY_RELEASE` into the bundle.
    * With no DSN (development) nothing is sent.
    */
   env: Record<string, unknown>;
   /** More options for `Sentry.init`, such as integrations */
   init?: Record<string, unknown>;
   /**
-   * Trace page loads and navigations, continuing the server's trace (see `appServer`'s `tracing`). `true` samples every
+   * Trace page loads and navigations, continuing the server's trace (see `sentryAppServerOptionsTransform`'s `tracing`). `true` samples every
    * transaction. Replay and other integrations are the app's to add through `init`, as they take its privacy choices.
    */
   tracing?:

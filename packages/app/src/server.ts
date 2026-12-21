@@ -8,7 +8,7 @@ import type { AppServer, AppServerOptions } from "@ballast-js/core/server";
  * Everything `entry.server.tsx` needs, in one call:
  *
  * ```tsx
- * const server = appServer({ errors, sentry: { sdk: Sentry, init: dsn ? { dsn } : undefined } });
+ * const server = appServer({ errors });
  * export const { handleError, instrumentations, streamTimeout } = server;
  * export default server.handleRequest;
  * ```
@@ -16,7 +16,8 @@ import type { AppServer, AppServerOptions } from "@ballast-js/core/server";
  * Take all three named exports (React Router reads them by name). `instrumentations` is what holds each response until
  * the error report is sent, before a Lambda can freeze.
  *
- * Sentry starts when this runs, which is when the module loads, so it's ready before any request is handled.
+ * `transforms` adjust what this builds. To report to Sentry, wrap the options in `sentryAppServerOptionsTransform` from
+ * `@ballast-js/errors/sentry/server`.
  */
 export function appServer({
   errors,

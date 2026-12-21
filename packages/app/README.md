@@ -5,7 +5,6 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 - everything that runs app code waits for the migrator
 - every function gets the same environment, links and permissions
 - secrets are linked to the web app's server function alone
-- Sentry: stage and release on every function, source maps uploaded for every bundle, the release finalized by the web function only
 - each package says what it needs: `jobs` adds the queue URL and permission to send to it, `mail` the SES permissions, `images` the sharp native module (in the job consumer, or the web function if there are no jobs)
 
 | Import | What it is |
@@ -23,7 +22,6 @@ const { manifest } = await import("./app/config/manifest");
 const app = await appInfra({
   manifest,
   values: { SENTRY_DSN: dsn, AWS_S3_BUCKET: uploadsBucket.name },
-  sentry: { browserDsn: dsn },
   links: [uploadsBucket],
   mail: true,
   migrator: { handler: "app/handlers/migrate.handler" },
@@ -31,7 +29,7 @@ const app = await appInfra({
 });
 ```
 
-Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/jobs` for `jobs` and `sweeps`, `@ballast-js/errors` for `sentry`). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
+Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/jobs` for `jobs` and `sweeps`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
 
 What stays in the app: the bucket, domains, and anything specific to it, passed as `links`, `environment`, `copyFiles`, `web.args` and each function's `function` extras.
 
@@ -50,34 +48,67 @@ export default defineConfig({ plugins: [appVite(), reactRouter(), sentryReactRou
 
 ```tsx
 // app/entry.server.tsx
-const server = appServer({
-  errors,
-  sentry: {
-    sdk: Sentry,
-    init: env.SENTRY_DSN ? { dsn: env.SENTRY_DSN, tracesSampleRate: 1 } : undefined,
-    tracing: true, // see Tracing below
-  },
-});
+const server = appServer({ errors });
 export const { handleError, instrumentations, streamTimeout } = server; // React Router reads these by name
 export default server.handleRequest;
 
 // app/entry.client.tsx
-appClient({ sentry: { sdk: Sentry, env: import.meta.env, tracing: true } }).hydrate();
+appClient().hydrate();
 ```
 
-`appServer` starts Sentry (when given `init`), reports what React Router catches as unhandled, holds each response until the report is sent, and provides React Router's streaming `handleRequest`. `appClient` starts Sentry from the `VITE_SENTRY_*` settings that `appInfra`'s `sentry.browserDsn` builds into the bundle, skips routine errors (404s) and hydrates. The Sentry SDK is the app's own, passed in, so there is one instance. They need `react`, `react-dom`, `react-router`, `@react-router/node` and `isbot`, which an app has already.
+`appServer` reports what React Router catches, holds each response until the report is sent, and provides React Router's streaming `handleRequest`. `appClient` hydrates. They need `@ballast-js/errors`, `react`, `react-dom`, `react-router`, `@react-router/node` and `isbot`.
 
-### Tracing
+## Transforms
 
-The recommended setup is tracing on in both entry points (as above) and `appVite()` in `vite.config.ts`. Together they give you, in Sentry:
+`appInfra`, `appServer` and `appClient` don't know about any particular error tracker (or anything else optional). Instead, they take **transforms**: functions that get something the app is about to use, and return what it should use instead. They run in order, so each one gets what the one before it returned.
 
-- a trace per request, with the page load, the server's loaders, actions and middleware, and the browser's later data requests all linked: a client-side navigation continues the browser's trace on the server
-- every database query under the loader or middleware that ran it, with its statement (parameterized: `$1`, not the values) and the time spent connecting
+| Options of | Transform lists |
+| --- | --- |
+| `appInfra` | `environment` and `webBuildEnvironment` (both are also told the `stage`), `function`, `webServer` |
+| `appServer` | `appServer`, `errorReporter`, `handleRequestOptions`, `reactRouterErrorsOptions` |
+| `appClient` | `onError`, `instrumentations` |
 
-Rotator runs this in production on a Lambda. Without `appVite()` everything but the database spans still works.
+For example, to give every function one more environment variable:
 
-Pick how many transactions to send with `tracesSampleRate` in `init` (server) and `tracing: { tracesSampleRate }` (browser; `true` is 1.0). Every request is a transaction, so lower it for a busy app. It's off unless set, so an app that wants no transactions leaves `tracing` out.
+```ts
+appInfra({
+  // ...
+  transforms: { environment: [(env, { stage }) => ({ ...env, LOG_LEVEL: stage === "production" ? "info" : "debug" })] },
+});
+```
 
-What it does: server side it adds Sentry's React Router instrumentation (loader, action and middleware spans), pipes the page through the trace meta tag transformer so the browser continues the server's trace, wraps the request handler, and starts each request on a trace of its own in its own scope (a Lambda handler doesn't, so without it every request in a warm Lambda shares one trace ID), continuing the trace of a request that arrives with `sentry-trace` and `baggage` headers. Browser side it adds `reactRouterTracingIntegration` and the matching client instrumentation. It uses React Router's instrumentation API, not Node's HTTP hooks (which a Lambda doesn't go through), so there's no `instrument.server.mjs` and no `--import`: `appServer` starts Sentry when the entry module loads. Errors in loaders and actions are reported by `handleError` and `onError` only, so Sentry's own error capture is turned off to avoid reporting them twice. Replay and other browser integrations go in `init.integrations`.
+To replace the request handler, add an `appServer` transform that returns the server with your own `handleRequest`:
 
-What Sentry collects is the app's choice, and by default it is a lot: Sentry 11 collects more than 10 did, including the bound parameters and returned data of database queries (`dataCollection.databaseQueryData` defaults to `true`; the statement itself is always parameterized). Set `dataCollection` in `init` to keep personal data out of spans and events, for example `databaseQueryData: false`, `httpBodies: []` and `cookies: false`, as Rotator does.
+```ts
+appServer({
+  errors,
+  transforms: { appServer: [(server) => ({ ...server, handleRequest: myHandleRequest })] },
+});
+```
+
+## Sentry
+
+`@ballast-js/errors` has a transform for each of the three, which takes your options and returns them with Sentry's transforms added after any you already have:
+
+```ts
+// sst.config.ts, inside run()
+const { sentryAppInfraTransform } = await import("@ballast-js/errors/sentry/sst");
+const withSentry = await sentryAppInfraTransform({ browserDsn: dsn });
+const app = await appInfra(withSentry({ manifest, values, migrator, web }));
+```
+
+```tsx
+// app/entry.server.tsx
+const server = appServer(
+  sentryAppServerOptionsTransform({
+    sdk: Sentry,
+    init: env.SENTRY_DSN ? { dsn: env.SENTRY_DSN, tracesSampleRate: 1 } : undefined,
+    tracing: true,
+  })({ errors }),
+);
+
+// app/entry.client.tsx
+appClient(sentryAppClientOptionsTransform({ sdk: Sentry, env: import.meta.env, tracing: true })({})).hydrate();
+```
+
+If you're also replacing the request handler, pass your transform in to the Sentry one (rather than adding it afterwards), so that yours is the handler Sentry wraps. See [the `@ballast-js/errors` README](../errors/README.md#sentry-in-a-ballast-app) for what you get, including tracing.

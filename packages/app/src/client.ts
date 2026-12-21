@@ -8,11 +8,11 @@ import { HydratedRouter } from "react-router/dom";
  * Everything `entry.client.tsx` needs besides the app's own imports:
  *
  * ```tsx
- * appClient({ sentry: { sdk: Sentry, env: import.meta.env } }).hydrate();
+ * appClient().hydrate();
  * ```
  *
- * Sentry starts before hydrating, so errors on the first render are reported too, and routine errors (404s) are
- * skipped, as they are on the server.
+ * `transforms` adjust what this builds, and run before hydrating. To report to Sentry, wrap the options in
+ * `sentryAppClientOptionsTransform` from `@ballast-js/errors/sentry/client`.
  */
 export function appClient({ transforms }: AppClientOptions = {}) {
   const onError = applyTransformList(undefined, transforms?.onError);

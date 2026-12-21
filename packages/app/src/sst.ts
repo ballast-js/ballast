@@ -12,7 +12,6 @@
  * const app = await appInfra({
  *   manifest,
  *   values: { SENTRY_DSN: "..." },
- *   sentry: { browserDsn: "..." },
  *   mail: true,
  *   migrator: { handler: "app/handlers/migrate.handler" },
  *   web: { name: "MyApp", args: { domain: ... } },
@@ -29,10 +28,11 @@
  * - **Secrets are linked to the web app's server function alone**, never to the component, which would also put their
  *   values in the build command's environment (where `sst diff` prints them). Under `sst dev` the dev server is the
  *   component, so they're linked there.
- * - **Sentry**: the environment and release every function reports under, source maps uploaded for every bundle SST
- *   builds, and the release finalized once, by the web function.
  * - **What each package needs**: `jobs` adds the queue's URL and the permission to send to it, `mail` the SES
  *   permissions, and `images` the sharp native module, in whichever function resizes images.
+ *
+ * `transforms` adjust the environment and the functions' args. To report to Sentry, wrap the options in
+ * `sentryAppInfraTransform` from `@ballast-js/errors/sentry/sst`.
  *
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
  * `sst.config.ts`: adopting it replaces nothing.
