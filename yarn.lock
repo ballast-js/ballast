@@ -540,6 +540,7 @@ __metadata:
   resolution: "@ballast-js/app@workspace:packages/app"
   dependencies:
     "@ballast-js/config": "workspace:^"
+    "@ballast-js/core": "workspace:^"
     "@ballast-js/database": "workspace:^"
     "@ballast-js/errors": "workspace:^"
     "@ballast-js/jobs": "workspace:^"
@@ -642,6 +643,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@ballast-js/core@workspace:^, @ballast-js/core@workspace:packages/core":
+  version: 0.0.0-use.local
+  resolution: "@ballast-js/core@workspace:packages/core"
+  dependencies:
+    "@types/node": "npm:^24"
+    react-router: "npm:^8.5.4"
+    typescript: "npm:^7.0.2"
+  peerDependencies:
+    react-router: ^8.0.0
+  peerDependenciesMeta:
+    react-router:
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@ballast-js/database@workspace:^, @ballast-js/database@workspace:packages/database":
   version: 0.0.0-use.local
   resolution: "@ballast-js/database@workspace:packages/database"
@@ -669,6 +685,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ballast-js/errors@workspace:packages/errors"
   dependencies:
+    "@ballast-js/core": "workspace:^"
     "@sentry/aws-serverless": "npm:^11.23.0"
     "@sentry/cli": "npm:^4.8.0"
     "@sentry/react-router": "npm:^11.23.0"
@@ -4007,29 +4024,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-router@npm:^8.5.3":
-  version: 8.5.3
-  resolution: "react-router@npm:8.5.3"
-  dependencies:
-    "@remix-run/route-pattern": "npm:^0.22.1"
-    cookie-es: "npm:^3.1.1"
-  peerDependencies:
-    "@types/react": ">=19.2.0"
-    "@types/react-dom": ">=19.2.0"
-    react: ">=19.2.7"
-    react-dom: ">=19.2.7"
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-    "@types/react-dom":
-      optional: true
-    react-dom:
-      optional: true
-  checksum: 10c0/3941806b91d3c1d983b4943f07919bb6baa7f30108c11140ebe7bf31f72ed6a16f9d0682de007cec4f326d32d2567b1c27152e8d1ba7bd0b4f585223b07bae2e
-  languageName: node
-  linkType: hard
-
-"react-router@npm:^8.5.4":
+"react-router@npm:^8.5.3, react-router@npm:^8.5.4":
   version: 8.5.5
   resolution: "react-router@npm:8.5.5"
   dependencies:

@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createErrorReporter,
-  testAdapter,
-  type LambdaLikeHandler,
-} from "../src/index.js";
+import { createErrorReporter, testAdapter } from "../src/index.js";
+import type { LambdaLikeHandler } from "@ballast-js/core/errors";
 
 describe("createErrorReporter", () => {
   it("passes errors and messages to the adapter, with their context", () => {

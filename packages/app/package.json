@@ -37,6 +37,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ballast-js/core": "workspace:^",
     "@ballast-js/jobs": "workspace:^"
   },
   "peerDependencies": {

@@ -1,8 +1,8 @@
 import * as serverless from "@sentry/aws-serverless";
 import * as reactRouter from "@sentry/react-router";
 import { describe, expect, it, vi } from "vitest";
-import { createErrorReporter } from "../src/index.js";
-import { sentryAdapter, type SentrySdk } from "../src/sentry.js";
+import { createErrorReporter } from "../../src/index.js";
+import { sentryAdapter, type SentrySdk } from "../../src/sentry/index.js";
 
 function fakeSdk() {
   return {

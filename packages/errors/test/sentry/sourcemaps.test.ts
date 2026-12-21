@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { build } from "esbuild";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { uploadSourceMaps } from "../src/sourcemaps.js";
+import { uploadSourceMaps } from "../../src/sentry/sourcemaps.js";
 
 function bundle() {
   const dir = mkdtempSync(path.join(tmpdir(), "ballast-sourcemaps-"));
@@ -25,7 +25,12 @@ function bundle() {
   );
   writeFileSync(
     path.join(dir, "bundle.mjs.map"),
-    JSON.stringify({ version: 3, sources: ["a.ts"], names: [], mappings: "AAAA" }),
+    JSON.stringify({
+      version: 3,
+      sources: ["a.ts"],
+      names: [],
+      mappings: "AAAA",
+    }),
   );
   return dir;
 }
@@ -96,7 +101,10 @@ describe("uploadSourceMaps with a token", () => {
     vi.stubEnv("SENTRY_AUTH_TOKEN", "test-token");
     vi.stubEnv("SENTRY_ORG", "acme");
     vi.stubEnv("SENTRY_PROJECT", "web");
-    vi.stubEnv("SENTRY_CONFIG_DIR", mkdtempSync(path.join(tmpdir(), "ballast-sentry-config-")));
+    vi.stubEnv(
+      "SENTRY_CONFIG_DIR",
+      mkdtempSync(path.join(tmpdir(), "ballast-sentry-config-")),
+    );
     vi.stubEnv("SENTRY_CLI_NO_TELEMETRY", "1");
 
     try {
@@ -129,7 +137,7 @@ describe("uploadSourceMaps bundled the way SST bundles sst.config.ts", () => {
       try {
         await build({
           stdin: {
-            contents: `import { uploadSourceMaps } from "./src/sourcemaps.ts";
+            contents: `import { uploadSourceMaps } from "../src/sentry/sourcemaps.ts";
               await uploadSourceMaps(process.argv[2], { envFile: false });`,
             resolveDir: packageDir,
           },

@@ -25,12 +25,20 @@
       "default": "./dist/react-router.js"
     },
     "./sentry": {
-      "types": "./dist/sentry.d.ts",
-      "default": "./dist/sentry.js"
+      "types": "./dist/sentry/index.d.ts",
+      "default": "./dist/sentry/index.js"
+    },
+    "./sentry/client": {
+      "types": "./dist/sentry/client.d.ts",
+      "default": "./dist/sentry/client.js"
+    },
+    "./sentry/server": {
+      "types": "./dist/sentry/server.d.ts",
+      "default": "./dist/sentry/server.js"
     },
     "./sentry/sourcemaps": {
-      "types": "./dist/sourcemaps.d.ts",
-      "default": "./dist/sourcemaps.js"
+      "types": "./dist/sentry/sourcemaps.d.ts",
+      "default": "./dist/sentry/sourcemaps.js"
     }
   },
   "scripts": {
@@ -50,6 +58,9 @@
     "react-router": {
       "optional": true
     }
+  },
+  "dependencies": {
+    "@ballast-js/core": "workspace:^"
   },
   "devDependencies": {
     "@sentry/aws-serverless": "^11.23.0",

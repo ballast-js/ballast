@@ -1,16 +1,8 @@
+import type {
+  ErrorReporter,
+  ReactRouterErrorsOptions,
+} from "@ballast-js/core/errors";
 import { isRouteErrorResponse, type ServerInstrumentation } from "react-router";
-
-import type { ErrorReporter } from "./index.js";
-
-export type ReactRouterErrorsOptions = {
-  /**
-   * How to report an error React Router caught. The default is `errors.report(error)`. Pass your own to say more, such
-   * as that Sentry should count it as unhandled. It must only queue the report; the wait is taken care of.
-   */
-  report?: (error: unknown, args: { request: Request }) => void;
-  /** The longest a response is held while reports are sent. */
-  flushTimeoutMs?: number;
-};
 
 /** Requests for things that aren't there (404, or 405 for the wrong method) aren't bugs */
 function isRoutine(error: unknown): boolean {
