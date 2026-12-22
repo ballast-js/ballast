@@ -1,5 +1,6 @@
 import type { ErrorReporter } from "@ballast-js/core/errors";
 import type { LambdaPluginFactory } from "@ballast-js/core/plugin";
+import { forBundledServer } from "./bundled.js";
 import { sentryAdapter, type SentrySdk } from "./index.js";
 
 export type SentryLambdaOptions = {
@@ -21,7 +22,7 @@ const sentryLambdaPlugin: LambdaPluginFactory<SentryLambdaOptions> = ({
   handler: [
     (handler) => {
       if (!init) return handler;
-      sdk.init(init);
+      sdk.init(forBundledServer(init));
       errors.use(sentryAdapter(sdk));
       // Reports what the handler throws, and sends what was reported before the Lambda freezes
       return errors.wrap(handler);

@@ -182,6 +182,7 @@ What you get:
   `deployed` or `variable` setting, not a `secret`.
 - **Lambda:** starts Sentry (when given `init`), points your `errors` at it, and wraps generated handlers.
 - **Server:** starts Sentry (when given `init`), and reports what React Router catches as unhandled.
+- **In a Lambda:** the server and the functions start Sentry with `enableRuntimeChannelInjection: false`, since it can't hook libraries in a bundle and warns about trying. Set it in `init` to override.
 - **Browser:** starts Sentry from the `VITE_SENTRY_*` settings before hydrating, and skips routine errors (404s).
 
 The Sentry SDK is your app's own, passed in, so there's only one instance.
