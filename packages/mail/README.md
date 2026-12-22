@@ -20,7 +20,15 @@ export const mailTransport = createMailTransport({
 - `delivery` is a `MailAdapter`: any function returning a nodemailer transport. `sesDelivery` is the one provided; it needs
   `@aws-sdk/client-sesv2`, which an app that only uses SMTP can leave out.
 
-Sending mail on SES also needs `ses:SendEmail` permission on whatever runs this.
+Sending mail on SES also needs `ses:SendEmail` permission on whatever runs this. In a
+[Ballast app](../app/README.md), the `mail()` plugin gives it to every function:
+
+```ts
+// ballast.config.ts
+import { mail } from "@ballast-js/mail/plugin";
+
+export default defineBallast({ manifest, plugins: [mail()] });
+```
 
 ## React Email
 

@@ -6,6 +6,7 @@ declare namespace $util {
 
 declare const $app: { name: string; stage: string };
 declare const $dev: boolean;
+declare const $cli: { paths: { root: string } };
 declare function $resolve<T extends unknown[]>(values: [...T]): { apply<R>(fn: (values: T) => R): R };
 
 declare namespace sst {

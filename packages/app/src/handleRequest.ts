@@ -5,8 +5,9 @@ import { isbot } from "isbot";
 import { createElement } from "react";
 import type { RenderToPipeableStreamOptions } from "react-dom/server";
 import { renderToPipeableStream } from "react-dom/server";
-import type { EntryContext } from "react-router";
+import type { EntryContext, RouterContextProvider } from "react-router";
 import { ServerRouter } from "react-router";
+import type { HandleRequestOptions } from "@ballast-js/core/server";
 
 /**
  * React Router's default `entry.server` request handler: streams the page, waits for all of it for bots (so search engines
@@ -15,11 +16,7 @@ import { ServerRouter } from "react-router";
 export function createHandleRequest({
   streamTimeout,
   intercept,
-}: {
-  streamTimeout: number;
-  /** Something to pipe the page through on its way to the response, such as Sentry's trace meta tag transformer */
-  intercept?: (body: PassThrough) => Writable;
-}) {
+}: HandleRequestOptions) {
   function renderRequest(
     request: Request,
     responseStatusCode: number,
@@ -33,7 +30,9 @@ export function createHandleRequest({
       // SPA mode renders wait for all of it too
       // https://react.dev/reference/react-dom/server/renderToPipeableStream#waiting-for-all-content-to-load-for-crawlers-and-static-generation
       const readyOption: keyof RenderToPipeableStreamOptions =
-        (userAgent && isbot(userAgent)) || routerContext.isSpaMode ? "onAllReady" : "onShellReady";
+        (userAgent && isbot(userAgent)) || routerContext.isSpaMode
+          ? "onAllReady"
+          : "onShellReady";
 
       // Abort the rendering stream after the `streamTimeout` so it has time to flush down the rejected boundaries
       let timeoutId: ReturnType<typeof setTimeout> | undefined = setTimeout(
@@ -42,7 +41,10 @@ export function createHandleRequest({
       );
 
       const { pipe, abort } = renderToPipeableStream(
-        createElement(ServerRouter, { context: routerContext, url: request.url }),
+        createElement(ServerRouter, {
+          context: routerContext,
+          url: request.url,
+        }),
         {
           [readyOption]() {
             shellRendered = true;
@@ -60,7 +62,12 @@ export function createHandleRequest({
 
             pipe(intercept ? intercept(body) : body);
 
-            resolve(new Response(stream, { headers: responseHeaders, status: responseStatusCode }));
+            resolve(
+              new Response(stream, {
+                headers: responseHeaders,
+                status: responseStatusCode,
+              }),
+            );
           },
           onShellError(error: unknown) {
             reject(error);
@@ -83,11 +90,20 @@ export function createHandleRequest({
     responseStatusCode: number,
     responseHeaders: Headers,
     routerContext: EntryContext,
+    loadContext: RouterContextProvider,
   ) {
     // https://httpwg.org/specs/rfc9110.html#HEAD
     if (request.method.toUpperCase() === "HEAD") {
-      return new Response(null, { status: responseStatusCode, headers: responseHeaders });
+      return new Response(null, {
+        status: responseStatusCode,
+        headers: responseHeaders,
+      });
     }
-    return renderRequest(request, responseStatusCode, responseHeaders, routerContext);
+    return renderRequest(
+      request,
+      responseStatusCode,
+      responseHeaders,
+      routerContext,
+    );
   };
 }

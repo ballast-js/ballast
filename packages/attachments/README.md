@@ -104,6 +104,16 @@ await generateVariants(blobId);
 It also strips EXIF, XMP and IPTC data, including GPS location, from the original. It needs `sharp`, installed only
 where the job runs. Run one job at a time per blob.
 
+In a [Ballast app](../app/README.md), the `images()` plugin has `appInfra` install `sharp` in the function that makes the
+variants: the jobs consumer if the app has jobs, and the web function otherwise.
+
+```ts
+// ballast.config.ts
+import { images } from "@ballast-js/attachments/plugin";
+
+export default defineBallast({ manifest, plugins: [images()] });
+```
+
 ## Testing
 
 `memoryStore()` from `./testing` is a store that keeps files in memory, with `upload(key, { contentType, size })` to

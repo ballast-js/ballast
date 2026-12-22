@@ -1,4 +1,8 @@
-import type { ErrorAdapter, ErrorContext, LambdaLikeHandler } from "./index.js";
+import type {
+  ErrorAdapter,
+  ErrorContext,
+  LambdaLikeHandler,
+} from "@ballast-js/core/errors";
 
 /**
  * The part of a Sentry SDK the adapter uses. Any of them will do (`@sentry/aws-serverless`, `@sentry/react-router`,

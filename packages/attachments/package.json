@@ -47,6 +47,14 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./sst": {
+      "types": "./dist/sst.d.ts",
+      "default": "./dist/sst.js"
     }
   },
   "scripts": {
@@ -56,6 +64,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ballast-js/core": "workspace:^",
     "@ballast-js/database": "workspace:^"
   },
   "peerDependencies": {

@@ -105,6 +105,8 @@ export function jobsQueueInfra(
 export type SweepsInfraOptions = {
   /** The directory holding a `<sweep name>.ts` per sweep, each exporting `handler`. */
   handlerDir: string;
+  /** The `handler` for a sweep's Lambda, in place of the one in `handlerDir` */
+  handler?: (name: string) => string;
   /** What every sweep's Lambda gets: runtime, environment, permissions and so on. */
   function?: Omit<sst.aws.FunctionArgs, "handler">;
   /**
@@ -117,7 +119,7 @@ export type SweepsInfraOptions = {
 /** Creates a cron and its Lambda for each sweep, named by `sweepResourceName`. */
 export function sweepsInfra(
   schedules: SweepSchedules,
-  { handlerDir, function: functionArgs, opts }: SweepsInfraOptions,
+  { handlerDir, handler, function: functionArgs, opts }: SweepsInfraOptions,
 ) {
   return Object.entries(schedules).map(
     ([name, schedule]) =>
@@ -127,7 +129,7 @@ export function sweepsInfra(
           schedule,
           function: {
             ...functionArgs,
-            handler: `${handlerDir}/${name}.handler`,
+            handler: handler?.(name) ?? `${handlerDir}/${name}.handler`,
           },
         },
         opts,

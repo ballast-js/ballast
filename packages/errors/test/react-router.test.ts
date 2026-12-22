@@ -2,10 +2,8 @@ import { createRequestHandler, type ServerBuild } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createErrorReporter, testAdapter } from "../src/index.js";
-import {
-  reactRouterErrors,
-  skipRoutineErrors,
-  type ReactRouterErrorsOptions } from "../src/react-router.js";
+import { reactRouterErrors, skipRoutineErrors } from "../src/react-router.js";
+import type { ReactRouterErrorsOptions } from "@ballast-js/core/errors";
 
 const failing = () => {
   throw new Error("boom");
@@ -28,18 +26,44 @@ function slowReporter() {
 }
 
 /** The smallest server build React Router's own request handler will take. */
-function build(errors: ReturnType<typeof slowReporter>["errors"], options?: ReactRouterErrorsOptions): ServerBuild {
-  const route = (id: string, path: string, module: object) => ({ id, path, parentId: "root", module });
+function build(
+  errors: ReturnType<typeof slowReporter>["errors"],
+  options?: ReactRouterErrorsOptions,
+): ServerBuild {
+  const route = (id: string, path: string, module: object) => ({
+    id,
+    path,
+    parentId: "root",
+    module,
+  });
   const routes = {
-    root: { id: "root", path: "", module: { default: () => null, ErrorBoundary: () => null } },
-    page: route("page", "page", { default: () => null, loader: failing, action: failing }),
+    root: {
+      id: "root",
+      path: "",
+      module: { default: () => null, ErrorBoundary: () => null },
+    },
+    page: route("page", "page", {
+      default: () => null,
+      loader: failing,
+      action: failing,
+    }),
     resource: route("resource", "resource", { loader: failing }),
     fine: route("fine", "fine", { loader: () => "ok" }),
   };
   return {
     routes,
-    entry: { module: { default: () => new Response("<html>", { status: 500 }), ...reactRouterErrors(errors, options) } },
-    assets: { routes, version: "1", url: "", entry: { module: "", imports: [] } },
+    entry: {
+      module: {
+        default: () => new Response("<html>", { status: 500 }),
+        ...reactRouterErrors(errors, options),
+      },
+    },
+    assets: {
+      routes,
+      version: "1",
+      url: "",
+      entry: { module: "", imports: [] },
+    },
     future: {},
     ssr: true,
     isSpaMode: false,
@@ -59,24 +83,35 @@ describe("reactRouterErrors", () => {
 
   it.each([
     ["a page load", new Request("http://app.test/page")],
-    ["a form post to a page", new Request("http://app.test/page", { method: "POST", body: "" })],
+    [
+      "a form post to a page",
+      new Request("http://app.test/page", { method: "POST", body: "" }),
+    ],
     ["a data request", new Request("http://app.test/page.data")],
-    ["a data request that posts", new Request("http://app.test/page.data", { method: "POST", body: "" })],
+    [
+      "a data request that posts",
+      new Request("http://app.test/page.data", { method: "POST", body: "" }),
+    ],
     ["a resource route", new Request("http://app.test/resource")],
-  ])("has sent the report by the time it responds to %s", async (_name, request) => {
-    const { errors, sent } = slowReporter();
+  ])(
+    "has sent the report by the time it responds to %s",
+    async (_name, request) => {
+      const { errors, sent } = slowReporter();
 
-    await createRequestHandler(build(errors), "production")(request);
+      await createRequestHandler(build(errors), "production")(request);
 
-    expect(sent).toMatchObject([{ error: { message: "boom" } }]);
-  });
+      expect(sent).toMatchObject([{ error: { message: "boom" } }]);
+    },
+  );
 
   it("reports nothing for a path that isn't there, or the wrong method", async () => {
     const { errors, sent } = slowReporter();
     const handle = createRequestHandler(build(errors), "production");
 
     await handle(new Request("http://app.test/nope.data"));
-    await handle(new Request("http://app.test/fine", { method: "POST", body: "" }));
+    await handle(
+      new Request("http://app.test/fine", { method: "POST", body: "" }),
+    );
 
     expect(sent).toEqual([]);
   });
@@ -85,7 +120,10 @@ describe("reactRouterErrors", () => {
     const { errors, sent } = slowReporter();
     const report = vi.fn();
 
-    await createRequestHandler(build(errors, { report }), "production")(new Request("http://app.test/resource"));
+    await createRequestHandler(
+      build(errors, { report }),
+      "production",
+    )(new Request("http://app.test/resource"));
 
     expect(report).toHaveBeenCalledOnce();
     expect(sent).toEqual([]);
@@ -97,16 +135,22 @@ describe("reactRouterErrors", () => {
       throw new Error("tracker is broken");
     };
 
-    const response = await createRequestHandler(build(errors, { report }), "production")(
-      new Request("http://app.test/resource"),
-    );
+    const response = await createRequestHandler(
+      build(errors, { report }),
+      "production",
+    )(new Request("http://app.test/resource"));
 
     expect(response.status).toBe(500);
   });
 });
 
 describe("skipRoutineErrors", () => {
-  const response = (status: number) => ({ status, statusText: "", internal: true, data: null });
+  const response = (status: number) => ({
+    status,
+    statusText: "",
+    internal: true,
+    data: null,
+  });
 
   it("passes an error on, with everything that came with it", () => {
     const report = vi.fn();

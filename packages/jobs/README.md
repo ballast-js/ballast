@@ -110,6 +110,61 @@ An adapter is an object with `perform(dispatch)`. The dispatch holds `jobName`, 
 sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
 returned. A queue's consumer calls `jobs.assertUniqueNames()` once, then `jobs.startBatch()` for each batch.
 
+## In a Ballast app
+
+In a [Ballast app](../app/README.md), the `jobs()` plugin does the deploying. `appInfra` creates the queue and its
+consumer, and gives every function `JOBS_QUEUE_URL`, `JOB_ADAPTER=sqs` and permission to send. It writes the consumer's
+handler too, into `.ballast/`, so the app only says where its queue is:
+
+```ts
+// ballast.config.ts
+import { jobs } from "@ballast-js/jobs/plugin";
+
+export default defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] });
+```
+
+```ts
+// app/jobs/index.ts: importing each job module registers it
+export * from "./sendWelcome";
+export { jobs } from "./queue";
+```
+
+The handler has no error reporting of its own. Have the queue's `onError` call your `errors.report`, and add
+[Sentry's `lambda` setup](../errors/README.md#sentry-in-a-ballast-app) if you use Sentry:
+
+```ts
+export const jobs = createJobQueue<JobContext>({
+  // ...
+  onError: (error, { jobName }) => errors.report(error, { tags: { job: jobName ?? "unknown" } }),
+});
+```
+
+What depends on the stage goes to `appInfra`:
+
+```ts
+// sst.config.ts, inside run()
+const app = await appInfra({
+  config, values, web,
+  pluginOptions: { jobs: { alarmTopicArn: alerts.arn, function: { memory: "1024 MB" } } },
+});
+```
+
+`jobs()` also takes `name` and `consumerTimeoutMinutes`, as `jobsQueueInfra` does.
+
+The `sweeps()` plugin takes the schedules and the directory of [sweep handlers](#scheduled-sweeps). `appInfra` creates
+a cron for each, with a generated handler around your file, so Sentry's `lambda` setup wraps it without your file doing
+anything:
+
+```ts
+// ballast.config.ts
+import { sweeps } from "@ballast-js/jobs/plugin";
+import { SWEEPS } from "./app/handlers/sweeps";
+
+export default defineBallast({ manifest, plugins: [sweeps({ schedules: SWEEPS, handlerDir: "app/handlers" })] });
+```
+
+What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { function: { ... } } }`.
+
 ## Deploying with SST
 
 ```ts
