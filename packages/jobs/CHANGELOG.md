@@ -1,5 +1,112 @@
 # @ballast-js/jobs
 
+## 0.7.0
+
+### Minor Changes
+
+- [#42](https://github.com/ballast-js/ballast/pull/42) [`2df09d0`](https://github.com/ballast-js/ballast/commit/2df09d0b1ad4b18fc86dafc8751cd599431a7a7d) - - `@ballast-js/jobs/testing`: `describeWorkTrackerContract`, the tests every `WorkTracker` has to pass, and `runJobInline`, which makes a job's `perform()` run its handler and wait for it. Both need Vitest.
+  - `createWorkClaims` also returns `pruneAndReportWork(now, { errors })`, the daily tidy of the claims: it deletes old completed ones and reports the ones that keep being retried.
+
+- [#39](https://github.com/ballast-js/ballast/pull/39) [`5738e1c`](https://github.com/ballast-js/ballast/commit/5738e1c6f6a4d4b390f0cfdd712df4c6fb04a3c1) - Attachments can define the image resizing job itself. Give `createAttachments` your job queue and work claims, and it queues the job on each attach, so the app needs no job of its own:
+
+  ```ts
+  export const files = createAttachments({
+    db,
+    tables,
+    definitions,
+    store,
+    variants: { queue: jobs, claims: workClaims },
+  });
+  ```
+
+  Name that module in `images({ attachments: "./app/lib/attachments.server" })`, so that the jobs consumer imports it. A plugin can do the same for its own jobs with `jobModules`.
+
+  Apps that move to it delete their variants job and `onAttached` hook. The job keeps the name `generateBlobVariants`, so an app whose job had that name doesn't lose messages that are queued during the deploy.
+
+- [#38](https://github.com/ballast-js/ballast/pull/38) [`66a7d88`](https://github.com/ballast-js/ballast/commit/66a7d88ecb2a974f9b8e82f798bc825e44ae0bb1) - Add a plugin system for Ballast apps, configured in `ballast.config.ts`, and use it to move all Sentry-specific code into the errors package.
+
+  **Breaking changes**
+
+  - `@ballast-js/app`: `appServer`, `appClient` and `appInfra` no longer take a `sentry` option, and `appServer` no longer takes `handleRequest`. They take `transforms` instead, which are functions that adjust what the app builds. Sentry now comes from the `sentry()` plugin.
+  - `@ballast-js/app`: `@ballast-js/errors` is no longer an optional peer dependency, as `appServer` always needs it.
+  - `@ballast-js/app`: `appVite` is renamed to `ballast`, and it no longer bundles `drizzle-orm` by itself. Apps that use drizzle need the `database()` plugin, or database queries silently stop showing up as spans in Sentry.
+  - `@ballast-js/app`: `appInfra` no longer takes `mail`. Apps that send through SES need the `mail()` plugin, from `@ballast-js/mail/plugin`, or their functions lose permission to send.
+  - `@ballast-js/app`: `appInfra` no longer takes `images`. Apps that make image variants need the `images()` plugin, from `@ballast-js/attachments/plugin`, or `sharp` isn't installed where they're made.
+  - `@ballast-js/app`: `appInfra` no longer takes `jobs`, or returns `jobs` and `jobsConsumer`. Apps with background jobs need the `jobs()` plugin, from `@ballast-js/jobs/plugin`, which also generates the consumer's handler; what it creates is in `resources.jobs`.
+  - `@ballast-js/app`: `appInfra` no longer takes or returns `sweeps`. Apps with sweeps need the `sweeps()` plugin, also from `@ballast-js/jobs/plugin`. `@ballast-js/app` no longer depends on `@ballast-js/jobs`, so apps need it in their own `package.json`.
+
+  - `@ballast-js/app`: `appInfra` no longer takes or returns `migrator`. Apps need `database({ migrator: ... })`, which generates the handler; what it creates is in `resources.database`. `@ballast-js/app` no longer depends on `@ballast-js/database`, so apps need it in their own `package.json`.
+
+  `appInfra` throws if it's still passed `migrator`, `mail`, `images`, `jobs` or `sweeps`, since SST doesn't type-check `sst.config.ts`.
+
+  **Upgrading**
+
+  Add a `ballast.config.ts`:
+
+  ```ts
+  import { defineBallast } from "@ballast-js/app/config";
+  import { images } from "@ballast-js/attachments/plugin";
+  import { database } from "@ballast-js/database/plugin";
+  import { sentry } from "@ballast-js/errors/sentry/plugin";
+  import { jobs } from "@ballast-js/jobs/plugin";
+  import { mail } from "@ballast-js/mail/plugin";
+  import { manifest } from "./app/config/manifest";
+
+  export default defineBallast({
+    manifest,
+    plugins: [
+      database({ migrator: true }),
+      jobs({ queue: "./app/jobs" }),
+      mail(),
+      images(),
+      sentry({
+        client: "./app/sentry.client",
+        server: "./app/sentry.server",
+        lambda: "./app/sentry.lambda",
+        browserDsn: "SENTRY_DSN",
+      }),
+    ],
+  });
+  ```
+
+  Then:
+
+  - Move the options `appClient` and `appServer` had under `sentry` into the default exports of `app/sentry.client.ts` and `app/sentry.server.ts`.
+  - In the entry files, `import transforms from "virtual:ballast/client"` (or `server`), and call `appClient({ transforms })` and `appServer({ errors, transforms })`.
+  - Add `@ballast-js/app/virtual` to `types` in `tsconfig.json`.
+  - In `vite.config.ts`, replace `appVite()` with `ballast()`.
+  - Add `ballast.config.ts` to `include` in `tsconfig.json`. It's loaded at deploy time, without the app's environment or `tsconfig.json`'s path aliases, so what it imports (the manifest, sweep schedules) can't rely on either.
+  - In `sst.config.ts`, pass `appInfra` `config` in place of `manifest` and `sentry`, and remove `mail`, `images` and `jobs`. A jobs `alarmTopicArn` or `function` moves to `pluginOptions: { jobs: { ... } }`. List only the plugins for what your app uses. `browserDsn` is now the name of a setting, not its value.
+
+  For background jobs:
+
+  - Delete the jobs handler. `jobs()` takes `queue`, a module exporting `jobs` with every job registered.
+  - Have the queue's `onError` call `errors.report`, in place of any reporter the old handler set. Without this, job failures are only logged.
+  - Move the handler's Sentry setup into `app/sentry.lambda.ts`, which exports `{ sdk, init, errors }`.
+  - Update tests that used the old handler's reporter.
+
+  For the migrator:
+
+  - Delete the migrate handler. `appInfra` generates one that connects to the `DATABASE_URL` setting. TLS settings and the like move to a module for `migrator.poolConfig`, whose default export takes the URL and returns the pool's settings. Backfills move to `migrator.backfills`, a module whose default export is the list.
+  - Backfill problems and failures are reported through the `lambda` Sentry setup, so hooks that only did that can go.
+  - A migrator's `function` args move to `pluginOptions: { database: { function: { ... } } }`, and `migrationsFolder` to the plugin's options.
+
+  For scheduled sweeps:
+
+  - Add `sweeps({ schedules: SWEEPS, handlerDir: "app/handlers" })`, importing `SWEEPS` into `ballast.config.ts`.
+  - Take Sentry out of the sweep files (such as a `withSentry` wrapper): the generated handlers do that, and errors would be reported twice.
+
+  A custom `handleRequest` becomes a plugin with an `appServer` transform that returns the server with your own `handleRequest`, listed before `sentry()`.
+
+  **New**
+
+  - `@ballast-js/core` is a new package for the types and helpers the other packages share.
+
+### Patch Changes
+
+- Updated dependencies [[`5738e1c`](https://github.com/ballast-js/ballast/commit/5738e1c6f6a4d4b390f0cfdd712df4c6fb04a3c1), [`66a7d88`](https://github.com/ballast-js/ballast/commit/66a7d88ecb2a974f9b8e82f798bc825e44ae0bb1)]:
+  - @ballast-js/core@0.7.0
+
 ## 0.6.1
 
 No changes in this release.
