@@ -7,6 +7,8 @@
   ],
   "scripts": {
     "build": "yarn workspaces foreach -At --topological-dev run build",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "typecheck": "yarn workspaces foreach -A run typecheck",
     "test": "yarn workspaces foreach -A run test",
     "changeset": "changeset",
@@ -16,6 +18,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.2.0",
+    "oxlint": "^1.98.0",
     "typescript": "^7.0.2"
   }
 }

@@ -11,8 +11,6 @@ import type { ServerInstrumentation } from "react-router";
 
 const request = (init: RequestInit = {}) =>
   new Request("https://example.com/page", init);
-const context = {} as never;
-const loadContext = {} as never;
 
 function fakes() {
   const sdk = {
@@ -188,7 +186,7 @@ describe("sentryTracingAppServerTransform", () => {
 
 describe("sentryTracingHandleRequestOptionsTransform", () => {
   it("wraps the request handler and pipes the page through the trace tags", async () => {
-    const { sdk, errors, wrapped } = tracingSdk();
+    const { sdk } = tracingSdk();
     const { intercept } = sentryTracingHandleRequestOptionsTransform({
       sdk,
       tracing: true,
