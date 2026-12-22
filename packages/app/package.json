@@ -1,7 +1,7 @@
 {
   "name": "@ballast-js/app",
   "version": "0.6.1",
-  "description": "Wires the Ballast packages together for an app: one call in sst.config.ts creates the migrator, web app, jobs and sweeps, and applies the rules that tie them together.",
+  "description": "Wires the Ballast packages together for an app: one call in sst.config.ts creates the web app and what its plugins add, such as a migrator, jobs and sweeps, and applies the rules that tie them together.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -48,7 +48,6 @@
   },
   "peerDependencies": {
     "@ballast-js/config": "workspace:^",
-    "@ballast-js/database": "workspace:^",
     "@ballast-js/errors": "workspace:^",
     "@react-router/node": "^8.0.0",
     "isbot": "^5.0.0",

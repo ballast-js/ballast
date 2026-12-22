@@ -23,3 +23,7 @@ declare namespace aws {
     }
   }
 }
+
+declare namespace $util {
+  type Input<T> = T | Promise<T>;
+}

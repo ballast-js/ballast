@@ -13,7 +13,8 @@
   "bugs": "https://github.com/ballast-js/ballast/issues",
   "files": [
     "dist",
-    "src"
+    "src",
+    "resources.d.ts"
   ],
   "exports": {
     ".": {
@@ -28,6 +29,10 @@
       "types": "./dist/migrator.d.ts",
       "default": "./dist/migrator.js"
     },
+    "./lambda": {
+      "types": "./dist/lambda.d.ts",
+      "default": "./dist/lambda.js"
+    },
     "./react-router": {
       "types": "./dist/react-router.d.ts",
       "default": "./dist/react-router.js"
@@ -35,6 +40,10 @@
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
+    },
+    "./resources": {
+      "types": "./resources.d.ts",
+      "default": "./src/resources.ts"
     },
     "./vite": {
       "types": "./dist/vite.d.ts",
@@ -49,12 +58,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ballast-js/config": "workspace:^",
     "@ballast-js/core": "workspace:^"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4",
     "pg": "^8.13.0",
-    "react-router": "^8.0.0"
+    "react-router": "^8.0.0",
+    "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "react-router": {
@@ -70,7 +81,8 @@
     "react-router": "^8.5.3",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.0.0"
   },
   "publishConfig": {
     "access": "public"

@@ -564,7 +564,6 @@ __metadata:
     zod: "npm:^4.0.0"
   peerDependencies:
     "@ballast-js/config": "workspace:^"
-    "@ballast-js/database": "workspace:^"
     "@ballast-js/errors": "workspace:^"
     "@react-router/node": ^8.0.0
     isbot: ^5.0.0
@@ -664,6 +663,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ballast-js/database@workspace:packages/database"
   dependencies:
+    "@ballast-js/config": "workspace:^"
     "@ballast-js/core": "workspace:^"
     "@types/node": "npm:^24"
     "@types/pg": "npm:^8"
@@ -674,10 +674,12 @@ __metadata:
     typescript: "npm:^7.0.2"
     vite: "npm:^8.4.1"
     vitest: "npm:^5.1.2"
+    zod: "npm:^4.0.0"
   peerDependencies:
     drizzle-orm: ^0.45.4
     pg: ^8.13.0
     react-router: ^8.0.0
+    zod: ^4.0.0
   peerDependenciesMeta:
     react-router:
       optional: true

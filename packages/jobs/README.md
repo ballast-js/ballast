@@ -144,7 +144,7 @@ What depends on the stage goes to `appInfra`:
 ```ts
 // sst.config.ts, inside run()
 const app = await appInfra({
-  config, values, migrator, web,
+  config, values, web,
   pluginOptions: { jobs: { alarmTopicArn: alerts.arn, function: { memory: "1024 MB" } } },
 });
 ```

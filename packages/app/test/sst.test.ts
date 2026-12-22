@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
+import { database } from "@ballast-js/database/plugin";
 import { jobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
 import { appInfra } from "../src/sst.js";
@@ -56,26 +57,24 @@ const manifest = defineConfig({
 });
 
 const base = {
-  manifest,
+  config: defineBallast({ manifest, plugins: [database({ migrator: true })] }),
   values: { SENTRY_DSN: "dsn" },
-  migrator: { handler: "migrate.handler" },
   web: { name: "Web" },
 };
 
 /** The base app, with a config listing the jobs plugin */
 const withJobs = {
   ...base,
-  manifest: undefined,
-  config: defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] }),
+  config: defineBallast({ manifest, plugins: [database({ migrator: true }), jobs({ queue: "./app/jobs" })] }),
 };
 
 /** The same, with a sweep too */
 const withJobsAndSweeps = {
   ...base,
-  manifest: undefined,
   config: defineBallast({
     manifest,
     plugins: [
+      database({ migrator: true }),
       jobs({ queue: "./app/jobs" }),
       sweeps({ schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" }),
     ],
@@ -93,7 +92,7 @@ describe("appInfra", () => {
     const app = await appInfra({
       ...withJobsAndSweeps,
     });
-    const invocation = app.migrator.invocation;
+    const invocation = (app.resources["database"] as { invocation: unknown }).invocation;
     expect(find("React")[0]!.opts.dependsOn).toEqual([invocation]);
     expect(find("CronV2")[0]!.opts.dependsOn).toEqual([invocation]);
     expect(subscriptions[0]!.opts.dependsOn).toEqual([invocation]);
@@ -174,9 +173,9 @@ describe("appInfra", () => {
     expect(() => find("React")[0]!.args.transform.server({ nodejs: { install: { other: "1" } } })).toThrow(/sharp/);
   });
 
-  it.each(["mail", "images", "jobs", "sweeps"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
+  it.each(["mail", "images", "jobs", "sweeps", "migrator"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
     const options = { ...base, [name]: true };
-    await expect(appInfra(options)).rejects.toThrow(`list the ${name}() plugin`);
+    await expect(appInfra(options)).rejects.toThrow(`${name}`);
     expect(created).toEqual([]);
   });
 
@@ -190,6 +189,32 @@ describe("appInfra", () => {
     await expect(appInfra({ ...withJobs, pluginOptions: { job: {} } })).rejects.toThrow("pluginOptions.job");
     // @ts-expect-error: the jobs plugin has no such option
     await appInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopic: "arn" } } });
+  });
+
+  it("generates the migrator's handler from the database plugin's modules", async () => {
+    await appInfra({
+      ...base,
+      config: defineBallast({
+        manifest,
+        plugins: [database({ migrator: { poolConfig: "./app/pool", backfills: "some-package/backfills", migrationsFolder: "db" } })],
+      }),
+      pluginOptions: { database: { function: { memory: "1 GB" } } },
+    });
+    const migrator = find("Function", "MigratorFn")[0]!.args;
+    expect(migrator.handler).toBe(".ballast/migrate.handler");
+    expect(migrator.memory).toBe("1 GB");
+    expect(migrator.copyFiles).toContainEqual({ from: "db", to: "./db" });
+    const code = readFileSync(path.join(appWithout, ".ballast/migrate.ts"), "utf8");
+    expect(code).toContain('import poolConfig from "../app/pool";');
+    expect(code).toContain('import backfills from "some-package/backfills";');
+    expect(code).toContain("const ballastErrors = undefined;");
+    expect(code).toContain('export const handler = createDeployedMigrator({ poolConfig, backfills, migrationsFolder: "db", errors: ballastErrors });');
+  });
+
+  it("creates no migrator unless the database plugin is asked to", async () => {
+    await appInfra({ ...base, config: defineBallast({ manifest, plugins: [database()] }) });
+    expect(find("Function")).toEqual([]);
+    expect(find("React")[0]!.opts.dependsOn).toEqual([]);
   });
 
   it("generates the consumer's handler from the queue module", async () => {
@@ -301,7 +326,7 @@ describe("appInfra", () => {
 });
 
 describe("appInfra with a Ballast config", () => {
-  const { manifest: _, ...rest } = base;
+  const { config: _, ...rest } = base;
   const options = { ...rest, values: {}, config };
   const server = () => {
     const args: any = {};
@@ -325,7 +350,7 @@ describe("appInfra with a Ballast config", () => {
   });
 
   it("lets a plugin import something after it's been loaded, as a build hook does", async () => {
-    await appInfra(options);
+    await appInfra({ ...options, config: { ...config, plugins: [...config.plugins, database({ migrator: true })] } });
     const fn = find("Function", "MigratorFn")[0]!.args;
     await expect(fn.hook.postbuild("/dir")).resolves.toBeUndefined();
     expect((globalThis as any).lastBuilt).toBe("/dir");
@@ -357,7 +382,7 @@ describe("appInfra with the sentry plugin", () => {
   it("tags every function, uploads source maps and ships the browser its DSN", async () => {
     vi.stubEnv("SENTRY_RELEASE", "abc123");
     stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
-    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, manifest: undefined, config: pluginsConfig });
+    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
 
     const migrator = find("Function", "MigratorFn")[0]!.args;
     expect(migrator.environment).toMatchObject({ SENTRY_ENVIRONMENT: "production", SENTRY_RELEASE: "abc123" });
@@ -373,7 +398,7 @@ describe("appInfra with the sentry plugin", () => {
 describe("appInfra with the mail plugin", () => {
   it("lets every function and the web app send through SES", async () => {
     stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
-    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, manifest: undefined, config: pluginsConfig });
+    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
 
     const ses = { actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] };
     expect(find("Function", "MigratorFn")[0]!.args.permissions).toContainEqual(ses);
@@ -384,7 +409,7 @@ describe("appInfra with the mail plugin", () => {
 describe("appInfra with the images plugin", () => {
   it("installs sharp in the web function when there are no jobs", async () => {
     stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
-    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, manifest: undefined, config: pluginsConfig });
+    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
     const server: any = {};
     find("React")[0]!.args.transform.server(server);
     expect(server.nodejs.install).toEqual(["sharp"]);

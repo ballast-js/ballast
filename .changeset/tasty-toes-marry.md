@@ -20,7 +20,9 @@ Add a plugin system for Ballast apps, configured in `ballast.config.ts`, and use
 - `@ballast-js/app`: `appInfra` no longer takes `jobs`, or returns `jobs` and `jobsConsumer`. Apps with background jobs need the `jobs()` plugin, from `@ballast-js/jobs/plugin`, which also generates the consumer's handler; what it creates is in `resources.jobs`.
 - `@ballast-js/app`: `appInfra` no longer takes or returns `sweeps`. Apps with sweeps need the `sweeps()` plugin, also from `@ballast-js/jobs/plugin`. `@ballast-js/app` no longer depends on `@ballast-js/jobs`, so apps need it in their own `package.json`.
 
-`appInfra` throws if it's still passed `mail`, `images`, `jobs` or `sweeps`, since SST doesn't type-check `sst.config.ts`.
+- `@ballast-js/app`: `appInfra` no longer takes or returns `migrator`. Apps need `database({ migrator: ... })`, which generates the handler; what it creates is in `resources.database`. `@ballast-js/app` no longer depends on `@ballast-js/database`, so apps need it in their own `package.json`.
+
+`appInfra` throws if it's still passed `migrator`, `mail`, `images`, `jobs` or `sweeps`, since SST doesn't type-check `sst.config.ts`.
 
 **Upgrading**
 
@@ -37,7 +39,7 @@ import { manifest } from "./app/config/manifest";
 
 export default defineBallast({
   manifest,
-  plugins: [database(), jobs({ queue: "./app/jobs" }), mail(), images(), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", lambda: "./app/sentry.lambda", browserDsn: "SENTRY_DSN" })],
+  plugins: [database({ migrator: true }), jobs({ queue: "./app/jobs" }), mail(), images(), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", lambda: "./app/sentry.lambda", browserDsn: "SENTRY_DSN" })],
 });
 ```
 
@@ -47,6 +49,7 @@ Then:
 - In the entry files, `import transforms from "virtual:ballast/client"` (or `server`), and call `appClient({ transforms })` and `appServer({ errors, transforms })`.
 - Add `@ballast-js/app/virtual` to `types` in `tsconfig.json`.
 - In `vite.config.ts`, replace `appVite()` with `ballast()`.
+- Add `ballast.config.ts` to `include` in `tsconfig.json`. It's loaded at deploy time, without the app's environment or `tsconfig.json`'s path aliases, so what it imports (the manifest, sweep schedules) can't rely on either.
 - In `sst.config.ts`, pass `appInfra` `config` in place of `manifest` and `sentry`, and remove `mail`, `images` and `jobs`. A jobs `alarmTopicArn` or `function` moves to `pluginOptions: { jobs: { ... } }`. List only the plugins for what your app uses. `browserDsn` is now the name of a setting, not its value.
 
 For background jobs:
@@ -54,6 +57,13 @@ For background jobs:
 - Delete the jobs handler. `jobs()` takes `queue`, a module exporting `jobs` with every job registered.
 - Have the queue's `onError` call `errors.report`, in place of any reporter the old handler set. Without this, job failures are only logged.
 - Move the handler's Sentry setup into `app/sentry.lambda.ts`, which exports `{ sdk, init, errors }`.
+- Update tests that used the old handler's reporter.
+
+For the migrator:
+
+- Delete the migrate handler. `appInfra` generates one that connects to the `DATABASE_URL` setting. TLS settings and the like move to a module for `migrator.poolConfig`, whose default export takes the URL and returns the pool's settings. Backfills move to `migrator.backfills`, a module whose default export is the list.
+- Backfill problems and failures are reported through the `lambda` Sentry setup, so hooks that only did that can go.
+- A migrator's `function` args move to `pluginOptions: { database: { function: { ... } } }`, and `migrationsFolder` to the plugin's options.
 
 For scheduled sweeps:
 

@@ -8,7 +8,7 @@ import { manifest } from "./manifest";
 export default defineBallast({
   manifest,
   plugins: [
-    database(),
+    database({ migrator: true }),
     mail(),
     images(),
     sentry({ client: "./sentry.client", server: "./sentry.server", browserDsn: "SENTRY_DSN" }),

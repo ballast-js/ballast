@@ -15,6 +15,7 @@ this package, not a separate one.
 | `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle), `PG_UTC_OPTIONS`, and `withAdvisoryLock` and `lockAdvisory` |
 | `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
 | `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
+| `@ballast-js/database/plugin` | `database()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
 | `@ballast-js/database/sst` | `databaseMigratorInfra`, for `sst.config.ts`: the migrator function and its run on each deploy |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
 
@@ -81,7 +82,22 @@ config (or pass `migrationsFolder`). To add TLS settings, pass `poolConfig` and 
 This package does not create the Lambda or its invocation. That wiring differs per app (environment, permissions,
 providers, CA handling) and belongs in your `sst.config.ts`.
 
-## Deploying the migrator with SST
+## Deploying the migrator
+
+In an app with a `ballast.config.ts`, the `database()` plugin does this: you write no handler.
+
+```ts
+database({ migrator: true }) // connects to the DATABASE_URL setting as it is
+database({ migrator: { poolConfig: "./app/lib/poolConfig", backfills: "./app/lib/backfills" } })
+```
+
+`appInfra` creates the migrator, and the web app and everything else that runs app code waits for it. The handler it
+generates reads `DATABASE_URL` from the linked secret (or the environment). `poolConfig` is a module whose default
+export takes that URL and returns the pool's settings, and `backfills` one whose default export is the list. Backfill
+problems are logged, and reported to the error tracker when a plugin such as `sentry()` provides one. What the migrator
+needs beyond other functions goes in `appInfra`'s `pluginOptions: { database: { function: { ... } } }`.
+
+Without the plugin:
 
 ```ts
 // inside run() in sst.config.ts

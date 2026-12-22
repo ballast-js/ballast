@@ -1,6 +1,6 @@
 /**
- * Wires an app's Ballast packages together in `sst.config.ts`: the migrator, the web app and what the app's plugins
- * create, with the rules that tie them together applied once.
+ * Wires an app's Ballast packages together in `sst.config.ts`: the web app and what the app's plugins create, with the
+ * rules that tie them together applied once.
  *
  * Published as TypeScript source, not compiled: `sst`, `aws` and `$util` are globals that SST generates inside each
  * app, so only the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
@@ -12,23 +12,22 @@
  * const app = await appInfra({
  *   manifest,
  *   values: { SENTRY_DSN: "..." },
- *   migrator: { handler: "app/handlers/migrate.handler" },
  *   web: { name: "MyApp", args: { domain: ... } },
  * });
  * ```
  *
  * What it does, so that the app doesn't have to remember to:
  *
- * - **Everything that runs app code waits for the migrator**: the web app, the job consumer and every sweep depend on
- *   its invocation, so none of them can start before the schema they expect.
+ * - **Everything that runs app code waits for the migrator** (from `database()`'s `migrator` option): the web app, the
+ *   job consumer and every sweep depend on its invocation, so none of them can start before the schema they expect.
  * - **Every function gets the same environment, links and permissions**: the app's full set of settings and secrets,
  *   not a per-function subset. Each of them loads the whole manifest, so a subset only breaks the day a code path
  *   reaches a setting it lacks.
  * - **Secrets are linked to the web app's server function alone**, never to the component, which would also put their
  *   values in the build command's environment (where `sst diff` prints them). Under `sst dev` the dev server is the
  *   component, so they're linked there.
- * - **What each package needs**: they come from plugins, such as `jobs()`, which creates a queue and its
- *   consumer, and `sweeps()`. What depends on the stage goes in `pluginOptions`.
+ * - **What each package needs**: they come from plugins, such as `database()`, which creates the migrator, `jobs()`,
+ *   which creates a queue and its consumer, and `sweeps()`. What depends on the stage goes in `pluginOptions`.
  *
  * `transforms` adjust the environment, permissions, installed packages and functions' args. An app with a
  * `ballast.config.ts` passes it in place of `manifest`, and its plugins' transforms run first:
@@ -53,6 +52,7 @@ import type {
 import type {
   AppInfraTransforms,
   InfraFunctionArgs,
+  InfraHandlerSource,
   InfraInstallContext,
   InfraResource,
 } from "@ballast-js/core/sst";
@@ -130,16 +130,10 @@ export type AppInfraOptions<
   links?: unknown[];
   /** AWS permissions every function is given. Plugins add their own. */
   permissions?: Permission[];
-  /** Files bundled with every function, such as a database CA certificate. The migrations folder is bundled with the migrator already. */
+  /** Files bundled with every function, such as a database CA certificate. The migrator gets the migrations folder by itself. */
   copyFiles?: CopyFile[];
   /** Resource options for everything created here, such as a region's provider. */
   opts?: ResourceOpts;
-  migrator: {
-    handler: string;
-    /** The Drizzle migrations folder, as `databaseMigratorInfra` takes it */
-    migrationsFolder?: string;
-    function?: FunctionExtras;
-  };
   web: {
     /** The component's SST name */
     name: string;
@@ -199,6 +193,11 @@ export async function appInfra<
     throw new Error("appInfra takes either the Ballast config or a manifest");
   }
   // Without this, an app that still passes one of these would deploy without what it asked for
+  if ("migrator" in options && (options as Record<string, unknown>)["migrator"]) {
+    throw new Error(
+      "appInfra no longer takes `migrator`: pass `migrator` to the database() plugin in ballast.config.ts, and appInfra the config",
+    );
+  }
   for (const name of ["mail", "images", "jobs", "sweeps"] as const) {
     if (name in options && (options as Record<string, unknown>)[name]) {
       throw new Error(
@@ -225,7 +224,6 @@ export async function appInfra<
     options.transforms ?? {},
   ]);
   const { configInfra } = await import("@ballast-js/config/sst");
-  const { databaseMigratorInfra } = await import("@ballast-js/database/sst");
 
   // Plugins' resources come first: what they create can be one of the app's settings, such as a queue's URL
   type Resource = InfraResource<
@@ -306,24 +304,22 @@ export async function appInfra<
     };
   };
 
-  const migrator = databaseMigratorInfra(
-    { handler: options.migrator.handler, ...shared("migrator", options.migrator.function) },
-    { migrationsFolder: options.migrator.migrationsFolder, opts },
-  );
+  const generate = (name: string, source: InfraHandlerSource) => writeHandler($cli.paths.root, name, source, plugins);
+  const appWith = (dependsOn: unknown[]) => ({
+    functionArgs: (role: InfraInstallContext["role"], extras?: object) =>
+      shared(role, extras as FunctionExtras | undefined),
+    dependsOn,
+    handler: generate,
+  });
 
-  // Whatever runs app code must not start before the schema it expects
-  const afterMigration = { dependsOn: [migrator.invocation] };
+  // What has to exist before any app code runs, such as a migration, comes first
+  const prepared = resources.map((resource) => resource.prepare?.(appWith([])));
+  const dependsOn = prepared.flatMap((result) => result?.waitFor ?? []);
 
   const created: Record<string, unknown> = Object.fromEntries(
-    resources.map((resource) => [
+    resources.map((resource, i) => [
       resource.name,
-      resource.create?.({
-        functionArgs: (role, extras) =>
-          shared(role, extras as FunctionExtras | undefined),
-        dependsOn: [migrator.invocation],
-        handler: (name, source) =>
-          writeHandler($cli.paths.root, name, source, plugins),
-      }),
+      resource.create?.(appWith(dependsOn)) ?? prepared[i]?.created,
     ]),
   );
 
@@ -382,14 +378,13 @@ export async function appInfra<
         },
       },
     },
-    { ...opts, ...afterMigration },
+    { ...opts, dependsOn: dependsOn as sst.aws.Function[] },
   );
 
   return {
     config,
     environment,
     permissions,
-    migrator,
     /** What each plugin created, under the plugin's name */
     resources: created,
     web,

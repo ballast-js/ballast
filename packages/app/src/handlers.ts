@@ -9,7 +9,7 @@ const DIRECTORY = ".ballast";
 export function writeHandler(
   root: string,
   name: string,
-  { imports, expression }: InfraHandlerSource,
+  { imports, expression, usesErrors }: InfraHandlerSource,
   plugins: readonly BallastPlugin[],
 ) {
   const directory = path.join(root, DIRECTORY);
@@ -36,9 +36,12 @@ export function writeHandler(
       ...(ref.options ? [`import options${i} from ${from(ref.options)};`] : []),
     ]),
     "",
+    ...(lambda.length ? [`const plugins = [${factories.join(", ")}];`] : []),
+    ...(usesErrors
+      ? [`const ballastErrors = ${lambda.length ? "plugins.flatMap((plugin) => plugin.errors ?? [])[0]" : "undefined"};`]
+      : []),
     lambda.length
       ? [
-          `const plugins = [${factories.join(", ")}];`,
           "export const handler = plugins",
           "  .flatMap((plugin) => plugin.handler ?? [])",
           `  .reduce((handler, transform) => transform(handler), ${expression});`,

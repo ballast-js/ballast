@@ -17,6 +17,7 @@ const sentryLambdaPlugin: LambdaPluginFactory<SentryLambdaOptions> = ({
   init,
   errors,
 }) => ({
+  errors,
   handler: [
     (handler) => {
       if (!init) return handler;
