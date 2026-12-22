@@ -380,7 +380,9 @@ export async function appInfra<
                 : {}),
             };
           });
-          Object.assign(args, applyTransformList(args, transforms.webServer));
+          // SST reads `args` itself, so the result goes back into it. The transforms get a copy, so that what they were given
+          // doesn't change under them: a build hook that calls the one before it would otherwise find itself.
+          Object.assign(args, applyTransformList({ ...args }, transforms.webServer));
           options.web.transformServer?.(args);
         },
       },
