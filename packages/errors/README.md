@@ -10,9 +10,7 @@ can turn tracing on for you).
 | `@ballast-js/errors/react-router` | `reactRouterErrors`, the error exports for `entry.server.tsx`. `react-router` 8 |
 | `@ballast-js/errors/sentry` | `sentryAdapter`, for whichever Sentry SDK a process uses. The package depends on none |
 | `@ballast-js/errors/sentry/sourcemaps` | `uploadSourceMaps`, for build and deploy steps. Needs `@sentry/cli` 4 |
-| `@ballast-js/errors/sentry/sst` | `sentryAppInfraTransform`, for `appInfra`. Needs `@sentry/cli` 4 |
-| `@ballast-js/errors/sentry/server` | `sentryAppServerOptionsTransform`, for `appServer` |
-| `@ballast-js/errors/sentry/client` | `sentryAppClientOptionsTransform`, for `appClient` |
+| `@ballast-js/errors/sentry/plugin` | `sentry()`, the plugin for a [Ballast app](#sentry-in-a-ballast-app). Uploading source maps needs `@sentry/cli` 4 |
 
 ## Report
 
@@ -114,47 +112,52 @@ It injects debug IDs, uploads if `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_P
 
 ## Sentry in a Ballast app
 
-If your app uses [`@ballast-js/app`](../app/README.md), these add Sentry to `appInfra`, `appServer` and `appClient`.
-Each one takes the options you'd pass anyway, and returns them with Sentry's transforms added:
+If your app uses [`@ballast-js/app`](../app/README.md), add the `sentry()` plugin to its Ballast config:
 
 ```ts
-// sst.config.ts, inside run()
-const { sentryAppInfraTransform } = await import("@ballast-js/errors/sentry/sst");
-const withSentry = await sentryAppInfraTransform({ browserDsn: dsn });
-const app = await appInfra(withSentry({ manifest, values, migrator, web }));
+// ballast.config.ts
+import { defineBallast } from "@ballast-js/app/config";
+import { sentry } from "@ballast-js/errors/sentry/plugin";
+import { manifest } from "./app/config/manifest";
+
+export default defineBallast({
+  manifest,
+  plugins: [sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
+});
 ```
 
-```tsx
-// app/entry.server.tsx
+`client` and `server` are your own files, since the SDK and its settings only exist in the running app:
+
+```ts
+// app/sentry.server.ts
 import * as Sentry from "@sentry/react-router";
-import { appServer } from "@ballast-js/app/server";
-import { sentryAppServerOptionsTransform } from "@ballast-js/errors/sentry/server";
+import type { SentryServerEntryOption } from "@ballast-js/errors/sentry/server";
+import { env } from "./env";
 
-const server = appServer(
-  sentryAppServerOptionsTransform({
-    sdk: Sentry,
-    init: env.SENTRY_DSN ? { dsn: env.SENTRY_DSN, tracesSampleRate: 1 } : undefined,
-    tracing: true, // see Tracing below
-  })({ errors }),
-);
-export const { handleError, instrumentations, streamTimeout } = server;
-export default server.handleRequest;
+export default {
+  sdk: Sentry,
+  init: env.SENTRY_DSN ? { dsn: env.SENTRY_DSN, tracesSampleRate: 1 } : undefined,
+  tracing: true, // see Tracing below
+} satisfies SentryServerEntryOption;
 ```
 
-```tsx
-// app/entry.client.tsx
+```ts
+// app/sentry.client.ts
 import * as Sentry from "@sentry/react-router";
-import { appClient } from "@ballast-js/app/client";
-import { sentryAppClientOptionsTransform } from "@ballast-js/errors/sentry/client";
+import type { SentryAppClientOptions } from "@ballast-js/errors/sentry/client";
 
-appClient(sentryAppClientOptionsTransform({ sdk: Sentry, env: import.meta.env, tracing: true })({})).hydrate();
+export default { sdk: Sentry, env: import.meta.env, tracing: true } satisfies SentryAppClientOptions;
 ```
 
-What each one does:
+Then use the config in `vite.config.ts`, both entry files and `sst.config.ts`, as
+[the `@ballast-js/app` README](../app/README.md#the-ballast-config) shows.
+
+What you get:
 
 - **Infrastructure:** every function gets `SENTRY_ENVIRONMENT` (the stage) and `SENTRY_RELEASE`, source maps are
-  uploaded for every bundle, and the web function alone finalizes the release. `browserDsn` builds the
-  `VITE_SENTRY_*` settings into the web app.
+  uploaded for every bundle, and the web function alone finalizes the release. `browserDsn` is the *name* of the
+  setting that holds the browser's DSN, which is built into the web app with the stage and release. It has to be a
+  `deployed` or `variable` setting, not a `secret`.
 - **Server:** starts Sentry (when given `init`), and reports what React Router catches as unhandled.
 - **Browser:** starts Sentry from the `VITE_SENTRY_*` settings before hydrating, and skips routine errors (404s).
 
@@ -162,12 +165,12 @@ The Sentry SDK is your app's own, passed in, so there's only one instance.
 
 ### Tracing
 
-The recommended setup is `tracing` on in both entry points (as above) and `ballast(databaseAppViteOptionsTransform({}))` in `vite.config.ts`. Together they give you, in Sentry:
+The recommended setup is `tracing` on in both files (as above) and the `database()` plugin in the config. Together they give you, in Sentry:
 
 - a trace per request, with the page load, the server's loaders, actions and middleware, and the browser's later data requests all linked: a client-side navigation continues the browser's trace on the server
 - every database query under the loader or middleware that ran it, with its statement (parameterized: `$1`, not the values) and the time spent connecting
 
-Rotator runs this in production on a Lambda. Without the database transform everything but the database spans still works (see [the `@ballast-js/database` README](../database/README.md#tracing-queries)).
+Rotator runs this in production on a Lambda. Without the database plugin everything but the database spans still works (see [the `@ballast-js/database` README](../database/README.md#tracing-queries)).
 
 Pick how many transactions to send with `tracesSampleRate` in `init` (server) and `tracing: { tracesSampleRate }` (browser; `true` is 1.0). Every request is a transaction, so lower it for a busy app. It's off unless set, so an app that wants no transactions leaves `tracing` out.
 

@@ -122,13 +122,12 @@ The type stops a write at compile time only if routes cannot import `db` directl
 
 An error tracker that instruments your code while it's built (such as `sentryReactRouter`) only reaches code that goes
 through the build. `pg` is only imported by `drizzle-orm/node-postgres`, which Vite otherwise leaves external, so
-requests get spans and the queries under them don't. If your app uses [`@ballast-js/app`](../app/README.md), this fixes
-it:
+requests get spans and the queries under them don't. If your app uses [`@ballast-js/app`](../app/README.md), add the
+`database()` plugin to its [Ballast config](../app/README.md#the-ballast-config):
 
 ```ts
-// vite.config.ts
-import { ballast } from "@ballast-js/app/vite";
-import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
+// ballast.config.ts
+import { database } from "@ballast-js/database/plugin";
 
-export default defineConfig({ plugins: [ballast(databaseAppViteOptionsTransform({})), reactRouter()] });
+export default defineBallast({ manifest, plugins: [database()] });
 ```

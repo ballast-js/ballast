@@ -1,7 +1,5 @@
-import type {
-  AppInfraTransforms,
-  InfraFunctionArgs,
-} from "@ballast-js/core/sst";
+import type { InfraPluginFactory } from "@ballast-js/core/plugin";
+import type { InfraFunctionArgs } from "@ballast-js/core/sst";
 import type { Transform } from "@ballast-js/core/transforms";
 
 function uploadAfterBuild(
@@ -35,47 +33,49 @@ async function sentryRelease() {
   }
 }
 
-export async function sentryAppInfraTransform({
+export type SentryInfraOptions = {
+  /**
+   * The name of the setting that holds the browser SDK's DSN. Its value is built into the web app, with the stage and
+   * release. It has to be a `deployed` or `variable` setting: a secret isn't in the environment to be read.
+   */
+  browserDsn?: string;
+};
+
+/** The `sentry()` plugin's transforms for `appInfra` */
+const sentryInfraPlugin: InfraPluginFactory<SentryInfraOptions> = async ({
   browserDsn,
-}: { browserDsn?: unknown } = {}) {
+}) => {
   const release = await sentryRelease();
 
-  // `object &` because a constraint with only optional properties refuses options that have no `transforms`
-  return <T extends object & { transforms?: AppInfraTransforms }>(
-    options: T,
-  ): T => ({
-    ...options,
-    transforms: {
-      ...options.transforms,
-      environment: [
-        ...(options.transforms?.environment ?? []),
-        (env, { stage }) => ({
+  return {
+    environment: [
+      (env, { stage }) => ({
+        ...env,
+        SENTRY_ENVIRONMENT: stage,
+        ...(release ? { SENTRY_RELEASE: release } : {}),
+      }),
+    ],
+    function: [uploadAfterBuild(false)],
+    webServer: [uploadAfterBuild(true)],
+    webBuildEnvironment: [
+      (env, { stage }) => {
+        if (!browserDsn) return env;
+        const dsn = env[browserDsn];
+        if (!dsn) {
+          console.warn(
+            `[Sentry] Nothing will be sent from the browser: ${browserDsn} has no value for this deploy, or is a secret`,
+          );
+          return env;
+        }
+        return {
           ...env,
-          SENTRY_ENVIRONMENT: stage,
-          ...(release ? { SENTRY_RELEASE: release } : {}),
-        }),
-      ],
-      function: [
-        ...(options.transforms?.function ?? []),
-        uploadAfterBuild(false),
-      ],
-      webServer: [
-        ...(options.transforms?.webServer ?? []),
-        uploadAfterBuild(true),
-      ],
-      webBuildEnvironment: [
-        ...(options.transforms?.webBuildEnvironment ?? []),
-        (env, { stage }) => ({
-          ...env,
-          ...(browserDsn
-            ? {
-                VITE_SENTRY_DSN: browserDsn,
-                VITE_SENTRY_ENVIRONMENT: stage,
-                ...(release ? { VITE_SENTRY_RELEASE: release } : {}),
-              }
-            : {}),
-        }),
-      ],
-    },
-  });
-}
+          VITE_SENTRY_DSN: dsn,
+          VITE_SENTRY_ENVIRONMENT: stage,
+          ...(release ? { VITE_SENTRY_RELEASE: release } : {}),
+        };
+      },
+    ],
+  };
+};
+
+export default sentryInfraPlugin;

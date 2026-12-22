@@ -32,6 +32,10 @@
       "types": "./dist/react-router.d.ts",
       "default": "./dist/react-router.js"
     },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
@@ -43,6 +47,9 @@
     "prepack": "yarn build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast-js/core": "workspace:^"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4",

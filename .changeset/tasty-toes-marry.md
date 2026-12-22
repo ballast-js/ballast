@@ -5,26 +5,39 @@
 "@ballast-js/errors": minor
 ---
 
-Create an initialization plugin system ("transforms") for Ballast apps. Use this system to move all Sentry-specific code into the errors package.
+Add a plugin system for Ballast apps, configured in `ballast.config.ts`, and use it to move all Sentry-specific code into the errors package.
 
 **Breaking changes**
 
-- `@ballast-js/app`: `appServer`, `appClient` and `appInfra` no longer take a `sentry` option, and `appServer` no longer takes `handleRequest`. They take `transforms` instead, which are functions that adjust what the app builds. To replace the request handler, add an `appServer` transform that returns the server with your own `handleRequest`, ahead of the Sentry one so that it's the one Sentry wraps.
-- `@ballast-js/app`: `appVite` is renamed to `ballast`, and it no longer bundles `drizzle-orm` by itself. Without it, database queries silently stop showing up as spans in Sentry, so apps that use drizzle should change `appVite()` to `ballast(databaseAppViteOptionsTransform({}))`, from `@ballast-js/database/vite`.
-- `@ballast-js/errors`: the Sentry integration for apps is now in `@ballast-js/errors/sentry/client` (`sentryAppClientOptionsTransform`), `@ballast-js/errors/sentry/server` (`sentryAppServerOptionsTransform`) and `@ballast-js/errors/sentry/sst` (`sentryAppInfraTransform`). `sentryAdapter` stays in `@ballast-js/errors/sentry`, and `uploadSourceMaps` stays in `@ballast-js/errors/sentry/sourcemaps`.
+- `@ballast-js/app`: `appServer`, `appClient` and `appInfra` no longer take a `sentry` option, and `appServer` no longer takes `handleRequest`. They take `transforms` instead, which are functions that adjust what the app builds. Sentry now comes from the `sentry()` plugin.
+- `@ballast-js/app`: `appVite` is renamed to `ballast`, and it no longer bundles `drizzle-orm` by itself. Apps that use drizzle need the `database()` plugin, or database queries silently stop showing up as spans in Sentry.
 
-To upgrade, wrap the options in the matching transform:
+**Upgrading**
+
+Add a `ballast.config.ts`:
 
 ```ts
-// before
-appServer({ errors, sentry: { sdk: Sentry, init, tracing: true } });
+import { defineBallast } from "@ballast-js/app/config";
+import { database } from "@ballast-js/database/plugin";
+import { sentry } from "@ballast-js/errors/sentry/plugin";
+import { manifest } from "./app/config/manifest";
 
-// after
-appServer(sentryAppServerOptionsTransform({ sdk: Sentry, init, tracing: true })({ errors }));
+export default defineBallast({
+  manifest,
+  plugins: [database(), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
+});
 ```
 
-`appClient` works the same way with `sentryAppClientOptionsTransform({ sdk: Sentry, env: import.meta.env })({})`, and in `sst.config.ts`, `appInfra` takes `sentry: { browserDsn }` through `(await sentryAppInfraTransform({ browserDsn }))({ ...options })`.
+Then:
+
+- Move the options `appClient` and `appServer` had under `sentry` into the default exports of `app/sentry.client.ts` and `app/sentry.server.ts`.
+- In the entry files, `import transforms from "virtual:ballast/client"` (or `server`), and call `appClient({ transforms })` and `appServer({ errors, transforms })`.
+- Add `@ballast-js/app/virtual` to `types` in `tsconfig.json`.
+- In `vite.config.ts`, replace `appVite()` with `ballast()`.
+- In `sst.config.ts`, pass `appInfra` `config` in place of `manifest` and `sentry`. `browserDsn` is now the name of a setting, not its value.
+
+A custom `handleRequest` becomes a plugin with an `appServer` transform that returns the server with your own `handleRequest`, listed before `sentry()`.
 
 **New**
 
-- `@ballast-js/core` is a new package for the types and helpers the other packages share, such as `applyTransformList`.
+- `@ballast-js/core` is a new package for the types and helpers the other packages share.

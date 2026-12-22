@@ -3,6 +3,7 @@ import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
 import { appInfra } from "../src/sst.js";
 import { fileURLToPath } from "node:url";
 import config from "./fixtures/ballast-app/ballast.config.js";
+import pluginsConfig from "./fixtures/plugins-app/ballast.config.js";
 
 type Call = { type: string; name: string; args: any; opts: any };
 let created: Call[];
@@ -286,5 +287,22 @@ describe("appInfra with a Ballast config", () => {
     // @ts-expect-error
     await appInfra({ ...options, values: { NOT_A_SETTING: "x" } });
     expect(find("Secret")).toHaveLength(1);
+  });
+});
+
+describe("appInfra with the sentry plugin", () => {
+  it("tags every function, uploads source maps and ships the browser its DSN", async () => {
+    vi.stubEnv("SENTRY_RELEASE", "abc123");
+    stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
+    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, manifest: undefined, config: pluginsConfig });
+
+    const migrator = find("Function", "MigratorFn")[0]!.args;
+    expect(migrator.environment).toMatchObject({ SENTRY_ENVIRONMENT: "production", SENTRY_RELEASE: "abc123" });
+    expect(migrator.hook.postbuild).toBeTypeOf("function");
+    expect(find("React")[0]!.args.environment).toMatchObject({
+      VITE_SENTRY_DSN: "dsn",
+      VITE_SENTRY_ENVIRONMENT: "production",
+      VITE_SENTRY_RELEASE: "abc123",
+    });
   });
 });

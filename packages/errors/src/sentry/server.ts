@@ -10,9 +10,9 @@ import type {
   ReactRouterErrorsOptions,
 } from "@ballast-js/core/errors";
 import type { Transform } from "@ballast-js/core/transforms";
+import type { ServerPluginFactory } from "@ballast-js/core/plugin";
 import type {
   AppServer,
-  AppServerOptions,
   HandleRequestOptions,
 } from "@ballast-js/core/server";
 
@@ -77,12 +77,12 @@ export type SentryServerEntryOption = {
   /**
    * Trace requests: React Router's loaders, actions and middleware as spans, the page's trace linked to the browser's, and
    * the request handler wrapped. Recommended. It's off unless set, as it sends Sentry a transaction for every request
-   * (give `init` a `tracesSampleRate` to say how many). Add `ballast(databaseAppViteOptionsTransform({}))` to
-   * `vite.config.ts` for database spans.
+   * (give `init` a `tracesSampleRate` to say how many). For database spans, also list the `database()` plugin and add
+   * `ballast()` to `vite.config.ts`.
    *
    * It uses React Router's instrumentation API, not Node's HTTP hooks, which a Lambda doesn't go through. Errors in
    * loaders and actions are reported by `handleError`, so they aren't reported again here. Pair it with
-   * `sentryAppClientOptionsTransform`'s `tracing`.
+   * the client options' `tracing`.
    */
   tracing?: boolean;
 };
@@ -257,29 +257,14 @@ export function sentryTracingAppServerTransform(
   };
 }
 
-export function sentryAppServerOptionsTransform(
-  sentry: SentryServerEntryOption,
-): Transform<AppServerOptions> {
-  return (opts) => ({
-    ...opts,
-    transforms: {
-      ...opts.transforms,
-      appServer: [
-        ...(opts.transforms?.appServer ?? []),
-        sentryTracingAppServerTransform(sentry),
-      ],
-      errorReporter: [
-        ...(opts.transforms?.errorReporter ?? []),
-        sentryErrorReporterTransform(sentry),
-      ],
-      handleRequestOptions: [
-        ...(opts.transforms?.handleRequestOptions ?? []),
-        sentryTracingHandleRequestOptionsTransform(sentry),
-      ],
-      reactRouterErrorsOptions: [
-        ...(opts.transforms?.reactRouterErrorsOptions ?? []),
-        sentryReactRouterErrorsTransform(sentry),
-      ],
-    },
-  });
-}
+/** The `sentry()` plugin's transforms for `appServer`, from the options in the app's own file */
+const sentryServerPlugin: ServerPluginFactory<SentryServerEntryOption> = (
+  sentry,
+) => ({
+  appServer: [sentryTracingAppServerTransform(sentry)],
+  errorReporter: [sentryErrorReporterTransform(sentry)],
+  handleRequestOptions: [sentryTracingHandleRequestOptionsTransform(sentry)],
+  reactRouterErrorsOptions: [sentryReactRouterErrorsTransform(sentry)],
+});
+
+export default sentryServerPlugin;

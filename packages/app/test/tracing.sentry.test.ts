@@ -2,7 +2,9 @@ import * as Sentry from "@sentry/react-router";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { appServer } from "../src/server.js";
-import { sentryAppServerOptionsTransform } from "@ballast-js/errors/sentry/server";
+import { joinTransforms } from "@ballast-js/core/transforms";
+import type { AppServerTransforms } from "@ballast-js/core/server";
+import sentryServerPlugin from "@ballast-js/errors/sentry/server";
 
 // These run the real Sentry SDK, since what matters is how its scopes and traces behave across requests.
 
@@ -12,7 +14,7 @@ let handleRequest: ReturnType<typeof appServer>["handleRequest"];
 
 beforeAll(() => {
   const errors = { use() {}, report() {}, flush: async () => {} };
-  const sentryTransform = sentryAppServerOptionsTransform({
+  const sentryTransforms = sentryServerPlugin({
     sdk: Sentry,
     tracing: true,
     init: {
@@ -29,17 +31,21 @@ beforeAll(() => {
   });
 
   ({ instrumentations, handleRequest } = appServer(
-    sentryTransform({
+    {
       errors: errors as never,
-      transforms: {
-        appServer: [
-          (server) => ({
-            ...server,
-            handleRequest: async () => new Response("page"),
-          }),
-        ],
-      },
-    }),
+      // The app's own handler first, so that it's the one Sentry wraps
+      transforms: joinTransforms<AppServerTransforms>([
+        {
+          appServer: [
+            (server) => ({
+              ...server,
+              handleRequest: async () => new Response("page"),
+            }),
+          ],
+        },
+        sentryTransforms,
+      ]),
+    },
   ));
 });
 

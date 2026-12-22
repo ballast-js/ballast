@@ -39,7 +39,7 @@
  * const app = await appInfra({ config, ... });
  * ```
  *
- * To report to Sentry, wrap the options in `sentryAppInfraTransform` from `@ballast-js/errors/sentry/sst`.
+ * To report to Sentry, list `sentry()` from `@ballast-js/errors/sentry/plugin` in the config.
  *
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
  * `sst.config.ts`: adopting it replaces nothing.

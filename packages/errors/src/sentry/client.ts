@@ -1,4 +1,4 @@
-import type { AppClientOptions } from "@ballast-js/core/client";
+import type { ClientPluginFactory } from "@ballast-js/core/plugin";
 import type { Transform } from "@ballast-js/core/transforms";
 import type {
   ClientInstrumentation,
@@ -18,15 +18,15 @@ export type SentryAppClientOptions = {
     }): ClientInstrumentation;
   }>;
   /**
-   * `import.meta.env`, passed in: Vite replaces it in the app's own code, so it's the app that reads it. `sentryAppInfraTransform`'s
-   * `browserDsn` builds `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` and `VITE_SENTRY_RELEASE` into the bundle.
+   * `import.meta.env`, passed in: Vite replaces it in the app's own code, so it's the app that reads it. The `sentry()` plugin's
+   * `browserDsn` has `appInfra` build `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` and `VITE_SENTRY_RELEASE` into the bundle.
    * With no DSN (development) nothing is sent.
    */
   env: Record<string, unknown>;
   /** More options for `Sentry.init`, such as integrations */
   init?: Record<string, unknown>;
   /**
-   * Trace page loads and navigations, continuing the server's trace (see `sentryAppServerOptionsTransform`'s `tracing`). `true` samples every
+   * Trace page loads and navigations, continuing the server's trace (see the server options' `tracing`). `true` samples every
    * transaction. Replay and other integrations are the app's to add through `init`, as they take its privacy choices.
    */
   tracing?:
@@ -103,21 +103,12 @@ export function sentryClientInstrumentationsTransform(
   };
 }
 
-export function sentryAppClientOptionsTransform(
-  sentry: NonNullable<SentryAppClientOptions>,
-): Transform<AppClientOptions> {
-  return (opts) => ({
-    ...opts,
-    transforms: {
-      ...opts.transforms,
-      instrumentations: [
-        ...(opts.transforms?.instrumentations ?? []),
-        sentryClientInstrumentationsTransform(sentry),
-      ],
-      onError: [
-        ...(opts.transforms?.onError ?? []),
-        sentryClientOnErrorTransform(sentry),
-      ],
-    },
-  });
-}
+/** The `sentry()` plugin's transforms for `appClient`, from the options in the app's own file */
+const sentryClientPlugin: ClientPluginFactory<SentryAppClientOptions> = (
+  sentry,
+) => ({
+  instrumentations: [sentryClientInstrumentationsTransform(sentry)],
+  onError: [sentryClientOnErrorTransform(sentry)],
+});
+
+export default sentryClientPlugin;

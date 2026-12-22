@@ -16,8 +16,8 @@ import type { AppServer, AppServerOptions } from "@ballast-js/core/server";
  * Take all three named exports (React Router reads them by name). `instrumentations` is what holds each response until
  * the error report is sent, before a Lambda can freeze.
  *
- * `transforms` adjust what this builds. To report to Sentry, wrap the options in `sentryAppServerOptionsTransform` from
- * `@ballast-js/errors/sentry/server`.
+ * `transforms` adjust what this builds. With a `ballast.config.ts`, pass the ones
+ * from `virtual:ballast/server`, which is how to report to Sentry (see `@ballast-js/errors/sentry/plugin`).
  */
 export function appServer({
   errors,

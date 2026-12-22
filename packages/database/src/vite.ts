@@ -1,3 +1,5 @@
+import type { VitePluginFactory } from "@ballast-js/core/plugin";
+
 /**
  * Packages the server build has to bundle for `drizzle-orm` queries to be instrumented.
  *
@@ -7,18 +9,9 @@
  */
 const BUNDLED = ["drizzle-orm"];
 
-/**
- * For `ballast` in `vite.config.ts`: returns its options with what drizzle needs bundled added to `bundle`.
- *
- * ```ts
- * import { ballast } from "@ballast-js/app/vite";
- * import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
- *
- * export default defineConfig({ plugins: [ballast(databaseAppViteOptionsTransform({})), reactRouter()] });
- * ```
- */
-export function databaseAppViteOptionsTransform<
-  T extends object & { bundle?: string[] },
->(options: T): T {
-  return { ...options, bundle: [...(options.bundle ?? []), ...BUNDLED] };
-}
+/** The `database()` plugin's transforms for `ballast()` in `vite.config.ts` */
+const databaseVitePlugin: VitePluginFactory = () => ({
+  bundle: [(list) => [...list, ...BUNDLED]],
+});
+
+export default databaseVitePlugin;

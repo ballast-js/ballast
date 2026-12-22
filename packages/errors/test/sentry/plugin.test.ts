@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+
+import { sentry } from "../../src/sentry/plugin";
+
+describe("sentry", () => {
+  it("points each side at its module and the app's options", () => {
+    expect(
+      sentry({ client: "./c", server: "./s", browserDsn: "SENTRY_DSN" }),
+    ).toEqual({
+      name: "sentry",
+      client: { module: "@ballast-js/errors/sentry/client", options: "./c" },
+      server: { module: "@ballast-js/errors/sentry/server", options: "./s" },
+      infra: {
+        module: "@ballast-js/errors/sentry/sst",
+        args: { browserDsn: "SENTRY_DSN" },
+      },
+    });
+  });
+
+  it("leaves out the browser and server without their options", () => {
+    const plugin = sentry();
+    expect(plugin.client).toBeUndefined();
+    expect(plugin.server).toBeUndefined();
+    expect(plugin.infra).toBeDefined();
+  });
+});

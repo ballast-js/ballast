@@ -1,4 +1,3 @@
-import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
 import { sentryOrchestrionPlugin } from "@sentry/server-utils/orchestrion/vite";
 import { fileURLToPath } from "node:url";
 import { build, createServer, type InlineConfig, type Plugin, type Rollup } from "vite";
@@ -11,6 +10,9 @@ const entry = fileURLToPath(new URL("./fixtures/db-entry.mjs", import.meta.url))
 /** An app with a `ballast.config.ts`, and the directory above it, which has none */
 const app = fileURLToPath(new URL("./fixtures/ballast-app", import.meta.url));
 const noConfig = fileURLToPath(new URL("./fixtures", import.meta.url));
+
+/** An app whose config lists the real `database()` and `sentry()` plugins */
+const pluginsApp = fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url));
 
 /** The `config` hook of a plugin, called as Vite calls it */
 async function configFor(plugin: Plugin, command: "build" | "serve", root = noConfig) {
@@ -125,9 +127,19 @@ describe("ballast", () => {
     }
   });
 
+  it("gives the browser and server the sentry plugin's transforms", async () => {
+    expect(Object.keys(await serverTransforms(pluginsApp)).sort()).toEqual([
+      "appServer",
+      "errorReporter",
+      "handleRequestOptions",
+      "reactRouterErrorsOptions",
+    ]);
+    expect(await clientBuild([ballast()], pluginsApp)).toContain("sentry-client-marker");
+  }, 60_000);
+
   // The reason `bundle` exists: what Sentry instruments is only what goes through the build.
-  it("gets pg instrumented by Sentry's build-time instrumentation, with the database transform", async () => {
-    const code = await serverBuild([ballast(databaseAppViteOptionsTransform({}))]);
+  it("gets pg instrumented by Sentry's build-time instrumentation, with the database plugin", async () => {
+    const code = await serverBuild([ballast({ configFile: `${pluginsApp}/ballast.config.ts` })]);
     expect(code).toContain('tracingChannel("orchestrion:pg:query")');
     expect(code).toContain('tracingChannel("orchestrion:pg:connect")');
   }, 60_000);

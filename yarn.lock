@@ -663,6 +663,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ballast-js/database@workspace:packages/database"
   dependencies:
+    "@ballast-js/core": "workspace:^"
     "@types/node": "npm:^24"
     "@types/pg": "npm:^8"
     drizzle-orm: "npm:^0.45.4"

@@ -28,6 +28,10 @@
       "types": "./dist/sentry/index.d.ts",
       "default": "./dist/sentry/index.js"
     },
+    "./sentry/plugin": {
+      "types": "./dist/sentry/plugin.d.ts",
+      "default": "./dist/sentry/plugin.js"
+    },
     "./sentry/client": {
       "types": "./dist/sentry/client.d.ts",
       "default": "./dist/sentry/client.js"

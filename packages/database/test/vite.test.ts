@@ -1,17 +1,19 @@
+import { applyTransformList } from "@ballast-js/core/transforms";
 import { describe, expect, it } from "vitest";
 
-import { databaseAppViteOptionsTransform } from "../src/vite.js";
+import { database } from "../src/plugin.js";
+import databaseVitePlugin from "../src/vite.js";
 
-describe("databaseAppViteOptionsTransform", () => {
-  it("bundles drizzle-orm", () => {
-    expect(databaseAppViteOptionsTransform({})).toEqual({
-      bundle: ["drizzle-orm"],
-    });
+describe("the database plugin", () => {
+  it("names the module that sets up the build", () => {
+    expect(database().vite).toEqual({ module: "@ballast-js/database/vite" });
   });
 
-  it("adds to what the app already bundles", () => {
-    expect(databaseAppViteOptionsTransform({ bundle: ["twilio"] })).toEqual({
-      bundle: ["twilio", "drizzle-orm"],
-    });
+  it("adds drizzle-orm to what's bundled", () => {
+    const { bundle } = databaseVitePlugin(undefined as never);
+    expect(applyTransformList(["twilio"], bundle)).toEqual([
+      "twilio",
+      "drizzle-orm",
+    ]);
   });
 });

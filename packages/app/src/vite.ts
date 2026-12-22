@@ -47,8 +47,8 @@ function transformsModule(root: string, refs: ModuleRef[]) {
  * export default defineConfig({ plugins: [ballast(), reactRouter()] });
  * ```
  *
- * Without a config, both modules are empty. For drizzle, wrap the options in `databaseAppViteOptionsTransform` from
- * `@ballast-js/database/vite`.
+ * Without a config, both modules are empty. For drizzle, list `database()` from `@ballast-js/database/plugin` in the
+ * config.
  */
 export function ballast(options: BallastViteOptions = {}): Plugin {
   let root = process.cwd();

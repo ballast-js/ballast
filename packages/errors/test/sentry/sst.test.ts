@@ -1,20 +1,15 @@
+import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
 import type { AppInfraTransforms } from "@ballast-js/core/sst";
-import { applyTransformList } from "@ballast-js/core/transforms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sentryAppInfraTransform } from "../../src/sentry/sst";
+import sentryInfraPlugin from "../../src/sentry/sst";
 
 const uploadSourceMaps = vi.fn();
 vi.mock("@ballast-js/errors/sentry/sourcemaps", () => ({ uploadSourceMaps }));
 
 const context = { stage: "production" };
 
-type Options = { transforms?: AppInfraTransforms };
-
-/** What the transform adds to an app's options, applied the way `appInfra` applies it */
-async function transformsFor(browserDsn?: string) {
-  const transform = await sentryAppInfraTransform({ browserDsn });
-  return transform<Options>({}).transforms!;
-}
+const transformsFor = async (browserDsn?: string) =>
+  sentryInfraPlugin({ browserDsn });
 
 beforeEach(() => {
   vi.unstubAllEnvs();
@@ -22,7 +17,7 @@ beforeEach(() => {
   uploadSourceMaps.mockReset();
 });
 
-describe("sentryAppInfraTransform", () => {
+describe("the Sentry infrastructure transforms", () => {
   it("tags every function's events with the stage and release", async () => {
     const { environment } = await transformsFor();
     expect(
@@ -61,45 +56,42 @@ describe("sentryAppInfraTransform", () => {
     });
   });
 
-  it("ships the browser SDK its DSN, with the stage and release", async () => {
-    const { webBuildEnvironment } = await transformsFor("browser-dsn");
+  it("ships the browser SDK the DSN from the named setting, with the stage and release", async () => {
+    const { webBuildEnvironment } = await transformsFor("SENTRY_DSN");
     expect(
-      applyTransformList({ EXISTING: "1" }, webBuildEnvironment, context),
+      applyTransformList(
+        { SENTRY_DSN: "dsn" },
+        webBuildEnvironment,
+        context,
+      ),
     ).toEqual({
-      EXISTING: "1",
-      VITE_SENTRY_DSN: "browser-dsn",
+      SENTRY_DSN: "dsn",
+      VITE_SENTRY_DSN: "dsn",
       VITE_SENTRY_ENVIRONMENT: "production",
       VITE_SENTRY_RELEASE: "abc123",
     });
   });
 
-  it("leaves the browser build alone without a DSN", async () => {
+  it("says so when the named setting has no value, and leaves the browser build alone", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { webBuildEnvironment } = await transformsFor("SENTRY_DSN");
+    expect(applyTransformList({}, webBuildEnvironment, context)).toEqual({});
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("SENTRY_DSN"));
+    warn.mockRestore();
+  });
+
+  it("leaves the browser build alone when no setting is named", async () => {
     const { webBuildEnvironment } = await transformsFor();
     expect(applyTransformList({}, webBuildEnvironment, context)).toEqual({});
   });
 
-  // The type annotation is the check: `yarn typecheck` fails if the transform narrows the options
-  it("takes the app's other options, and keeps their types", async () => {
-    const transform = await sentryAppInfraTransform();
-    const options = transform({ mail: true });
-    const mail: boolean = options.mail;
-    expect(mail).toBe(true);
-  });
-
-  it("adds to what the app already transforms, and keeps its build hooks", async () => {
+  it("keeps the build hooks of transforms that ran before it", async () => {
     const earlier = vi.fn(async () => {});
-    const transform = await sentryAppInfraTransform();
-    const { function: functions, environment } = transform<Options>({
-      transforms: {
-        environment: [(env) => ({ ...env, EARLIER: "1" })],
-        function: [(fn) => ({ ...fn, hook: { postbuild: earlier } })],
-      },
-    }).transforms!;
+    const { function: functions } = joinTransforms<AppInfraTransforms>([
+      { function: [(fn) => ({ ...fn, hook: { postbuild: earlier } })] },
+      await transformsFor(),
+    ]);
 
-    expect(applyTransformList({}, environment, context)).toMatchObject({
-      EARLIER: "1",
-      SENTRY_ENVIRONMENT: "production",
-    });
     await applyTransformList({}, functions).hook!.postbuild!("/dir");
     expect(earlier).toHaveBeenCalledWith("/dir");
     expect(uploadSourceMaps).toHaveBeenCalledOnce();

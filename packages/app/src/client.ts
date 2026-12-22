@@ -11,8 +11,8 @@ import { HydratedRouter } from "react-router/dom";
  * appClient().hydrate();
  * ```
  *
- * `transforms` adjust what this builds, and run before hydrating. To report to Sentry, wrap the options in
- * `sentryAppClientOptionsTransform` from `@ballast-js/errors/sentry/client`.
+ * `transforms` adjust what this builds, and run before hydrating. With a `ballast.config.ts`, pass the ones from
+ * `virtual:ballast/client`, which is how to report to Sentry (see `@ballast-js/errors/sentry/plugin`).
  */
 export function appClient({ transforms }: AppClientOptions = {}) {
   const onError = applyTransformList(undefined, transforms?.onError);
