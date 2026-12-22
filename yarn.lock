@@ -598,6 +598,7 @@ __metadata:
     "@aws-sdk/s3-request-presigner": "npm:^3.1185.0"
     "@ballast-js/core": "workspace:^"
     "@ballast-js/database": "workspace:^"
+    "@ballast-js/jobs": "workspace:^"
     "@types/node": "npm:^24"
     "@types/pg": "npm:^8"
     drizzle-kit: "npm:^0.31.11"

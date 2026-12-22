@@ -8,7 +8,7 @@ import { attachments, blobs, users } from "./schema.js";
 export const pool = new Pool({ connectionString: databaseUrl().toString(), max: 4 });
 export const db = drizzle({ client: pool });
 
-export const emptyDb = () => db.execute(sql`truncate users, blobs, attachments, blob_variants restart identity cascade`);
+export const emptyDb = () => db.execute(sql`truncate users, blobs, attachments, blob_variants, work_claims restart identity cascade`);
 
 export async function insertTestUser() {
   const id = randomUUID();

@@ -9,6 +9,11 @@ describe("the images plugin", () => {
     expect(images().infra).toEqual({ module: "@ballast-js/attachments/sst" });
   });
 
+  it("has the jobs consumer import the app's attachments module", () => {
+    expect(images().jobModules).toBeUndefined();
+    expect(images({ attachments: "./app/files" }).jobModules).toEqual(["./app/files"]);
+  });
+
   it("installs sharp only where variants are made", async () => {
     const { install } = await imagesInfraPlugin(undefined as never);
     const roles = ["web", "migrator", "sweep", "jobsConsumer"] as const;

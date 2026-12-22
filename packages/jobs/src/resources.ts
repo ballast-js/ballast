@@ -31,7 +31,7 @@ const jobsResource: InfraResource<
     // Lets .perform() enqueue from any function
     permissions: [{ actions: ["sqs:SendMessage"], resources: [jobs.queue.arn] }],
     runsJobs: true,
-    create: ({ functionArgs, dependsOn, handler }) => ({
+    create: ({ functionArgs, dependsOn, handler, jobModules }) => ({
       ...jobs,
       consumer: jobs.subscribe(
         {
@@ -39,6 +39,7 @@ const jobsResource: InfraResource<
             imports: [
               { names: "{ createSqsConsumer }", from: "@ballast-js/jobs/sqs" },
               { names: "{ jobs }", from: queue },
+              ...jobModules.map((from) => ({ from })),
             ],
             expression: "createSqsConsumer(jobs)",
           }),

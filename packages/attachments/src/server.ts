@@ -12,6 +12,7 @@ import { withAdvisoryLock } from "@ballast-js/database";
 import { and, asc, eq, inArray, lt, max, notExists, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AttachmentTables } from "./drizzle.js";
+import { defineVariantsJob, type VariantsOptions } from "./variants-job.js";
 import {
   acceptsAnyContentType,
   acceptsContentType,
@@ -60,6 +61,8 @@ export class AttachmentsChangedError extends Error {
   }
 }
 
+export type { VariantsClaims, VariantsOptions, VariantsQueue } from "./variants-job.js";
+
 export type AttachedFile = {
   blobId: number;
   recordType: string;
@@ -80,6 +83,11 @@ export type AttachmentsConfig = {
    * A failure is logged and doesn't fail the attach.
    */
   onAttached?: (attached: AttachedFile) => Promise<unknown>;
+  /**
+   * Has images' variants made in a background job, which is defined on your queue and queued on each attach. Call
+   * `createAttachments` once per queue: job names have to be unique.
+   */
+  variants?: VariantsOptions;
 };
 
 /** `TId` is the type of the uploader's id */
@@ -89,11 +97,19 @@ export function createAttachments<TId extends string | number>({
   definitions,
   store,
   onAttached,
+  variants,
 }: AttachmentsConfig) {
   const { attachments, blobs, blobVariants } = tables;
   const contentTypes = uploadContentTypes(definitions);
   const anyContentType = acceptsAnyContentType(definitions);
   const maxBytes = maxUploadBytes(definitions);
+  const variantsJob = variants && defineVariantsJob({ db, tables, definitions, store }, variants);
+
+  /** Queues the job that makes a blob's variants: for backfills and repairs, as attaching does it for new files */
+  async function queueVariants(blobId: number): Promise<void> {
+    if (!variantsJob) throw new Error("Give createAttachments `variants` to queue the job that makes them");
+    await variantsJob.perform({ blobId });
+  }
 
   /**
    * Starts an upload: records a blob for the file the browser says it's about
@@ -323,6 +339,11 @@ export function createAttachments<TId extends string | number>({
       };
     }
     // The original is shown until any variants exist, so a failure to queue them must not fail the attach
+    if (definition.variants !== undefined) {
+      await variantsJob
+        ?.perform({ blobId: blob.id })
+        .catch((error: unknown) => console.error(`Couldn't queue variants for blob ${blob.id}:`, error));
+    }
     await onAttached?.({
       blobId: blob.id,
       recordType,
@@ -691,6 +712,7 @@ export function createAttachments<TId extends string | number>({
   }
 
   return {
+    queueVariants,
     createDirectUpload,
     attachBlob,
     attachStoredObject,

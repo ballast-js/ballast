@@ -84,7 +84,7 @@ Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript k
 
 ## Writing a plugin
 
-A plugin names a module for each place it adds to (`client`, `server`, `infra`, `vite` and `lambda`, all optional). It can also create resources of its own, as `jobs()` does. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
+A plugin names a module for each place it adds to (`client`, `server`, `infra`, `vite` and `lambda`, all optional). It can also create resources of its own, as `jobs()` does, and name app modules that define background jobs (`jobModules`), for the consumer to import. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
 
 ```ts
 // app/plugins/logLevel.ts
