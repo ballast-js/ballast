@@ -28,7 +28,7 @@ export const manifest = defineConfig({
 
 | Kind | A deploy |
 | --- | --- |
-| `secret` | creates an `sst.Secret` of the same name |
+| `secret` | creates an `sst.Secret` of the same name, unless [given a value](#secrets-kept-somewhere-else) |
 | `deployed` | needs a value from `sst.config.ts` |
 | `variable` | passes on a value if it's given one |
 
@@ -63,6 +63,24 @@ new sst.aws.Function("Worker", { handler, link: links, environment });
 ```
 
 Every function that loads the manifest's values needs both `links` and `environment`.
+
+### Secrets kept somewhere else
+
+A secret can come from somewhere other than `sst secret set`, such as an SSM parameter that your infrastructure code
+writes. Give `configInfra` (or `appInfra`, in `values`) its value:
+
+```ts
+const databaseUrl = aws.ssm.getParameterOutput({ name: `/my-app/${$app.stage}/database-url`, withDecryption: true }).value;
+
+const { links, environment } = configInfra(manifest, { DATABASE_URL: databaseUrl });
+```
+
+It's linked under the same name, so the app reads it as it would any secret. What to know:
+
+- The value is read at deploy time, so deploy again after changing it.
+- `sst secret set` does nothing for a secret you give a value. If the value is `undefined`, say on a stage you give none,
+  it's an ordinary `sst.Secret` again.
+- Whatever deploys needs permission to read the value, and it's kept in SST's state, encrypted.
 
 **For a website component (`sst.aws.React` and the like), link the secrets to its server function only.** Linking them
 to the component also puts their values in the build command's environment, where `sst diff` prints them:

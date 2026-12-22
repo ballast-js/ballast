@@ -122,7 +122,7 @@ export type AppInfraOptions<
   M extends Manifest,
   Plugins extends readonly BallastPlugin[] = readonly BallastPlugin[],
 > = ManifestSource<M, Plugins> & {
-  /** Values for the manifest's settings that aren't secrets. Plugins fill in their own. */
+  /** Values for the manifest's settings. Plugins fill in their own. A secret given one isn't read from `sst secret set`. */
   values: DeployValues<M>;
   /** Added to every function's environment, after the manifest's: things that aren't settings, such as `NODE_EXTRA_CA_CERTS`. */
   environment?: Record<string, $util.Input<string>>;

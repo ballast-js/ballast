@@ -11,16 +11,21 @@
  */
 import type { Manifest, Setting } from "./index";
 
-/** The settings `sst.config.ts` may give values for: everything that isn't a secret */
+/**
+ * The settings `sst.config.ts` may give values for. A secret given one takes its value from there (an SSM parameter,
+ * say) instead of from `sst secret set`.
+ */
 export type DeployValues<M extends Manifest> = {
-  [Name in keyof M as M[Name] extends Setting<"secret">
-    ? never
-    : Name]?: $util.Input<string>;
+  [Name in keyof M]?: $util.Input<string>;
 };
 
+/** A secret as it's linked: either SST's own, or a value from elsewhere that the app reads the same way */
+export type LinkedSecret = sst.Secret | sst.Linkable<{ value: $util.Output<string> }>;
+
 /**
- * Creates an `sst.Secret` for each secret in the manifest, named after it, so values already set with `sst secret set`
- * carry over. Give a function `links` and `environment`; give one that needs less, `secrets.NAME` on its own.
+ * Creates something to link for each secret in the manifest, named after it: an `sst.Secret`, so values already set with
+ * `sst secret set` carry over, or an `sst.Linkable` when `values` gives the secret's value. Give a function `links` and
+ * `environment`; give one that needs less, `secrets.NAME` on its own.
  */
 export function configInfra<M extends Manifest>(
   manifest: M,
@@ -29,19 +34,21 @@ export function configInfra<M extends Manifest>(
   const given = new Map<string, $util.Input<string> | undefined>(
     Object.entries(values),
   );
-  const secrets: Record<string, sst.Secret> = {};
+  const secrets: Record<string, LinkedSecret> = {};
   const environment: Record<string, $util.Input<string>> = {};
 
   for (const [name, { kind, mayBeUnsetAtDeploy }] of Object.entries(manifest)) {
+    const value = given.get(name);
     if (kind === "secret") {
       // With no placeholder, SST refuses to deploy until the secret is set
-      secrets[name] = new sst.Secret(
-        name,
-        mayBeUnsetAtDeploy ? "" : undefined,
-      );
+      secrets[name] =
+        value === undefined
+          ? new sst.Secret(name, mayBeUnsetAtDeploy ? "" : undefined)
+          : new sst.Linkable(name, {
+              properties: { value: $util.secret(value) },
+            });
       continue;
     }
-    const value = given.get(name);
     if (value !== undefined) {
       environment[name] = value;
     } else if (kind === "deployed" && !mayBeUnsetAtDeploy) {

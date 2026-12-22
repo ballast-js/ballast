@@ -2,6 +2,8 @@
 // sibling packages' `sst.ts` it imports. Apps type-check these files against the real ones.
 declare namespace $util {
   type Input<T> = T | Promise<T>;
+  type Output<T> = Promise<T>;
+  function secret<T>(value: Input<T>): Output<T>;
 }
 
 declare const $app: { name: string; stage: string };
@@ -13,6 +15,9 @@ declare namespace sst {
   class Secret {
     constructor(name: string, placeholder?: string);
     value: string;
+  }
+  class Linkable<T extends Record<string, unknown>> {
+    constructor(name: string, definition: { properties: T });
   }
   namespace aws {
     type FunctionArgs = {
