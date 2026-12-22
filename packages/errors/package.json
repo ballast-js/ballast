@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/errors",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Error reporting for Ballast apps behind one small interface, with adapters for trackers such as Sentry.",
   "type": "module",
   "license": "MIT",
