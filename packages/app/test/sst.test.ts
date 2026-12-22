@@ -81,7 +81,7 @@ describe("appInfra", () => {
     await appInfra({
       ...base,
       links: [bucket],
-      mail: true,
+      permissions: [{ actions: ["s3:GetObject"], resources: ["arn:bucket"] }],
       environment: { NODE_EXTRA_CA_CERTS: "/ca.pem" },
       jobs: { handler: "jobs.handler" },
       sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
@@ -96,7 +96,7 @@ describe("appInfra", () => {
       expect(fn.link).toContain(bucket);
       expect(fn.link).toHaveLength(2); // the bucket and the one secret
       expect(fn.permissions).toEqual([
-        { actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] },
+        { actions: ["s3:GetObject"], resources: ["arn:bucket"] },
         { actions: ["sqs:SendMessage"], resources: ["arn:Jobs"] },
       ]);
       expect(fn.runtime).toBe("nodejs22.x");
@@ -304,5 +304,16 @@ describe("appInfra with the sentry plugin", () => {
       VITE_SENTRY_ENVIRONMENT: "production",
       VITE_SENTRY_RELEASE: "abc123",
     });
+  });
+});
+
+describe("appInfra with the mail plugin", () => {
+  it("lets every function and the web app send through SES", async () => {
+    stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
+    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, manifest: undefined, config: pluginsConfig });
+
+    const ses = { actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] };
+    expect(find("Function", "MigratorFn")[0]!.args.permissions).toContainEqual(ses);
+    expect(find("React")[0]!.args.permissions).toContainEqual(ses);
   });
 });

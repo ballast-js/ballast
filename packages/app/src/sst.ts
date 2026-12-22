@@ -12,7 +12,6 @@
  * const app = await appInfra({
  *   manifest,
  *   values: { SENTRY_DSN: "..." },
- *   mail: true,
  *   migrator: { handler: "app/handlers/migrate.handler" },
  *   web: { name: "MyApp", args: { domain: ... } },
  * });
@@ -28,10 +27,9 @@
  * - **Secrets are linked to the web app's server function alone**, never to the component, which would also put their
  *   values in the build command's environment (where `sst diff` prints them). Under `sst dev` the dev server is the
  *   component, so they're linked there.
- * - **What each package needs**: `jobs` adds the queue's URL and the permission to send to it, `mail` the SES
- *   permissions, and `images` the sharp native module, in whichever function resizes images.
+ * - **What each package needs**: `jobs` adds the queue's URL and the permission to send to it, and `images` the sharp native module, in whichever function resizes images.
  *
- * `transforms` adjust the environment and the functions' args. An app with a `ballast.config.ts` passes it in place of
+ * `transforms` adjust the environment, permissions and functions' args. An app with a `ballast.config.ts` passes it in place of
  * `manifest`, and its plugins' transforms run first:
  *
  * ```ts
@@ -114,14 +112,12 @@ export type AppInfraOptions<M extends Manifest> = ManifestSource<M> & {
   environment?: Record<string, $util.Input<string>>;
   /** Resources every function is given access to (a bucket, say). Secrets are linked as described above, and need not be listed. */
   links?: unknown[];
-  /** AWS permissions every function is given. See `mail` and `jobs`, which add their own. */
+  /** AWS permissions every function is given. `jobs` and plugins add their own. */
   permissions?: Permission[];
   /** Files bundled with every function, such as a database CA certificate. The migrations folder is bundled with the migrator already. */
   copyFiles?: CopyFile[];
   /** Resource options for everything created here, such as a region's provider. */
   opts?: ResourceOpts;
-  /** The app sends email through SES */
-  mail?: boolean;
   /** The app resizes images with `@ballast-js/attachments`, which needs sharp installed (it's native) where the work runs */
   images?: boolean;
   migrator: {
@@ -245,16 +241,16 @@ export async function appInfra<M extends Manifest>(
     { stage: $app.stage },
   );
 
-  const permissions: Permission[] = [
-    ...(options.permissions ?? []),
-    ...(options.mail
-      ? [{ actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] }]
-      : []),
-    // Lets .perform() enqueue from any function
-    ...(jobsInfra
-      ? [{ actions: ["sqs:SendMessage"], resources: [jobsInfra.queue.arn] }]
-      : []),
-  ];
+  const permissions: Permission[] = applyTransformList<Permission[]>(
+    [
+      ...(options.permissions ?? []),
+      // Lets .perform() enqueue from any function
+      ...(jobsInfra
+        ? [{ actions: ["sqs:SendMessage"], resources: [jobsInfra.queue.arn] }]
+        : []),
+    ],
+    transforms.permissions,
+  );
 
   // What every function that runs app code is given
   const shared = (...extras: (FunctionExtras | undefined)[]) => {

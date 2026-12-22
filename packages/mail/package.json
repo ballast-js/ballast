@@ -27,6 +27,14 @@
     "./react-email": {
       "types": "./dist/react-email.d.ts",
       "default": "./dist/react-email.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./sst": {
+      "types": "./dist/sst.d.ts",
+      "default": "./dist/sst.js"
     }
   },
   "scripts": {
@@ -65,5 +73,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "@ballast-js/core": "workspace:^"
   }
 }

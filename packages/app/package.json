@@ -86,6 +86,7 @@
     "@ballast-js/config": "workspace:^",
     "@ballast-js/database": "workspace:^",
     "@ballast-js/errors": "workspace:^",
+    "@ballast-js/mail": "workspace:^",
     "@react-router/node": "^8.5.4",
     "@sentry/react-router": "^11.23.0",
     "@sentry/server-utils": "^11.23.0",

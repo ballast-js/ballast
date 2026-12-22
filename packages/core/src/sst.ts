@@ -6,6 +6,11 @@ export type InfraFunctionArgs = {
   hook?: { postbuild?: (dir: string) => Promise<void> };
 };
 
+export type InfraPermission<Value = unknown> = {
+  actions: string[];
+  resources: Value[];
+};
+
 export type AppInfraTransforms<Value = unknown> = {
   environment?: ((
     env: InfraEnvironment,
@@ -17,4 +22,6 @@ export type AppInfraTransforms<Value = unknown> = {
   ) => InfraEnvironment<Value>)[];
   function?: TransformList<InfraFunctionArgs>;
   webServer?: TransformList<InfraFunctionArgs>;
+  /** The AWS permissions every function is given */
+  permissions?: TransformList<InfraPermission<Value>[]>;
 };

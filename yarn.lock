@@ -544,6 +544,7 @@ __metadata:
     "@ballast-js/database": "workspace:^"
     "@ballast-js/errors": "workspace:^"
     "@ballast-js/jobs": "workspace:^"
+    "@ballast-js/mail": "workspace:^"
     "@react-router/node": "npm:^8.5.4"
     "@sentry/react-router": "npm:^11.23.0"
     "@sentry/server-utils": "npm:^11.23.0"
@@ -736,11 +737,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ballast-js/mail@workspace:packages/mail":
+"@ballast-js/mail@workspace:^, @ballast-js/mail@workspace:packages/mail":
   version: 0.0.0-use.local
   resolution: "@ballast-js/mail@workspace:packages/mail"
   dependencies:
     "@aws-sdk/client-sesv2": "npm:^3.1185.0"
+    "@ballast-js/core": "workspace:^"
     "@react-email/render": "npm:^2.3.1"
     "@types/node": "npm:^24"
     "@types/react": "npm:^19"
