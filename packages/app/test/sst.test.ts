@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
-import { jobs } from "@ballast-js/jobs/plugin";
+import { jobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
 import { appInfra } from "../src/sst.js";
 import { fileURLToPath } from "node:url";
@@ -69,6 +69,19 @@ const withJobs = {
   config: defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] }),
 };
 
+/** The same, with a sweep too */
+const withJobsAndSweeps = {
+  ...base,
+  manifest: undefined,
+  config: defineBallast({
+    manifest,
+    plugins: [
+      jobs({ queue: "./app/jobs" }),
+      sweeps({ schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" }),
+    ],
+  }),
+};
+
 beforeEach(() => {
   vi.unstubAllEnvs();
   stubSst();
@@ -78,8 +91,7 @@ describe("appInfra", () => {
   it("makes everything that runs app code wait for the migration", async () => {
     stubSst();
     const app = await appInfra({
-      ...withJobs,
-      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+      ...withJobsAndSweeps,
     });
     const invocation = app.migrator.invocation;
     expect(find("React")[0]!.opts.dependsOn).toEqual([invocation]);
@@ -91,11 +103,10 @@ describe("appInfra", () => {
     stubSst();
     const bucket = { name: "bucket" };
     await appInfra({
-      ...withJobs,
+      ...withJobsAndSweeps,
       links: [bucket],
       permissions: [{ actions: ["s3:GetObject"], resources: ["arn:bucket"] }],
       environment: { NODE_EXTRA_CA_CERTS: "/ca.pem" },
-      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
     });
     const functions = [
       find("Function", "MigratorFn")[0]!.args,
@@ -146,10 +157,9 @@ describe("appInfra", () => {
       install: [(packages: string[], { role, jobs }: { role: string; jobs: boolean }) => [...packages, `${role}:${jobs}`]],
     };
     await appInfra({
-      ...withJobs,
+      ...withJobsAndSweeps,
       transforms,
       pluginOptions: { jobs: { function: { nodejs: { install: ["own"] } } } },
-      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
     });
     expect(find("Function", "MigratorFn")[0]!.args.nodejs.install).toEqual(["migrator:true"]);
     expect(find("CronV2")[0]!.args.function.nodejs.install).toEqual(["sweep:true"]);
@@ -164,7 +174,7 @@ describe("appInfra", () => {
     expect(() => find("React")[0]!.args.transform.server({ nodejs: { install: { other: "1" } } })).toThrow(/sharp/);
   });
 
-  it.each(["mail", "images", "jobs"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
+  it.each(["mail", "images", "jobs", "sweeps"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
     const options = { ...base, [name]: true };
     await expect(appInfra(options)).rejects.toThrow(`list the ${name}() plugin`);
     expect(created).toEqual([]);
@@ -188,6 +198,14 @@ describe("appInfra", () => {
     const code = readFileSync(path.join(appWithout, ".ballast/jobs.ts"), "utf8");
     expect(code).toContain('import { jobs } from "../app/jobs";');
     expect(code).toContain("export const handler = createSqsConsumer(jobs);");
+  });
+
+  it("wraps each sweep's file in a generated handler", async () => {
+    await appInfra(withJobsAndSweeps);
+    expect(find("CronV2", "Cleanup")[0]!.args.function.handler).toBe(".ballast/sweep-cleanup.handler");
+    const code = readFileSync(path.join(appWithout, ".ballast/sweep-cleanup.ts"), "utf8");
+    expect(code).toContain('import { handler as sweep } from "../handlers/cleanup";');
+    expect(code).toContain("export const handler = sweep;");
   });
 
   it("alarms on the topic given for the stage", async () => {
@@ -227,8 +245,7 @@ describe("appInfra", () => {
 
   it("applies environment transforms to every function and the web app, telling them the stage", async () => {
     const app = await appInfra({
-      ...withJobs,
-      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+      ...withJobsAndSweeps,
       transforms: { environment: [(env, { stage }) => ({ ...env, STAGE: stage })] },
     });
     const environments = [
@@ -245,8 +262,7 @@ describe("appInfra", () => {
 
   it("applies function transforms to every function, but not the web server", async () => {
     await appInfra({
-      ...withJobs,
-      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+      ...withJobsAndSweeps,
       transforms: { function: [(fn) => ({ ...fn, hook: { postbuild: async () => {} } })] },
     });
     const functions = [find("Function", "MigratorFn")[0]!.args, find("CronV2")[0]!.args.function, subscriptions[0]!.args];

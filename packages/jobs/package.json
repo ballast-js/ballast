@@ -41,6 +41,10 @@
     "./resources": {
       "types": "./resources.d.ts",
       "default": "./src/resources.ts"
+    },
+    "./sweeps-resources": {
+      "types": "./resources.d.ts",
+      "default": "./src/sweeps-resources.ts"
     }
   },
   "scripts": {

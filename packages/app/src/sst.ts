@@ -1,6 +1,6 @@
 /**
- * Wires an app's Ballast packages together in `sst.config.ts`: the migrator, the web app, the scheduled sweeps, and
- * what the app's plugins create, with the rules that tie them together applied once.
+ * Wires an app's Ballast packages together in `sst.config.ts`: the migrator, the web app and what the app's plugins
+ * create, with the rules that tie them together applied once.
  *
  * Published as TypeScript source, not compiled: `sst`, `aws` and `$util` are globals that SST generates inside each
  * app, so only the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
@@ -28,7 +28,7 @@
  *   values in the build command's environment (where `sst diff` prints them). Under `sst dev` the dev server is the
  *   component, so they're linked there.
  * - **What each package needs**: they come from plugins, such as `jobs()`, which creates a queue and its
- *   consumer. What depends on the stage goes in `pluginOptions`.
+ *   consumer, and `sweeps()`. What depends on the stage goes in `pluginOptions`.
  *
  * `transforms` adjust the environment, permissions, installed packages and functions' args. An app with a
  * `ballast.config.ts` passes it in place of `manifest`, and its plugins' transforms run first:
@@ -57,7 +57,6 @@ import type {
   InfraResource,
 } from "@ballast-js/core/sst";
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
-import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
 import { writeHandler } from "./handlers.js";
 import { loadInfraTransforms } from "./infraConfig.js";
 
@@ -141,13 +140,6 @@ export type AppInfraOptions<
     migrationsFolder?: string;
     function?: FunctionExtras;
   };
-  /** Scheduled sweeps. Needs `@ballast-js/jobs`. */
-  sweeps?: {
-    schedules: SweepSchedules;
-    /** The directory holding a `<sweep name>.ts` per sweep */
-    handlerDir: string;
-    function?: FunctionExtras;
-  };
   web: {
     /** The component's SST name */
     name: string;
@@ -207,7 +199,7 @@ export async function appInfra<
     throw new Error("appInfra takes either the Ballast config or a manifest");
   }
   // Without this, an app that still passes one of these would deploy without what it asked for
-  for (const name of ["mail", "images", "jobs"] as const) {
+  for (const name of ["mail", "images", "jobs", "sweeps"] as const) {
     if (name in options && (options as Record<string, unknown>)[name]) {
       throw new Error(
         `appInfra no longer takes \`${name}\`: list the ${name}() plugin in ballast.config.ts and pass appInfra the config`,
@@ -322,17 +314,6 @@ export async function appInfra<
   // Whatever runs app code must not start before the schema it expects
   const afterMigration = { dependsOn: [migrator.invocation] };
 
-  const sweeps = options.sweeps
-    ? (await import("@ballast-js/jobs/sst")).sweepsInfra(
-        options.sweeps.schedules,
-        {
-          handlerDir: options.sweeps.handlerDir,
-          function: shared("sweep", options.sweeps.function),
-          opts: { ...opts, ...afterMigration },
-        },
-      )
-    : undefined;
-
   const created: Record<string, unknown> = Object.fromEntries(
     resources.map((resource) => [
       resource.name,
@@ -411,7 +392,6 @@ export async function appInfra<
     migrator,
     /** What each plugin created, under the plugin's name */
     resources: created,
-    sweeps,
     web,
   };
 }

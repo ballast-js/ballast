@@ -18,8 +18,9 @@ Add a plugin system for Ballast apps, configured in `ballast.config.ts`, and use
 - `@ballast-js/app`: `appInfra` no longer takes `mail`. Apps that send through SES need the `mail()` plugin, from `@ballast-js/mail/plugin`, or their functions lose permission to send.
 - `@ballast-js/app`: `appInfra` no longer takes `images`. Apps that make image variants need the `images()` plugin, from `@ballast-js/attachments/plugin`, or `sharp` isn't installed where they're made.
 - `@ballast-js/app`: `appInfra` no longer takes `jobs`, or returns `jobs` and `jobsConsumer`. Apps with background jobs need the `jobs()` plugin, from `@ballast-js/jobs/plugin`, which also generates the consumer's handler; what it creates is in `resources.jobs`.
+- `@ballast-js/app`: `appInfra` no longer takes or returns `sweeps`. Apps with sweeps need the `sweeps()` plugin, also from `@ballast-js/jobs/plugin`. `@ballast-js/app` no longer depends on `@ballast-js/jobs`, so apps need it in their own `package.json`.
 
-`appInfra` throws if it's still passed `mail`, `images` or `jobs`, since SST doesn't type-check `sst.config.ts`.
+`appInfra` throws if it's still passed `mail`, `images`, `jobs` or `sweeps`, since SST doesn't type-check `sst.config.ts`.
 
 **Upgrading**
 
@@ -53,6 +54,11 @@ For background jobs:
 - Delete the jobs handler. `jobs()` takes `queue`, a module exporting `jobs` with every job registered.
 - Have the queue's `onError` call `errors.report`, in place of any reporter the old handler set. Without this, job failures are only logged.
 - Move the handler's Sentry setup into `app/sentry.lambda.ts`, which exports `{ sdk, init, errors }`.
+
+For scheduled sweeps:
+
+- Add `sweeps({ schedules: SWEEPS, handlerDir: "app/handlers" })`, importing `SWEEPS` into `ballast.config.ts`.
+- Take Sentry out of the sweep files (such as a `withSentry` wrapper): the generated handlers do that, and errors would be reported twice.
 
 A custom `handleRequest` becomes a plugin with an `appServer` transform that returns the server with your own `handleRequest`, listed before `sentry()`.
 

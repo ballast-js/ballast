@@ -1,4 +1,5 @@
 import type { BallastPlugin } from "@ballast-js/core/plugin";
+import type { SweepSchedules } from "./sweeps.js";
 
 export type JobsPluginOptions = {
   /**
@@ -33,6 +34,42 @@ export function jobs(
     name: "jobs",
     resources: {
       load: () => import("@ballast-js/jobs/resources"),
+      options,
+    },
+  };
+}
+
+export type SweepsPluginOptions = {
+  /** Each sweep's schedule, under its name */
+  schedules: SweepSchedules;
+  /**
+   * The directory holding a `<sweep name>.ts` per sweep, each exporting `handler`, as `createDefineSweep` makes one.
+   * It's from the app's root.
+   */
+  handlerDir: string;
+};
+
+export type SweepsDeployOptions = {
+  /** What every sweep needs beyond what every function gets */
+  function?: Record<string, unknown>;
+};
+
+/**
+ * For `ballast.config.ts`: scheduled sweeps. `appInfra` creates a cron and a Lambda for each.
+ *
+ * ```ts
+ * import { SWEEPS } from "./app/handlers/sweeps";
+ *
+ * sweeps({ schedules: SWEEPS, handlerDir: "app/handlers" })
+ * ```
+ */
+export function sweeps(
+  options: SweepsPluginOptions,
+): BallastPlugin<"sweeps", SweepsDeployOptions> {
+  return {
+    name: "sweeps",
+    resources: {
+      load: () => import("@ballast-js/jobs/sweeps-resources"),
       options,
     },
   };

@@ -1,6 +1,6 @@
 # @ballast-js/app
 
-Wires an app's Ballast packages together. One call in `sst.config.ts` creates the migrator, the web app and, if the app has them, scheduled sweeps and whatever its plugins add (such as a jobs queue), and applies the rules that tie them together once, so each app doesn't re-implement them:
+Wires an app's Ballast packages together. One call in `sst.config.ts` creates the migrator, the web app and whatever the app's plugins add (such as a jobs queue or scheduled sweeps), and applies the rules that tie them together once, so each app doesn't re-implement them:
 
 - everything that runs app code waits for the migrator
 - every function gets the same environment, links and permissions
@@ -29,7 +29,7 @@ const app = await appInfra({
 });
 ```
 
-Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/jobs` for `jobs()` and `sweeps`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
+Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/jobs` for `jobs()` and `sweeps()`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
 
 What stays in the app: the bucket, domains, and anything specific to it, passed as `links`, `environment`, `copyFiles`, `web.args` and each function's `function` extras.
 
@@ -50,7 +50,7 @@ export default defineBallast({
 });
 ```
 
-[`database()`](../database/README.md#tracing-queries) sets up the build so queries can be traced, [`jobs()`](../jobs/README.md#in-a-ballast-app) creates a queue for background jobs, [`mail()`](../mail/README.md) lets the app send through SES, [`images()`](../attachments/README.md) installs what image variants need, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can do without one.
+[`database()`](../database/README.md#tracing-queries) sets up the build so queries can be traced, [`jobs()`](../jobs/README.md#in-a-ballast-app) creates a queue for background jobs, [`sweeps()`](../jobs/README.md#in-a-ballast-app) creates scheduled ones, [`mail()`](../mail/README.md) lets the app send through SES, [`images()`](../attachments/README.md) installs what image variants need, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can do without one.
 
 Each of the three places that uses it is told about it its own way:
 

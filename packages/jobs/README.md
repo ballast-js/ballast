@@ -151,6 +151,20 @@ const app = await appInfra({
 
 `jobs()` also takes `name` and `consumerTimeoutMinutes`, as `jobsQueueInfra` does.
 
+The `sweeps()` plugin takes the schedules and the directory of [sweep handlers](#scheduled-sweeps). `appInfra` creates
+a cron for each, with a generated handler around your file, so Sentry's `lambda` setup wraps it without your file doing
+anything:
+
+```ts
+// ballast.config.ts
+import { sweeps } from "@ballast-js/jobs/plugin";
+import { SWEEPS } from "./app/handlers/sweeps";
+
+export default defineBallast({ manifest, plugins: [sweeps({ schedules: SWEEPS, handlerDir: "app/handlers" })] });
+```
+
+What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { function: { ... } } }`.
+
 ## Deploying with SST
 
 ```ts
