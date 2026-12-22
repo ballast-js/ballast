@@ -25,6 +25,13 @@
       "types": "./dist/client.d.ts",
       "default": "./dist/client.js"
     },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    },
+    "./virtual": {
+      "types": "./src/virtual.d.ts"
+    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"

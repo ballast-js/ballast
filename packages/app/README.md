@@ -13,6 +13,7 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 | `@ballast-js/app/server` | For `entry.server.tsx`: `appServer` |
 | `@ballast-js/app/client` | For `entry.client.tsx`: `appClient` |
 | `@ballast-js/app/vite` | For `vite.config.ts`: `ballast` |
+| `@ballast-js/app/config` | For `ballast.config.ts`: `defineBallast` |
 
 ```ts
 // sst.config.ts, inside run()
@@ -44,6 +45,32 @@ export default defineConfig({ plugins: [ballast(databaseAppViteOptionsTransform(
 ```
 
 `ballast` makes the production server build bundle the packages you list in `bundle`, rather than leaving them to be loaded from `node_modules`. It leaves `vite dev` alone. `databaseAppViteOptionsTransform` adds `drizzle-orm` to that list, which you need if you want database queries to show up as spans (see [the `@ballast-js/database` README](../database/README.md#tracing-queries)).
+
+### The Ballast config
+
+`ballast()` also reads `ballast.config.ts`, if the app has one (pass `configFile` to keep it somewhere else). It lists plugins, which say where their transforms are:
+
+```ts
+// ballast.config.ts
+import { defineBallast } from "@ballast-js/app/config";
+import { manifest } from "./app/config/manifest";
+
+export default defineBallast({
+  manifest,
+  plugins: [{ name: "mine", server: { module: "./app/plugins/server.ts" } }],
+});
+```
+
+A module's default export is a function that returns transform lists (`ServerPluginFactory`, for the one above). `ballast()` joins the plugins' lists in order, as two modules to pass to `appClient` and `appServer`:
+
+```ts
+// app/entry.server.tsx
+import transforms from "virtual:ballast/server";
+
+const server = appServer({ errors, transforms });
+```
+
+Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript knows about them. For now `appInfra` doesn't read the config.
 
 ## The React Router entry files
 
