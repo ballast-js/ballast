@@ -92,7 +92,24 @@ Run `files.purgeUnattachedBlobs(olderThan)` daily to delete uploads that were ne
 
 ## Image variants
 
-In a background job:
+Variants are made in a background job. With [`@ballast-js/jobs`](../jobs/README.md), `createAttachments` defines it:
+
+```ts
+export const files = createAttachments<string>({
+  db,
+  tables: { blobs, attachments, blobVariants },
+  definitions,
+  store,
+  variants: { queue: jobs, claims: workClaims }, // createJobQueue(...) and createWorkClaims(...)
+});
+```
+
+Attaching a file that has variants queues the job, and `files.queueVariants(blobId)` queues it again, for a backfill.
+A claim keeps two runs off the same file; `leaseMs` (default 2 minutes) has to be longer than the consumer's timeout.
+Call `createAttachments` once per queue, since job names have to be unique. The consumer has to import the module that
+calls it: in a Ballast app, name it in `images({ attachments })`.
+
+Without that, call it from a job of your own, queued from `onAttached`:
 
 ```ts
 import { createImageVariants } from "@ballast-js/attachments/images";
@@ -102,16 +119,20 @@ await generateVariants(blobId);
 ```
 
 It also strips EXIF, XMP and IPTC data, including GPS location, from the original. It needs `sharp`, installed only
-where the job runs. Run one job at a time per blob.
+where the job runs. Run one job at a time per blob (`variants` sees to that).
 
 In a [Ballast app](../app/README.md), the `images()` plugin has `appInfra` install `sharp` in the function that makes the
-variants: the jobs consumer if the app has jobs, and the web function otherwise.
+variants: the jobs consumer if the app has jobs, and the web function otherwise. `attachments` names the module that
+calls `createAttachments` with `variants`, so the generated consumer imports it.
 
 ```ts
 // ballast.config.ts
 import { images } from "@ballast-js/attachments/plugin";
 
-export default defineBallast({ manifest, plugins: [images()] });
+export default defineBallast({
+  manifest,
+  plugins: [jobs({ queue: "./app/jobs" }), images({ attachments: "./app/lib/attachments.server" })],
+});
 ```
 
 ## Testing

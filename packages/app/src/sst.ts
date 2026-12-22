@@ -304,11 +304,18 @@ export async function appInfra<
     };
   };
 
+  const jobModules = plugins.flatMap((plugin) => plugin.jobModules ?? []);
+  // Without a consumer, the jobs they define would never run
+  if (jobModules.length > 0 && !resources.some((resource) => resource.runsJobs)) {
+    const names = plugins.filter((plugin) => plugin.jobModules?.length).map((plugin) => `${plugin.name}()`);
+    throw new Error(`${names.join(", ")} defines background jobs: list the jobs() plugin in ballast.config.ts`);
+  }
   const generate = (name: string, source: InfraHandlerSource) => writeHandler($cli.paths.root, name, source, plugins);
   const appWith = (dependsOn: unknown[]) => ({
     functionArgs: (role: InfraInstallContext["role"], extras?: object) =>
       shared(role, extras as FunctionExtras | undefined),
     dependsOn,
+    jobModules,
     handler: generate,
   });
 

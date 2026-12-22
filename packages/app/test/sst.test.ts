@@ -211,6 +211,20 @@ describe("appInfra", () => {
     expect(code).toContain('export const handler = createDeployedMigrator({ poolConfig, backfills, migrationsFolder: "db", errors: ballastErrors });');
   });
 
+  it("has the jobs consumer import the modules that plugins define jobs in", async () => {
+    await appInfra({
+      ...base,
+      config: defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" }), { name: "files", jobModules: ["./app/files"] }] }),
+    });
+    const code = readFileSync(path.join(appWithout, ".ballast/jobs.ts"), "utf8");
+    expect(code).toContain('import { jobs } from "../app/jobs";\nimport "../app/files";\n');
+  });
+
+  it("won't take a plugin that defines jobs when there's no queue", async () => {
+    const config = defineBallast({ manifest, plugins: [{ name: "files", jobModules: ["./app/files"] }] });
+    await expect(appInfra({ ...base, config })).rejects.toThrow("files() defines background jobs: list the jobs() plugin");
+  });
+
   it("creates no migrator unless the database plugin is asked to", async () => {
     await appInfra({ ...base, config: defineBallast({ manifest, plugins: [database()] }) });
     expect(find("Function")).toEqual([]);

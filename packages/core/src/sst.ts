@@ -43,7 +43,8 @@ export type AppInfraTransforms<Value = unknown> = {
  * with `.` is from the app's root.
  */
 export type InfraHandlerSource = {
-  imports: { names: string; from: string }[];
+  /** Without `names`, the module is imported for what it does when loaded */
+  imports: { names?: string; from: string }[];
   expression: string;
   /**
    * `expression` uses `ballastErrors`: the app's error reporter, as a plugin's `lambda` transforms give it, or
@@ -61,6 +62,8 @@ export type InfraResourceApp<FunctionArgs = object, Dependency = unknown> = {
   ) => FunctionArgs;
   /** What whatever runs app code has to wait for, such as a migration. Empty in `prepare`, which is where it comes from. */
   dependsOn: Dependency[];
+  /** Every plugin's `jobModules`, for the jobs consumer to import */
+  jobModules: string[];
   /** Writes a handler file, wrapped by the plugins' `lambda` transforms, and gives the function's `handler` for it */
   handler: (name: string, source: InfraHandlerSource) => string;
 };

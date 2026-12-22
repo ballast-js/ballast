@@ -46,6 +46,11 @@ export type BallastPlugin<
   vite?: ModuleRef;
   /** For the handlers `appInfra` generates, in the Lambda function */
   lambda?: ModuleRef;
+  /**
+   * App modules that define jobs on the app's queue when imported. The jobs consumer `appInfra` generates imports them.
+   * A path starting with `.` is from the app's root.
+   */
+  jobModules?: string[];
   /** Infrastructure the plugin creates in `appInfra`, on top of what `infra` adjusts */
   resources?: {
     /**
