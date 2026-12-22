@@ -1,0 +1,121 @@
+/** Helpers for testing jobs and work trackers with Vitest */
+import { describe, expect, it, vi } from "vitest";
+import { processTracked, type Job, type WorkTracker } from "./index.js";
+
+/**
+ * What every WorkTracker has to satisfy, run against each one by `describeWorkTrackerContract`. The lifecycle
+ * (`processTracked`) is the same for all of them; these are the guarantees a tracker has to add, so a new one is tested
+ * the same way as the others, and a change to the lifecycle is tested against all of them.
+ */
+export type TrackerHarness<T> = {
+  /** Whether the tracker declares itself exclusive (see WorkTracker). */
+  exclusive: boolean;
+  /** Creates `count` units of work that are due, and nothing else. */
+  seed(count: number): Promise<void>;
+  /** A fresh tracker over whatever was seeded. */
+  tracker(): WorkTracker<T>;
+  /** A stable identity for a unit, to compare which were acted on. */
+  idOf(unit: T): string;
+  /**
+   * Persists what a real `act` would write for a unit, if that's how the
+   * tracker knows it's finished (a payment row, say). Often nothing: most
+   * trackers record completion themselves.
+   */
+  finish(unit: T): Promise<void>;
+  now: Date;
+};
+
+export function describeWorkTrackerContract<T>(
+  name: string,
+  harness: TrackerHarness<T>,
+) {
+  const run = (act: (unit: T) => Promise<void>) =>
+    processTracked({ tracker: harness.tracker(), act, now: harness.now });
+
+  /** Runs once and returns the ids acted on. */
+  const actedOn = async (fail: (id: string) => boolean = () => false) => {
+    const ids: string[] = [];
+    await run(async (unit) => {
+      const id = harness.idOf(unit);
+      ids.push(id);
+      if (fail(id)) throw new Error(`${id} failed`);
+      await harness.finish(unit);
+    });
+    return ids;
+  };
+
+  describe(`WorkTracker contract: ${name}`, () => {
+    it("declares whether it is exclusive", async () => {
+      await harness.seed(0);
+      expect(harness.tracker().exclusive).toBe(harness.exclusive);
+    });
+
+    it("does nothing when nothing is due", async () => {
+      await harness.seed(0);
+      expect(await actedOn()).toEqual([]);
+    });
+
+    it("acts on each due unit once, and not again once they're finished", async () => {
+      await harness.seed(3);
+
+      const first = await actedOn();
+      expect(new Set(first).size).toBe(3);
+      expect(first).toHaveLength(3);
+
+      expect(await actedOn()).toEqual([]);
+    });
+
+    it("tries every unit when one fails, reports it, and finishes it on a later run", async () => {
+      await harness.seed(3);
+      const attempted: string[] = [];
+      let failed = "";
+
+      const error = await run(async (unit) => {
+        const id = harness.idOf(unit);
+        attempted.push(id);
+        failed ||= id;
+        if (id === failed) throw new Error("boom");
+        await harness.finish(unit);
+      }).catch((e) => e);
+
+      expect(error).toBeInstanceOf(AggregateError);
+      expect(attempted).toHaveLength(3);
+      // The failed one is picked up again; the others aren't.
+      expect(await actedOn()).toEqual([failed]);
+    });
+
+    it("treats an overlapping run as it declares: an exclusive tracker never hands a run a unit another is acting on, any other does, so its act has to be safe to repeat", async () => {
+      await harness.seed(2);
+      let releaseFirst!: () => void;
+      const gate = new Promise<void>((resolve) => (releaseFirst = resolve));
+      let firstStarted!: () => void;
+      const started = new Promise<void>((resolve) => (firstStarted = resolve));
+      const firstRunActed: string[] = [];
+
+      const first = run(async (unit) => {
+        firstRunActed.push(harness.idOf(unit));
+        firstStarted();
+        await gate;
+        await harness.finish(unit);
+      });
+      await started;
+
+      // The second run starts while the first is still mid-act.
+      const overlapping = await actedOn();
+
+      releaseFirst();
+      await first;
+
+      const sharedAUnit = overlapping.some((id) => firstRunActed.includes(id));
+      expect(sharedAUnit).toBe(!harness.exclusive);
+    });
+  });
+}
+
+/**
+ * Makes `job.perform()` run the job's handler immediately and wait for it, as the async adapter does but awaitable: for
+ * testing code that queues a job, and asserting on what the job then did. Returns the spy.
+ */
+export function runJobInline<TPayload, TContext>(job: Job<TPayload, TContext>, context: () => TContext | Promise<TContext>) {
+  return vi.spyOn(job, "perform").mockImplementation(async (payload) => job.handler(payload, await context()));
+}

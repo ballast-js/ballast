@@ -5,7 +5,8 @@ import { createWorkClaims } from "../src/claims.js";
 import { db, emptyDb, pool } from "./db.js";
 import { workClaims } from "./schema.js";
 
-const { claimWork, completeWork, findStuckWork, processClaimed, pruneCompletedWork, releaseWork } = createWorkClaims({
+const { claimWork, completeWork, findStuckWork, processClaimed, pruneAndReportWork, pruneCompletedWork, releaseWork } =
+  createWorkClaims({
   db,
   table: workClaims,
 });
@@ -258,5 +259,42 @@ describe("findStuckWork", () => {
       await claimWork(SCOPE, ["dies"], { now: at(run * 60), leaseMs: MIN }, db);
     }
     expect((await findStuckWork(5, db)).map((c) => c.key)).toEqual(["dies"]);
+  });
+});
+
+describe("pruneAndReportWork", () => {
+  const DAY = 24 * 60 * MIN;
+  const now = new Date("2026-06-10T12:00:00Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+
+  it("keeps a completed claim until its retention has passed", async () => {
+    const message = vi.fn<(message: string) => void>();
+    await db.insert(workClaims).values([
+      { scope: SCOPE, key: "inside", claimedAt: ago(90 * DAY), completedAt: ago(90 * DAY - MIN) },
+      { scope: SCOPE, key: "outside", claimedAt: ago(90 * DAY), completedAt: ago(90 * DAY + MIN) },
+    ]);
+
+    expect(await pruneAndReportWork(now, { errors: { message } })).toEqual({ prunedCount: 1, stuckCount: 0 });
+    expect((await db.select().from(workClaims)).map((c) => c.key)).toEqual(["inside"]);
+    expect(message).not.toHaveBeenCalled();
+    expect(await pruneAndReportWork(now, { errors: { message }, retentionMs: DAY })).toMatchObject({ prunedCount: 1 });
+  });
+
+  it("reports claims that keep being retried, once, and leaves them alone", async () => {
+    const message = vi.fn<(message: string, context?: unknown) => void>();
+    await db.insert(workClaims).values([
+      { scope: SCOPE, key: "dies-a", claimedAt: ago(180 * DAY), attempts: 5 },
+      { scope: SCOPE, key: "dies-b", claimedAt: ago(MIN), attempts: 8 },
+      { scope: SCOPE, key: "once-retried", claimedAt: ago(MIN), attempts: 2 },
+    ]);
+
+    expect(await pruneAndReportWork(now, { errors: { message } })).toEqual({ prunedCount: 0, stuckCount: 2 });
+    expect(message).toHaveBeenCalledExactlyOnceWith("2 work claim(s) keep being retried without completing", {
+      level: "warning",
+      extra: {
+        stuck: [expect.objectContaining({ key: "dies-a" }), expect.objectContaining({ key: "dies-b", attempts: 8 })],
+      },
+    });
+    expect(await db.select().from(workClaims)).toHaveLength(3);
   });
 });

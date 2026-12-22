@@ -14,6 +14,7 @@
  * - `null`: the claim stays until it completes or is released ("at most once"). A run that dies after claiming loses the
  *   unit, but nothing is repeated.
  */
+import type { ErrorReporter } from "@ballast-js/core/errors";
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { integer, pgTable, text, timestamp, unique, type PgDatabase, type PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { processTracked, type WorkTracker } from "./tracking.js";
@@ -204,5 +205,45 @@ export function createWorkClaims({ db, table: workClaims }: { db: Db; table: Wor
     return done.length;
   }
 
-  return { claimWork, completeWork, releaseWork, pruneCompletedWork, findStuckWork, claimsTracker, processClaimed };
+  /**
+   * The daily tidy of the work claims, for a sweep: deletes the completed claims past `retentionMs`, and reports any claim
+   * that keeps being retried without finishing (as one message, so a handful of stuck units is one alert).
+   *
+   * `retentionMs` has to outlast any unit coming due again, since a completed claim is what stops that: give it longer,
+   * or use keys that don't recur, for work with a longer memory than the default of 90 days.
+   */
+  async function pruneAndReportWork(
+    now: Date,
+    {
+      errors,
+      retentionMs = 90 * 24 * 60 * 60 * 1000,
+      stuckAttempts = 5,
+    }: {
+      errors: Pick<ErrorReporter, "message">;
+      retentionMs?: number;
+      /** The first run is attempt 1, so the default reports on the fourth retry */
+      stuckAttempts?: number;
+    },
+  ): Promise<{ prunedCount: number; stuckCount: number }> {
+    const prunedCount = await pruneCompletedWork(new Date(now.getTime() - retentionMs));
+    const stuck = await findStuckWork(stuckAttempts);
+    if (stuck.length > 0) {
+      errors.message(`${stuck.length} work claim(s) keep being retried without completing`, {
+        level: "warning",
+        extra: { stuck },
+      });
+    }
+    return { prunedCount, stuckCount: stuck.length };
+  }
+
+  return {
+    claimWork,
+    completeWork,
+    releaseWork,
+    pruneCompletedWork,
+    findStuckWork,
+    pruneAndReportWork,
+    claimsTracker,
+    processClaimed,
+  };
 }

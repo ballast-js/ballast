@@ -34,6 +34,10 @@
       "types": "./dist/sweeps.d.ts",
       "default": "./dist/sweeps.js"
     },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
@@ -60,7 +64,8 @@
   "peerDependencies": {
     "@aws-lambda-powertools/batch": "^2.36.0",
     "@aws-sdk/client-sqs": "^3.1161.0",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "vitest": "^5.0.0"
   },
   "devDependencies": {
     "@aws-lambda-powertools/batch": "^2.37.0",
@@ -82,6 +87,9 @@
       "optional": true
     },
     "drizzle-orm": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },

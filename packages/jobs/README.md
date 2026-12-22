@@ -204,7 +204,7 @@ import { createWorkClaims, workClaimsTable } from "@ballast-js/jobs/claims";
 
 export const workClaims = workClaimsTable(); // in your schema, then generate a migration
 
-export const { processClaimed, pruneCompletedWork, findStuckWork } = createWorkClaims({ db, table: workClaims });
+export const { processClaimed, pruneAndReportWork } = createWorkClaims({ db, table: workClaims });
 
 await processClaimed({
   scope: "expire-reminders",
@@ -218,7 +218,33 @@ await processClaimed({
 
 An item another run holds, or has finished, is skipped. If `act` throws, the claim is given up so the next run retries it,
 and every failure is reported together in an `AggregateError`. `keepWhenDone: false` makes it a lock instead of a record.
-Run `pruneCompletedWork(olderThan)` daily, and report `findStuckWork(5)` to your error tracker: it lists units whose runs
-keep dying.
+Run `pruneAndReportWork` daily, in a sweep:
+
+```ts
+export const handler = defineSweep("prune-work-claims", (now) => pruneAndReportWork(now, { errors }));
+```
+
+It deletes the claims completed more than 90 days ago (`retentionMs`), so a key mustn't come due again later than that,
+and reports the units taken 5 times or more without completing (`stuckAttempts`), whose runs keep dying. To do either
+differently, `pruneCompletedWork(olderThan)` and `findStuckWork(minAttempts)` are there too.
 
 Needs `drizzle-orm` and a Postgres database.
+
+## Testing
+
+`@ballast-js/jobs/testing` is for Vitest tests. A tracker of your own has to pass what every `WorkTracker` does:
+
+```ts
+import { describeWorkTrackerContract } from "@ballast-js/jobs/testing";
+
+describeWorkTrackerContract("reminderTracker", {
+  exclusive: true,
+  now,
+  seed: async (count) => {}, // create that many due units, and nothing else
+  tracker: () => reminderTracker(db),
+  idOf: (unit) => String(unit.id),
+  finish: async (unit) => {}, // write what a real act would, if that's how the tracker knows it's done
+});
+```
+
+`runJobInline(job, context)` makes `job.perform()` run the handler and wait for it, for testing code that queues a job.
