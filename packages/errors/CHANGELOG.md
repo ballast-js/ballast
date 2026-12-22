@@ -1,5 +1,14 @@
 # @ballast-js/errors
 
+## 0.8.1
+
+### Patch Changes
+
+- [#46](https://github.com/ballast-js/ballast/pull/46) [`8859b1a`](https://github.com/ballast-js/ballast/commit/8859b1aab8ac7eecc1b66cbe15ebda925f9855b1) - In a Lambda, the `sentry()` plugin starts Sentry with `enableRuntimeChannelInjection: false`, which stops the warning
+  that the deployment is missing a file from `@sentry/server-runtime-injection`.
+- Updated dependencies []:
+  - @ballast-js/core@0.8.1
+
 ## 0.8.0
 
 ### Patch Changes
