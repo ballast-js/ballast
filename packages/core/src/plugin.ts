@@ -30,8 +30,11 @@ export type ModuleRef = {
     }
 );
 
-export type BallastPlugin = {
-  name: string;
+export type BallastPlugin<
+  Name extends string = string,
+  DeployOptions = unknown,
+> = {
+  name: Name;
   /** For `appClient`, in the browser */
   client?: ModuleRef;
   /** For `appServer` */
@@ -40,6 +43,25 @@ export type BallastPlugin = {
   infra?: ModuleRef;
   /** For `ballast`, in `vite.config.ts` */
   vite?: ModuleRef;
+  /** Infrastructure the plugin creates in `appInfra`, on top of what `infra` adjusts */
+  resources?: {
+    /**
+     * Imports a module whose default export is an `InfraResource`. It's a function, not a module name, so that SST
+     * bundles the module with `sst.config.ts`, which gives it SST's globals.
+     */
+    load: () => Promise<unknown>;
+    /** Passed to the resource, as written here */
+    options?: unknown;
+  };
+  /** Never set: it only carries the type of what `appInfra` takes for this plugin in `pluginOptions` */
+  deployOptions?: DeployOptions;
+};
+
+/** `appInfra`'s `pluginOptions`: what each plugin takes there, under the plugin's name */
+export type PluginDeployOptions<Plugins extends readonly BallastPlugin[]> = {
+  [Plugin in Plugins[number] as string extends Plugin["name"]
+    ? never
+    : Plugin["name"]]?: NonNullable<Plugin["deployOptions"]>;
 };
 
 export type ClientPluginFactory<Options = never> = (
@@ -58,16 +80,22 @@ export type VitePluginFactory<Options = never> = (
   options: Options,
 ) => ViteTransforms;
 
-export type BallastConfig<Manifest = unknown> = {
+export type BallastConfig<
+  Manifest = unknown,
+  Plugins extends readonly BallastPlugin[] = readonly BallastPlugin[],
+> = {
   /** The app's settings, from `@ballast-js/config`'s `defineConfig` */
   manifest: Manifest;
   /** Their transforms run in this order */
-  plugins: BallastPlugin[];
+  plugins: Plugins;
 };
 
 /** For `ballast.config.ts`: checks the config's type, and returns it */
-export function defineBallast<Manifest>(
-  config: BallastConfig<Manifest>,
-): BallastConfig<Manifest> {
+export function defineBallast<
+  Manifest,
+  const Plugins extends readonly BallastPlugin[],
+>(
+  config: BallastConfig<Manifest, Plugins>,
+): BallastConfig<Manifest, Plugins> {
   return config;
 }

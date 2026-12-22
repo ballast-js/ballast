@@ -1,6 +1,6 @@
 /**
- * Wires an app's Ballast packages together in `sst.config.ts`: the migrator, the web app, and optionally the jobs
- * queue and the scheduled sweeps, with the rules that tie them together applied once.
+ * Wires an app's Ballast packages together in `sst.config.ts`: the migrator, the web app, the scheduled sweeps, and
+ * what the app's plugins create, with the rules that tie them together applied once.
  *
  * Published as TypeScript source, not compiled: `sst`, `aws` and `$util` are globals that SST generates inside each
  * app, so only the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
@@ -27,8 +27,8 @@
  * - **Secrets are linked to the web app's server function alone**, never to the component, which would also put their
  *   values in the build command's environment (where `sst diff` prints them). Under `sst dev` the dev server is the
  *   component, so they're linked there.
- * - **What each package needs**: `jobs` adds the queue's URL and the permission to send to it. The rest comes
- *   from plugins.
+ * - **What each package needs**: they come from plugins, such as `jobs()`, which creates a queue and its
+ *   consumer. What depends on the stage goes in `pluginOptions`.
  *
  * `transforms` adjust the environment, permissions, installed packages and functions' args. An app with a
  * `ballast.config.ts` passes it in place of `manifest`, and its plugins' transforms run first:
@@ -45,11 +45,16 @@
  */
 import type { Manifest } from "@ballast-js/config";
 import type { DeployValues } from "@ballast-js/config/sst";
-import type { BallastConfig } from "@ballast-js/core/plugin";
+import type {
+  BallastConfig,
+  BallastPlugin,
+  PluginDeployOptions,
+} from "@ballast-js/core/plugin";
 import type {
   AppInfraTransforms,
   InfraFunctionArgs,
   InfraInstallContext,
+  InfraResource,
 } from "@ballast-js/core/sst";
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
 import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
@@ -95,26 +100,35 @@ export type FunctionExtras = Omit<
 };
 
 /** Where the settings come from: the Ballast config, or the manifest alone for an app without one */
-type ManifestSource<M extends Manifest> =
+type ManifestSource<
+  M extends Manifest,
+  Plugins extends readonly BallastPlugin[],
+> =
   | {
       /** The app's `ballast.config.ts`. Its manifest is used, and its plugins' `infra` transforms. */
-      config: BallastConfig<M>;
+      config: BallastConfig<M, Plugins>;
       manifest?: never;
+      /** What plugins need that's only known here, such as a stage's alarm topic. Keyed by plugin name. */
+      pluginOptions?: PluginDeployOptions<Plugins>;
     }
   | {
       /** The app's settings, as validated at run time. Creates the SST secrets, and the environment every function gets. */
       manifest: M;
       config?: never;
+      pluginOptions?: never;
     };
 
-export type AppInfraOptions<M extends Manifest> = ManifestSource<M> & {
-  /** Values for the manifest's settings that aren't secrets. `JOBS_QUEUE_URL` and `JOB_ADAPTER` are filled in for `jobs`. */
+export type AppInfraOptions<
+  M extends Manifest,
+  Plugins extends readonly BallastPlugin[] = readonly BallastPlugin[],
+> = ManifestSource<M, Plugins> & {
+  /** Values for the manifest's settings that aren't secrets. Plugins fill in their own. */
   values: DeployValues<M>;
   /** Added to every function's environment, after the manifest's: things that aren't settings, such as `NODE_EXTRA_CA_CERTS`. */
   environment?: Record<string, $util.Input<string>>;
   /** Resources every function is given access to (a bucket, say). Secrets are linked as described above, and need not be listed. */
   links?: unknown[];
-  /** AWS permissions every function is given. `jobs` and plugins add their own. */
+  /** AWS permissions every function is given. Plugins add their own. */
   permissions?: Permission[];
   /** Files bundled with every function, such as a database CA certificate. The migrations folder is bundled with the migrator already. */
   copyFiles?: CopyFile[];
@@ -124,17 +138,6 @@ export type AppInfraOptions<M extends Manifest> = ManifestSource<M> & {
     handler: string;
     /** The Drizzle migrations folder, as `databaseMigratorInfra` takes it */
     migrationsFolder?: string;
-    function?: FunctionExtras;
-  };
-  /** Background jobs on SQS. Needs `@ballast-js/jobs`. */
-  jobs?: {
-    /** The consumer Lambda's handler */
-    handler: string;
-    /** The queue's SST name, which its dead-letter queue and alarm are named from. Keep it short: see `jobsQueueInfra`. */
-    name?: string;
-    consumerTimeoutMinutes?: number;
-    /** An SNS topic told when a job lands in the dead-letter queue */
-    alarmTopicArn?: $util.Input<string>;
     function?: FunctionExtras;
   };
   /** Scheduled sweeps. Needs `@ballast-js/jobs`. */
@@ -193,16 +196,17 @@ function withExtras<
   }, base);
 }
 
-export async function appInfra<M extends Manifest>(
-  options: AppInfraOptions<M>,
-) {
+export async function appInfra<
+  M extends Manifest,
+  const Plugins extends readonly BallastPlugin[] = readonly BallastPlugin[],
+>(options: AppInfraOptions<M, Plugins>) {
   const { values, links = [], copyFiles = [], opts } = options;
   // Checked here too, as SST doesn't type-check `sst.config.ts`
   if (!options.config === !options.manifest) {
     throw new Error("appInfra takes either the Ballast config or a manifest");
   }
   // Without this, an app that still passes one of these would deploy without what it asked for
-  for (const name of ["mail", "images"] as const) {
+  for (const name of ["mail", "images", "jobs"] as const) {
     if (name in options && (options as Record<string, unknown>)[name]) {
       throw new Error(
         `appInfra no longer takes \`${name}\`: list the ${name}() plugin in ballast.config.ts and pass appInfra the config`,
@@ -210,8 +214,17 @@ export async function appInfra<M extends Manifest>(
     }
   }
   const manifest = options.config ? options.config.manifest : options.manifest;
+  const plugins: readonly BallastPlugin[] = options.config?.plugins ?? [];
+  const pluginOptions: Record<string, unknown> = options.pluginOptions ?? {};
+  for (const name of Object.keys(pluginOptions)) {
+    if (!plugins.some((plugin) => plugin.name === name && plugin.resources)) {
+      throw new Error(
+        `pluginOptions.${name} is for a plugin that the config doesn't list, or that takes no options`,
+      );
+    }
+  }
   const pluginTransforms = options.config
-    ? await loadInfraTransforms($cli.paths.root, options.config.plugins)
+    ? await loadInfraTransforms($cli.paths.root, plugins)
     : [];
   const transforms = joinTransforms<AppInfraTransforms<$util.Input<string>>>([
     // What a plugin's module gives can't be checked here, only trusted
@@ -221,22 +234,31 @@ export async function appInfra<M extends Manifest>(
   const { configInfra } = await import("@ballast-js/config/sst");
   const { databaseMigratorInfra } = await import("@ballast-js/database/sst");
 
-  // The queue comes first: its URL is one of the app's settings
-  const jobsInfra = options.jobs
-    ? (await import("@ballast-js/jobs/sst")).jobsQueueInfra(
-        options.jobs.name ?? "Jobs",
-        {
-          consumerTimeoutMinutes: options.jobs.consumerTimeoutMinutes,
-          alarmTopicArn: options.jobs.alarmTopicArn,
-          opts,
-        },
-      )
-    : undefined;
+  // Plugins' resources come first: what they create can be one of the app's settings, such as a queue's URL
+  type Resource = InfraResource<
+    unknown,
+    unknown,
+    $util.Input<string>,
+    object,
+    unknown
+  >;
+  const resources: (ReturnType<Resource> & { name: string })[] = [];
+  for (const plugin of plugins) {
+    if (!plugin.resources) continue;
+    // What the module exports can't be checked here, only trusted
+    const { default: resource } = (await plugin.resources.load()) as {
+      default: Resource;
+    };
+    resources.push({
+      name: plugin.name,
+      ...resource(plugin.resources.options, pluginOptions[plugin.name], {
+        opts,
+      }),
+    });
+  }
 
   const config = configInfra(manifest, {
-    ...(jobsInfra
-      ? { JOBS_QUEUE_URL: jobsInfra.queue.url, JOB_ADAPTER: "sqs" }
-      : {}),
+    ...Object.assign({}, ...resources.map((resource) => resource.settings)),
     ...values,
   });
 
@@ -252,10 +274,7 @@ export async function appInfra<M extends Manifest>(
   const permissions: Permission[] = applyTransformList<Permission[]>(
     [
       ...(options.permissions ?? []),
-      // Lets .perform() enqueue from any function
-      ...(jobsInfra
-        ? [{ actions: ["sqs:SendMessage"], resources: [jobsInfra.queue.arn] }]
-        : []),
+      ...resources.flatMap((resource) => resource.permissions ?? []),
     ],
     transforms.permissions,
   );
@@ -264,7 +283,7 @@ export async function appInfra<M extends Manifest>(
     applyTransformList<string[], [InfraInstallContext]>(
       [],
       transforms.install,
-      { stage: $app.stage, role, jobs: !!jobsInfra },
+      { stage: $app.stage, role, jobs: resources.some((resource) => resource.runsJobs) },
     );
 
   // What every function that runs app code is given
@@ -313,16 +332,16 @@ export async function appInfra<M extends Manifest>(
       )
     : undefined;
 
-  const jobsConsumer =
-    jobsInfra && options.jobs
-      ? jobsInfra.subscribe(
-          {
-            handler: options.jobs.handler,
-            ...shared("jobsConsumer", options.jobs.function),
-          },
-          afterMigration,
-        )
-      : undefined;
+  const created: Record<string, unknown> = Object.fromEntries(
+    resources.map((resource) => [
+      resource.name,
+      resource.create?.({
+        functionArgs: (role, extras) =>
+          shared(role, extras as FunctionExtras | undefined),
+        dependsOn: [migrator.invocation],
+      }),
+    ]),
+  );
 
   const webInstall = installFor("web");
 
@@ -387,8 +406,8 @@ export async function appInfra<M extends Manifest>(
     environment,
     permissions,
     migrator,
-    jobs: jobsInfra,
-    jobsConsumer,
+    /** What each plugin created, under the plugin's name */
+    resources: created,
     sweeps,
     web,
   };

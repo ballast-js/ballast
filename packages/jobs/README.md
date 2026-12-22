@@ -110,6 +110,30 @@ An adapter is an object with `perform(dispatch)`. The dispatch holds `jobName`, 
 sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
 returned. A queue's consumer calls `jobs.assertUniqueNames()` once, then `jobs.startBatch()` for each batch.
 
+## In a Ballast app
+
+In a [Ballast app](../app/README.md), the `jobs()` plugin does the deploying. `appInfra` creates the queue and its
+consumer, and gives every function `JOBS_QUEUE_URL`, `JOB_ADAPTER=sqs` and permission to send:
+
+```ts
+// ballast.config.ts
+import { jobs } from "@ballast-js/jobs/plugin";
+
+export default defineBallast({ manifest, plugins: [jobs({ handler: "app/handlers/jobs.handler" })] });
+```
+
+What depends on the stage goes to `appInfra`:
+
+```ts
+// sst.config.ts, inside run()
+const app = await appInfra({
+  config, values, migrator, web,
+  pluginOptions: { jobs: { alarmTopicArn: alerts.arn, function: { memory: "1024 MB" } } },
+});
+```
+
+`jobs()` also takes `name` and `consumerTimeoutMinutes`, as `jobsQueueInfra` does.
+
 ## Deploying with SST
 
 ```ts

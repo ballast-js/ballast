@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
+import { jobs } from "@ballast-js/jobs/plugin";
+import { defineBallast } from "../src/config.js";
 import { appInfra } from "../src/sst.js";
 import { fileURLToPath } from "node:url";
 import config from "./fixtures/ballast-app/ballast.config.js";
@@ -56,6 +58,13 @@ const base = {
   web: { name: "Web" },
 };
 
+/** The base app, with a config listing the jobs plugin */
+const withJobs = {
+  ...base,
+  manifest: undefined,
+  config: defineBallast({ manifest, plugins: [jobs({ handler: "jobs.handler" })] }),
+};
+
 beforeEach(() => {
   vi.unstubAllEnvs();
   stubSst();
@@ -65,8 +74,7 @@ describe("appInfra", () => {
   it("makes everything that runs app code wait for the migration", async () => {
     stubSst();
     const app = await appInfra({
-      ...base,
-      jobs: { handler: "jobs.handler" },
+      ...withJobs,
       sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
     });
     const invocation = app.migrator.invocation;
@@ -79,11 +87,10 @@ describe("appInfra", () => {
     stubSst();
     const bucket = { name: "bucket" };
     await appInfra({
-      ...base,
+      ...withJobs,
       links: [bucket],
       permissions: [{ actions: ["s3:GetObject"], resources: ["arn:bucket"] }],
       environment: { NODE_EXTRA_CA_CERTS: "/ca.pem" },
-      jobs: { handler: "jobs.handler" },
       sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
     });
     const functions = [
@@ -135,9 +142,9 @@ describe("appInfra", () => {
       install: [(packages: string[], { role, jobs }: { role: string; jobs: boolean }) => [...packages, `${role}:${jobs}`]],
     };
     await appInfra({
-      ...base,
+      ...withJobs,
       transforms,
-      jobs: { handler: "jobs.handler", function: { nodejs: { install: ["own"] } } },
+      pluginOptions: { jobs: { function: { nodejs: { install: ["own"] } } } },
       sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
     });
     expect(find("Function", "MigratorFn")[0]!.args.nodejs.install).toEqual(["migrator:true"]);
@@ -153,15 +160,32 @@ describe("appInfra", () => {
     expect(() => find("React")[0]!.args.transform.server({ nodejs: { install: { other: "1" } } })).toThrow(/sharp/);
   });
 
-  it.each(["mail", "images"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
+  it.each(["mail", "images", "jobs"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
     const options = { ...base, [name]: true };
     await expect(appInfra(options)).rejects.toThrow(`list the ${name}() plugin`);
     expect(created).toEqual([]);
   });
 
+  it("returns what each plugin created, under its name", async () => {
+    const app = await appInfra(withJobs);
+    expect(app.resources["jobs"]).toMatchObject({ queue: { name: "Jobs" } });
+  });
+
+  it("types pluginOptions by the config's plugins, and won't take ones for a plugin that isn't there", async () => {
+    // @ts-expect-error: no plugin is called "job"
+    await expect(appInfra({ ...withJobs, pluginOptions: { job: {} } })).rejects.toThrow("pluginOptions.job");
+    // @ts-expect-error: the jobs plugin has no such option
+    await appInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopic: "arn" } } });
+  });
+
+  it("alarms on the topic given for the stage", async () => {
+    await appInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopicArn: "arn:alerts" } } });
+    expect(find("MetricAlarm")[0]!.args.alarmActions).toEqual(["arn:alerts"]);
+  });
+
   it("keeps the resource names apps already use", async () => {
     stubSst();
-    await appInfra({ ...base, jobs: { handler: "jobs.handler" } });
+    await appInfra(withJobs);
     expect(created.map((c) => `${c.type}:${c.name}`).sort()).toEqual(
       [
         "Function:MigratorFn",
@@ -177,10 +201,10 @@ describe("appInfra", () => {
   it("adds an app's extras to what every function gets", async () => {
     stubSst();
     await appInfra({
-      ...base,
+      ...withJobs,
       copyFiles: [{ from: "ca.pem" }],
       web: { name: "Web", copyFiles: [{ from: "drizzle", to: "./drizzle" }], transformServer: (args) => (args.concurrency = { reserved: 15 }) },
-      jobs: { handler: "jobs.handler", function: { memory: "1024 MB", nodejs: { install: ["sharp"] } } },
+      pluginOptions: { jobs: { function: { memory: "1024 MB", nodejs: { install: ["sharp"] } } } },
     });
     expect(subscriptions[0]!.args).toMatchObject({ memory: "1024 MB", copyFiles: [{ from: "ca.pem" }] });
     const server: any = {};
@@ -191,8 +215,7 @@ describe("appInfra", () => {
 
   it("applies environment transforms to every function and the web app, telling them the stage", async () => {
     const app = await appInfra({
-      ...base,
-      jobs: { handler: "jobs.handler" },
+      ...withJobs,
       sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
       transforms: { environment: [(env, { stage }) => ({ ...env, STAGE: stage })] },
     });
@@ -210,8 +233,7 @@ describe("appInfra", () => {
 
   it("applies function transforms to every function, but not the web server", async () => {
     await appInfra({
-      ...base,
-      jobs: { handler: "jobs.handler" },
+      ...withJobs,
       sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
       transforms: { function: [(fn) => ({ ...fn, hook: { postbuild: async () => {} } })] },
     });

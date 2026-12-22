@@ -46,7 +46,7 @@ async function moduleLoader(root: string) {
 }
 
 /** The infrastructure transforms of each plugin that has some, in the plugins' order */
-export async function loadInfraTransforms(root: string, plugins: BallastPlugin[]) {
+export async function loadInfraTransforms(root: string, plugins: readonly BallastPlugin[]) {
   const refs = plugins.flatMap((plugin) => plugin.infra ?? []);
   const transforms: AppInfraTransforms[] = [];
   if (refs.length === 0) return transforms;
