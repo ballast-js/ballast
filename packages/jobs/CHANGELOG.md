@@ -1,5 +1,12 @@
 # @ballast-js/jobs
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ballast-js/core@0.8.1
+
 ## 0.8.0
 
 ### Patch Changes
