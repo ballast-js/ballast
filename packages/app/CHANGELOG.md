@@ -1,5 +1,18 @@
 # @ballast-js/app
 
+## 0.8.0
+
+### Minor Changes
+
+- [#44](https://github.com/ballast-js/ballast/pull/44) [`49917db`](https://github.com/ballast-js/ballast/commit/49917db25c4e2c1311975cffb5cb3b29adad8061) - A secret can take its value from somewhere other than `sst secret set`: name it in `values` (for `appInfra` or `configInfra`), and it's linked from there under the same name. The app reads it as before.
+
+### Patch Changes
+
+- Updated dependencies [[`49917db`](https://github.com/ballast-js/ballast/commit/49917db25c4e2c1311975cffb5cb3b29adad8061)]:
+  - @ballast-js/config@0.8.0
+  - @ballast-js/core@0.8.0
+  - @ballast-js/errors@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
