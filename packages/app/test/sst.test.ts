@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
 import { appInfra } from "../src/sst.js";
+import { fileURLToPath } from "node:url";
+import config from "./fixtures/ballast-app/ballast.config.js";
 
 type Call = { type: string; name: string; args: any; opts: any };
 let created: Call[];
 let subscriptions: { args: any; opts: any }[];
 
+/** An app with a `ballast.config.ts`, and the directory above it, which has none */
+const appWithConfig = fileURLToPath(new URL("./fixtures/ballast-app", import.meta.url));
+const appWithout = fileURLToPath(new URL("./fixtures", import.meta.url));
+
 const find = (type: string, name?: string) => created.filter((c) => c.type === type && (!name || c.name === name));
 
-function stubSst({ dev = false } = {}) {
+function stubSst({ dev = false, root = appWithout } = {}) {
   created = [];
   subscriptions = [];
   const record = (type: string) =>
@@ -31,6 +37,7 @@ function stubSst({ dev = false } = {}) {
   vi.stubGlobal("aws", { lambda: { Invocation: record("Invocation") }, cloudwatch: { MetricAlarm: record("MetricAlarm") } });
   vi.stubGlobal("$app", { name: "app", stage: "production" });
   vi.stubGlobal("$dev", dev);
+  vi.stubGlobal("$cli", { paths: { root } });
   vi.stubGlobal("$resolve", (values: unknown[]) => ({ apply: (fn: (v: unknown[]) => unknown) => fn(values) }));
 }
 
@@ -226,5 +233,58 @@ describe("appInfra", () => {
     expect(find("React")[0]!.args.environment).toMatchObject({ VITE_STAGE: "production", VITE_OWN: "app" });
     expect(app.environment).not.toHaveProperty("VITE_STAGE");
     expect(find("Function", "MigratorFn")[0]!.args.environment).not.toHaveProperty("VITE_STAGE");
+  });
+});
+
+describe("appInfra with a Ballast config", () => {
+  const { manifest: _, ...rest } = base;
+  const options = { ...rest, values: {}, config };
+  const server = () => {
+    const args: any = {};
+    find("React")[0]!.args.transform.server(args);
+    return args;
+  };
+
+  beforeEach(() => stubSst({ root: appWithConfig }));
+
+  it("takes the manifest from the config", async () => {
+    await appInfra(options);
+    expect(find("Secret").map((c) => c.name)).toEqual(["FIXTURE_SECRET"]);
+  });
+
+  it("runs the plugins' transforms in order, then the ones passed to it", async () => {
+    const app = await appInfra({
+      ...options,
+      transforms: { environment: [(env) => ({ ...env, ORDER: `${env["ORDER"]},passed` })] },
+    });
+    expect(app.environment).toMatchObject({ ORDER: "first,second,passed", STAGE: "production" });
+  });
+
+  it("lets a plugin import something after it's been loaded, as a build hook does", async () => {
+    await appInfra(options);
+    const fn = find("Function", "MigratorFn")[0]!.args;
+    await expect(fn.hook.postbuild("/dir")).resolves.toBeUndefined();
+    expect((globalThis as any).lastBuilt).toBe("/dir");
+    expect(server().hook).toBeUndefined();
+  });
+
+  it("leaves NODE_ENV as it was", async () => {
+    vi.stubEnv("NODE_ENV", undefined);
+    await appInfra(options);
+    expect(process.env["NODE_ENV"]).toBeUndefined();
+  });
+
+  it("takes the config or a manifest, not both or neither", async () => {
+    // @ts-expect-error
+    await expect(appInfra({ ...options, manifest })).rejects.toThrow("either");
+    // @ts-expect-error
+    await expect(appInfra({ ...rest })).rejects.toThrow("either");
+  });
+
+  // The annotation is the check: `yarn typecheck` fails if the config's manifest doesn't type `values`
+  it("checks `values` against the config's manifest", async () => {
+    // @ts-expect-error
+    await appInfra({ ...options, values: { NOT_A_SETTING: "x" } });
+    expect(find("Secret")).toHaveLength(1);
   });
 });

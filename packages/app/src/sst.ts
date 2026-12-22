@@ -31,20 +31,29 @@
  * - **What each package needs**: `jobs` adds the queue's URL and the permission to send to it, `mail` the SES
  *   permissions, and `images` the sharp native module, in whichever function resizes images.
  *
- * `transforms` adjust the environment and the functions' args. To report to Sentry, wrap the options in
- * `sentryAppInfraTransform` from `@ballast-js/errors/sentry/sst`.
+ * `transforms` adjust the environment and the functions' args. An app with a `ballast.config.ts` passes it in place of
+ * `manifest`, and its plugins' transforms run first:
+ *
+ * ```ts
+ * const { default: config } = await import("./ballast.config");
+ * const app = await appInfra({ config, ... });
+ * ```
+ *
+ * To report to Sentry, wrap the options in `sentryAppInfraTransform` from `@ballast-js/errors/sentry/sst`.
  *
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
  * `sst.config.ts`: adopting it replaces nothing.
  */
 import type { Manifest } from "@ballast-js/config";
 import type { DeployValues } from "@ballast-js/config/sst";
+import type { BallastConfig } from "@ballast-js/core/plugin";
 import type {
   AppInfraTransforms,
   InfraFunctionArgs,
 } from "@ballast-js/core/sst";
-import { applyTransformList } from "@ballast-js/core/transforms";
+import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
 import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
+import { loadInfraTransforms } from "./infraConfig.js";
 
 type FunctionArgs = sst.aws.FunctionArgs;
 type ResourceOpts = ConstructorParameters<typeof sst.aws.Function>[2];
@@ -85,9 +94,20 @@ export type FunctionExtras = Omit<
   environment?: Record<string, $util.Input<string>>;
 };
 
-export type AppInfraOptions<M extends Manifest> = {
-  /** The app's settings, as validated at run time. Creates the SST secrets, and the environment every function gets. */
-  manifest: M;
+/** Where the settings come from: the Ballast config, or the manifest alone for an app without one */
+type ManifestSource<M extends Manifest> =
+  | {
+      /** The app's `ballast.config.ts`. Its manifest is used, and its plugins' `infra` transforms. */
+      config: BallastConfig<M>;
+      manifest?: never;
+    }
+  | {
+      /** The app's settings, as validated at run time. Creates the SST secrets, and the environment every function gets. */
+      manifest: M;
+      config?: never;
+    };
+
+export type AppInfraOptions<M extends Manifest> = ManifestSource<M> & {
   /** Values for the manifest's settings that aren't secrets. `JOBS_QUEUE_URL` and `JOB_ADAPTER` are filled in for `jobs`. */
   values: DeployValues<M>;
   /** Added to every function's environment, after the manifest's: things that aren't settings, such as `NODE_EXTRA_CA_CERTS`. */
@@ -180,14 +200,20 @@ function withExtras<
 export async function appInfra<M extends Manifest>(
   options: AppInfraOptions<M>,
 ) {
-  const {
-    manifest,
-    values,
-    links = [],
-    copyFiles = [],
-    opts,
-    transforms,
-  } = options;
+  const { values, links = [], copyFiles = [], opts } = options;
+  // Checked here too, as SST doesn't type-check `sst.config.ts`
+  if (!options.config === !options.manifest) {
+    throw new Error("appInfra takes either the Ballast config or a manifest");
+  }
+  const manifest = options.config ? options.config.manifest : options.manifest;
+  const pluginTransforms = options.config
+    ? await loadInfraTransforms($cli.paths.root, options.config.plugins)
+    : [];
+  const transforms = joinTransforms<AppInfraTransforms<$util.Input<string>>>([
+    // What a plugin's module gives can't be checked here, only trusted
+    ...(pluginTransforms as AppInfraTransforms<$util.Input<string>>[]),
+    options.transforms ?? {},
+  ]);
   const { configInfra } = await import("@ballast-js/config/sst");
   const { databaseMigratorInfra } = await import("@ballast-js/database/sst");
 
@@ -215,7 +241,7 @@ export async function appInfra<M extends Manifest>(
       ...config.environment,
       ...options.environment,
     },
-    transforms?.environment,
+    transforms.environment,
     { stage: $app.stage },
   );
 
@@ -248,7 +274,7 @@ export async function appInfra<M extends Manifest>(
     const fn: typeof base & InfraFunctionArgs = base;
     return {
       ...fn,
-      ...applyTransformList<InfraFunctionArgs>(fn, transforms?.function),
+      ...applyTransformList<InfraFunctionArgs>(fn, transforms.function),
     };
   };
 
@@ -296,7 +322,7 @@ export async function appInfra<M extends Manifest>(
       link: $dev ? [...links, ...config.links] : links,
       permissions,
       environment: {
-        ...applyTransformList(environment, transforms?.webBuildEnvironment, {
+        ...applyTransformList(environment, transforms.webBuildEnvironment, {
           stage: $app.stage,
         }),
         ...options.web.args?.environment,
@@ -336,7 +362,7 @@ export async function appInfra<M extends Manifest>(
                 : {}),
             };
           });
-          Object.assign(args, applyTransformList(args, transforms?.webServer));
+          Object.assign(args, applyTransformList(args, transforms.webServer));
           options.web.transformServer?.(args);
         },
       },

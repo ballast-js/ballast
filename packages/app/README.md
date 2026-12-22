@@ -70,7 +70,15 @@ import transforms from "virtual:ballast/server";
 const server = appServer({ errors, transforms });
 ```
 
-Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript knows about them. For now `appInfra` doesn't read the config.
+Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript knows about them. `appInfra` takes the config in place of `manifest`:
+
+```ts
+// sst.config.ts, inside run()
+const { default: config } = await import("./ballast.config");
+const app = await appInfra({ config, values, migrator, web });
+```
+
+It takes the manifest from there, and runs the plugins' `infra` transforms before any passed in `transforms`. Those modules are loaded with `vite` as `sst.config.ts` runs, so SST's globals (`$app`, `sst`, `aws`) aren't available in them: transforms are told the `stage`.
 
 ## The React Router entry files
 
