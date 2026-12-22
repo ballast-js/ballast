@@ -572,8 +572,6 @@ __metadata:
     sst: ^4.0.0
     vite: ^8.0.0
   peerDependenciesMeta:
-    "@ballast-js/errors":
-      optional: true
     "@react-router/node":
       optional: true
     isbot:
