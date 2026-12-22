@@ -314,6 +314,31 @@ describe("appInfra", () => {
     expect(server.hook).toBeUndefined();
   });
 
+  it("lets a web server transform wrap a build hook the way it wraps a function's", async () => {
+    const uploaded: string[] = [];
+    await appInfra({
+      ...base,
+      transforms: {
+        webServer: [
+          (fn) => ({
+            ...fn,
+            hook: {
+              postbuild: async (dir) => {
+                await fn.hook?.postbuild?.(dir); // reads `fn` when the hook runs, so `fn` mustn't have changed
+                uploaded.push(dir);
+              },
+            },
+          }),
+        ],
+      },
+    });
+    const server: any = {};
+    find("React")[0]!.args.transform.server(server);
+
+    await server.hook.postbuild("/web");
+    expect(uploaded).toEqual(["/web"]);
+  });
+
   it("applies web server transforms in place, before the app's transformServer", async () => {
     await appInfra({
       ...base,

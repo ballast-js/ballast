@@ -8,7 +8,9 @@
  */
 import type { BallastPlugin, InfraPluginFactory } from "@ballast-js/core/plugin";
 import type { AppInfraTransforms } from "@ballast-js/core/sst";
+import { createRequire } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 /** Loading through Vite sets `NODE_ENV` to `development` when it's unset, which the web app's build would then inherit */
 async function keepingNodeEnv<T>(run: () => Promise<T>): Promise<T> {
@@ -22,12 +24,21 @@ async function keepingNodeEnv<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * The app's own Vite. A bare `import("vite")` would be looked for from wherever SST writes its bundle of
+ * `sst.config.ts`, which is inside `.sst/platform`, where SST keeps a much older Vite of its own.
+ */
+async function appVite(root: string): Promise<typeof import("vite")> {
+  const resolved = createRequire(path.join(root, "package.json")).resolve("vite");
+  return import(pathToFileURL(resolved).href);
+}
+
+/**
  * A loader for the app's modules, which gives each one's default export. It's left open, as a plugin may `import()`
  * something long after it's loaded (in a build hook, say), which a closed one refuses. It holds nothing that would
  * keep the process running.
  */
 async function moduleLoader(root: string) {
-  const { createRunnableDevEnvironment, resolveConfig } = await import("vite");
+  const { createRunnableDevEnvironment, resolveConfig } = await appVite(root);
   const environment = await keepingNodeEnv(async () => {
     const config = await resolveConfig({ root, configFile: false, logLevel: "error" }, "serve");
     const created = createRunnableDevEnvironment("ssr", config, { runnerOptions: { hmr: false }, hot: false });
