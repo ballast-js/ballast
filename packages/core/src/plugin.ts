@@ -6,6 +6,7 @@
  * gets just the modules meant for it. Keep this module, and any config, free of imports that only work in one of them.
  */
 import type { AppClientTransforms } from "./client.js";
+import type { LambdaTransforms } from "./lambda.js";
 import type { AppServerTransforms } from "./server.js";
 import type { AppInfraTransforms } from "./sst.js";
 import type { ViteTransforms } from "./vite.js";
@@ -43,6 +44,8 @@ export type BallastPlugin<
   infra?: ModuleRef;
   /** For `ballast`, in `vite.config.ts` */
   vite?: ModuleRef;
+  /** For the handlers `appInfra` generates, in the Lambda function */
+  lambda?: ModuleRef;
   /** Infrastructure the plugin creates in `appInfra`, on top of what `infra` adjusts */
   resources?: {
     /**
@@ -75,6 +78,10 @@ export type ServerPluginFactory<Options = never> = (
 export type InfraPluginFactory<Options = never> = (
   options: Options,
 ) => AppInfraTransforms | Promise<AppInfraTransforms>;
+
+export type LambdaPluginFactory<Options = never> = (
+  options: Options,
+) => LambdaTransforms;
 
 export type VitePluginFactory<Options = never> = (
   options: Options,

@@ -6,6 +6,8 @@ export type SentryPluginOptions = SentryInfraOptions & {
   client?: string;
   /** The app file whose default export is `appServer`'s `SentryServerEntryOption`. Without it, nor does the server. */
   server?: string;
+  /** The app file whose default export is `SentryLambdaOptions`, for the functions whose handlers are generated */
+  lambda?: string;
 };
 
 /**
@@ -20,6 +22,7 @@ export type SentryPluginOptions = SentryInfraOptions & {
 export function sentry({
   client,
   server,
+  lambda,
   browserDsn,
 }: SentryPluginOptions = {}): BallastPlugin {
   return {
@@ -37,6 +40,14 @@ export function sentry({
           server: {
             module: "@ballast-js/errors/sentry/server",
             options: server,
+          },
+        }
+      : {}),
+    ...(lambda
+      ? {
+          lambda: {
+            module: "@ballast-js/errors/sentry/lambda",
+            options: lambda,
           },
         }
       : {}),

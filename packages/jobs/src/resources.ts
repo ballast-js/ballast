@@ -16,7 +16,7 @@ const jobsResource: InfraResource<
   Omit<Parameters<Queue["subscribe"]>[0], "handler">,
   unknown
 > = (
-  { handler, name = "Jobs", consumerTimeoutMinutes },
+  { queue, name = "Jobs", consumerTimeoutMinutes },
   deploy,
   { opts },
 ) => {
@@ -31,10 +31,19 @@ const jobsResource: InfraResource<
     // Lets .perform() enqueue from any function
     permissions: [{ actions: ["sqs:SendMessage"], resources: [jobs.queue.arn] }],
     runsJobs: true,
-    create: ({ functionArgs, dependsOn }) => ({
+    create: ({ functionArgs, dependsOn, handler }) => ({
       ...jobs,
       consumer: jobs.subscribe(
-        { handler, ...functionArgs("jobsConsumer", deploy?.function) },
+        {
+          handler: handler("jobs", {
+            imports: [
+              { names: "{ createSqsConsumer }", from: "@ballast-js/jobs/sqs" },
+              { names: "{ jobs }", from: queue },
+            ],
+            expression: "createSqsConsumer(jobs)",
+          }),
+          ...functionArgs("jobsConsumer", deploy?.function),
+        },
         { dependsOn } as Parameters<Queue["subscribe"]>[1],
       ),
     }),

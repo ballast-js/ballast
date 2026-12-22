@@ -122,11 +122,18 @@ import { manifest } from "./app/config/manifest";
 
 export default defineBallast({
   manifest,
-  plugins: [sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
+  plugins: [
+    sentry({
+      client: "./app/sentry.client",
+      server: "./app/sentry.server",
+      lambda: "./app/sentry.lambda",
+      browserDsn: "SENTRY_DSN",
+    }),
+  ],
 });
 ```
 
-`client` and `server` are your own files, since the SDK and its settings only exist in the running app:
+`client`, `server` and `lambda` are your own files, since the SDK and its settings only exist in the running app:
 
 ```ts
 // app/sentry.server.ts
@@ -149,6 +156,21 @@ import type { SentryAppClientOptions } from "@ballast-js/errors/sentry/client";
 export default { sdk: Sentry, env: import.meta.env, tracing: true } satisfies SentryAppClientOptions;
 ```
 
+```ts
+// app/sentry.lambda.ts: for functions whose handlers appInfra generates, such as the jobs consumer
+import * as Sentry from "@sentry/aws-serverless";
+import type { SentryLambdaOptions } from "@ballast-js/errors/sentry/lambda";
+import { errors } from "./errors";
+
+const dsn = process.env.SENTRY_DSN;
+
+export default {
+  sdk: Sentry,
+  init: dsn ? { dsn, tracesSampleRate: 1 } : undefined,
+  errors,
+} satisfies SentryLambdaOptions;
+```
+
 Then use the config in `vite.config.ts`, both entry files and `sst.config.ts`, as
 [the `@ballast-js/app` README](../app/README.md#the-ballast-config) shows.
 
@@ -158,6 +180,7 @@ What you get:
   uploaded for every bundle, and the web function alone finalizes the release. `browserDsn` is the *name* of the
   setting that holds the browser's DSN, which is built into the web app with the stage and release. It has to be a
   `deployed` or `variable` setting, not a `secret`.
+- **Lambda:** starts Sentry (when given `init`), points your `errors` at it, and wraps generated handlers.
 - **Server:** starts Sentry (when given `init`), and reports what React Router catches as unhandled.
 - **Browser:** starts Sentry from the `VITE_SENTRY_*` settings before hydrating, and skips routine errors (404s).
 

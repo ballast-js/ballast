@@ -113,13 +113,30 @@ returned. A queue's consumer calls `jobs.assertUniqueNames()` once, then `jobs.s
 ## In a Ballast app
 
 In a [Ballast app](../app/README.md), the `jobs()` plugin does the deploying. `appInfra` creates the queue and its
-consumer, and gives every function `JOBS_QUEUE_URL`, `JOB_ADAPTER=sqs` and permission to send:
+consumer, and gives every function `JOBS_QUEUE_URL`, `JOB_ADAPTER=sqs` and permission to send. It writes the consumer's
+handler too, into `.ballast/`, so the app only says where its queue is:
 
 ```ts
 // ballast.config.ts
 import { jobs } from "@ballast-js/jobs/plugin";
 
-export default defineBallast({ manifest, plugins: [jobs({ handler: "app/handlers/jobs.handler" })] });
+export default defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] });
+```
+
+```ts
+// app/jobs/index.ts: importing each job module registers it
+export * from "./sendWelcome";
+export { jobs } from "./queue";
+```
+
+The handler has no error reporting of its own. Have the queue's `onError` call your `errors.report`, and add
+[Sentry's `lambda` setup](../errors/README.md#sentry-in-a-ballast-app) if you use Sentry:
+
+```ts
+export const jobs = createJobQueue<JobContext>({
+  // ...
+  onError: (error, { jobName }) => errors.report(error, { tags: { job: jobName ?? "unknown" } }),
+});
 ```
 
 What depends on the stage goes to `appInfra`:

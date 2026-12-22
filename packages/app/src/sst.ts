@@ -58,6 +58,7 @@ import type {
 } from "@ballast-js/core/sst";
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
 import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
+import { writeHandler } from "./handlers.js";
 import { loadInfraTransforms } from "./infraConfig.js";
 
 type FunctionArgs = sst.aws.FunctionArgs;
@@ -339,6 +340,8 @@ export async function appInfra<
         functionArgs: (role, extras) =>
           shared(role, extras as FunctionExtras | undefined),
         dependsOn: [migrator.invocation],
+        handler: (name, source) =>
+          writeHandler($cli.paths.root, name, source, plugins),
       }),
     ]),
   );

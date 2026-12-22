@@ -38,6 +38,15 @@ export type AppInfraTransforms<Value = unknown> = {
   install?: TransformList<string[], [InfraInstallContext]>;
 };
 
+/**
+ * A Lambda handler for `appInfra` to write: `export const handler = <expression>`, after the imports. A module starting
+ * with `.` is from the app's root.
+ */
+export type InfraHandlerSource = {
+  imports: { names: string; from: string }[];
+  expression: string;
+};
+
 /** What a plugin's resource is given once the migrator exists, to create whatever runs app code */
 export type InfraResourceApp<FunctionArgs = object, Dependency = unknown> = {
   /** The args every function gets (environment, links, permissions and so on), with `extras` added */
@@ -47,6 +56,8 @@ export type InfraResourceApp<FunctionArgs = object, Dependency = unknown> = {
   ) => FunctionArgs;
   /** The migration, which whatever runs app code has to wait for */
   dependsOn: Dependency[];
+  /** Writes a handler file, wrapped by the plugins' `lambda` transforms, and gives the function's `handler` for it */
+  handler: (name: string, source: InfraHandlerSource) => string;
 };
 
 /**

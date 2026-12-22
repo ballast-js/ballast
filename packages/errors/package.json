@@ -47,6 +47,10 @@
     "./sentry/sst": {
       "types": "./dist/sentry/sst.d.ts",
       "default": "./dist/sentry/sst.js"
+    },
+    "./sentry/lambda": {
+      "types": "./dist/sentry/lambda.d.ts",
+      "default": "./dist/sentry/lambda.js"
     }
   },
   "scripts": {

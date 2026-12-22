@@ -1,8 +1,11 @@
 import type { BallastPlugin } from "@ballast-js/core/plugin";
 
 export type JobsPluginOptions = {
-  /** The consumer Lambda's handler */
-  handler: string;
+  /**
+   * A module exporting `jobs`, the queue, with every job registered by importing it. A path starting with `.` is from
+   * the app's root.
+   */
+  queue: string;
   /** The queue's SST name, which its dead-letter queue and alarm are named from. Keep it short: see `jobsQueueInfra`. */
   name?: string;
   consumerTimeoutMinutes?: number;
@@ -20,7 +23,7 @@ export type JobsDeployOptions = {
  * function the queue's URL (`JOBS_QUEUE_URL`, with `JOB_ADAPTER` set to `sqs`) and permission to send to it.
  *
  * ```ts
- * jobs({ handler: "app/handlers/jobs.handler" })
+ * jobs({ queue: "./app/jobs" })
  * ```
  */
 export function jobs(

@@ -4,6 +4,9 @@ import { jobs } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
 import { appInfra } from "../src/sst.js";
 import { fileURLToPath } from "node:url";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import config from "./fixtures/ballast-app/ballast.config.js";
 import pluginsConfig from "./fixtures/plugins-app/ballast.config.js";
 
@@ -11,9 +14,10 @@ type Call = { type: string; name: string; args: any; opts: any };
 let created: Call[];
 let subscriptions: { args: any; opts: any }[];
 
-/** An app with a `ballast.config.ts`, and the directory above it, which has none */
+/** An app with a `ballast.config.ts`, and one without */
 const appWithConfig = fileURLToPath(new URL("./fixtures/ballast-app", import.meta.url));
-const appWithout = fileURLToPath(new URL("./fixtures", import.meta.url));
+/** Somewhere for appInfra to write generated handlers */
+const appWithout = mkdtempSync(path.join(tmpdir(), "ballast-"));
 
 const find = (type: string, name?: string) => created.filter((c) => c.type === type && (!name || c.name === name));
 
@@ -62,7 +66,7 @@ const base = {
 const withJobs = {
   ...base,
   manifest: undefined,
-  config: defineBallast({ manifest, plugins: [jobs({ handler: "jobs.handler" })] }),
+  config: defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] }),
 };
 
 beforeEach(() => {
@@ -176,6 +180,14 @@ describe("appInfra", () => {
     await expect(appInfra({ ...withJobs, pluginOptions: { job: {} } })).rejects.toThrow("pluginOptions.job");
     // @ts-expect-error: the jobs plugin has no such option
     await appInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopic: "arn" } } });
+  });
+
+  it("generates the consumer's handler from the queue module", async () => {
+    await appInfra(withJobs);
+    expect(subscriptions[0]!.args.handler).toBe(".ballast/jobs.handler");
+    const code = readFileSync(path.join(appWithout, ".ballast/jobs.ts"), "utf8");
+    expect(code).toContain('import { jobs } from "../app/jobs";');
+    expect(code).toContain("export const handler = createSqsConsumer(jobs);");
   });
 
   it("alarms on the topic given for the stage", async () => {

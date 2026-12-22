@@ -17,7 +17,7 @@ Add a plugin system for Ballast apps, configured in `ballast.config.ts`, and use
 - `@ballast-js/app`: `appVite` is renamed to `ballast`, and it no longer bundles `drizzle-orm` by itself. Apps that use drizzle need the `database()` plugin, or database queries silently stop showing up as spans in Sentry.
 - `@ballast-js/app`: `appInfra` no longer takes `mail`. Apps that send through SES need the `mail()` plugin, from `@ballast-js/mail/plugin`, or their functions lose permission to send.
 - `@ballast-js/app`: `appInfra` no longer takes `images`. Apps that make image variants need the `images()` plugin, from `@ballast-js/attachments/plugin`, or `sharp` isn't installed where they're made.
-- `@ballast-js/app`: `appInfra` no longer takes `jobs`, or returns `jobs` and `jobsConsumer`. Apps with background jobs need the `jobs()` plugin, from `@ballast-js/jobs/plugin`; what it creates is in `resources.jobs`.
+- `@ballast-js/app`: `appInfra` no longer takes `jobs`, or returns `jobs` and `jobsConsumer`. Apps with background jobs need the `jobs()` plugin, from `@ballast-js/jobs/plugin`, which also generates the consumer's handler; what it creates is in `resources.jobs`.
 
 `appInfra` throws if it's still passed `mail`, `images` or `jobs`, since SST doesn't type-check `sst.config.ts`.
 
@@ -36,7 +36,7 @@ import { manifest } from "./app/config/manifest";
 
 export default defineBallast({
   manifest,
-  plugins: [database(), jobs({ handler: "app/handlers/jobs.handler" }), mail(), images(), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
+  plugins: [database(), jobs({ queue: "./app/jobs" }), mail(), images(), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", lambda: "./app/sentry.lambda", browserDsn: "SENTRY_DSN" })],
 });
 ```
 
@@ -47,6 +47,12 @@ Then:
 - Add `@ballast-js/app/virtual` to `types` in `tsconfig.json`.
 - In `vite.config.ts`, replace `appVite()` with `ballast()`.
 - In `sst.config.ts`, pass `appInfra` `config` in place of `manifest` and `sentry`, and remove `mail`, `images` and `jobs`. A jobs `alarmTopicArn` or `function` moves to `pluginOptions: { jobs: { ... } }`. List only the plugins for what your app uses. `browserDsn` is now the name of a setting, not its value.
+
+For background jobs:
+
+- Delete the jobs handler. `jobs()` takes `queue`, a module exporting `jobs` with every job registered.
+- Have the queue's `onError` call `errors.report`, in place of any reporter the old handler set. Without this, job failures are only logged.
+- Move the handler's Sentry setup into `app/sentry.lambda.ts`, which exports `{ sdk, init, errors }`.
 
 A custom `handleRequest` becomes a plugin with an `appServer` transform that returns the server with your own `handleRequest`, listed before `sentry()`.
 

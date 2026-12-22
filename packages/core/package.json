@@ -43,6 +43,10 @@
     "./transforms": {
       "types": "./dist/transforms.d.ts",
       "default": "./dist/transforms.js"
+    },
+    "./lambda": {
+      "types": "./dist/lambda.d.ts",
+      "default": "./dist/lambda.js"
     }
   },
   "devDependencies": {
