@@ -539,6 +539,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@ballast-js/app@workspace:packages/app"
   dependencies:
+    "@ballast-js/attachments": "workspace:^"
     "@ballast-js/config": "workspace:^"
     "@ballast-js/core": "workspace:^"
     "@ballast-js/database": "workspace:^"
@@ -590,12 +591,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@ballast-js/attachments@workspace:packages/attachments":
+"@ballast-js/attachments@workspace:^, @ballast-js/attachments@workspace:packages/attachments":
   version: 0.0.0-use.local
   resolution: "@ballast-js/attachments@workspace:packages/attachments"
   dependencies:
     "@aws-sdk/client-s3": "npm:^3.1185.0"
     "@aws-sdk/s3-request-presigner": "npm:^3.1185.0"
+    "@ballast-js/core": "workspace:^"
     "@ballast-js/database": "workspace:^"
     "@types/node": "npm:^24"
     "@types/pg": "npm:^8"

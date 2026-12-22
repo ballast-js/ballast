@@ -5,7 +5,7 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 - everything that runs app code waits for the migrator
 - every function gets the same environment, links and permissions
 - secrets are linked to the web app's server function alone
-- each package says what it needs: `jobs` adds the queue URL and permission to send to it, `images` the sharp native module (in the job consumer, or the web function if there are no jobs)
+- each package says what it needs: `jobs` adds the queue URL and permission to send to it, and plugins add the rest
 
 | Import | What it is |
 | --- | --- |
@@ -50,7 +50,7 @@ export default defineBallast({
 });
 ```
 
-[`database()`](../database/README.md#tracing-queries) sets up the build so queries can be traced, [`mail()`](../mail/README.md) lets the app send through SES, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can do without one.
+[`database()`](../database/README.md#tracing-queries) sets up the build so queries can be traced, [`mail()`](../mail/README.md) lets the app send through SES, [`images()`](../attachments/README.md) installs what image variants need, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can do without one.
 
 Each of the three places that uses it is told about it its own way:
 
@@ -127,7 +127,7 @@ appClient().hydrate();
 
 | Options of | Transform lists |
 | --- | --- |
-| `appInfra` | `environment` and `webBuildEnvironment` (both are also told the `stage`), `function`, `webServer`, `permissions` |
+| `appInfra` | `environment` and `webBuildEnvironment` (both are also told the `stage`), `function`, `webServer`, `permissions`, `install` (told the function's `role` and whether there are `jobs`) |
 | `appServer` | `appServer`, `errorReporter`, `handleRequestOptions`, `reactRouterErrorsOptions` |
 | `appClient` | `onError`, `instrumentations` |
 

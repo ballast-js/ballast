@@ -83,6 +83,7 @@
     }
   },
   "devDependencies": {
+    "@ballast-js/attachments": "workspace:^",
     "@ballast-js/config": "workspace:^",
     "@ballast-js/database": "workspace:^",
     "@ballast-js/errors": "workspace:^",

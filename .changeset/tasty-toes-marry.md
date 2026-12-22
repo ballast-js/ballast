@@ -1,5 +1,6 @@
 ---
 "@ballast-js/app": minor
+"@ballast-js/attachments": minor
 "@ballast-js/core": minor
 "@ballast-js/database": minor
 "@ballast-js/errors": minor
@@ -14,6 +15,9 @@ Add a plugin system for Ballast apps, configured in `ballast.config.ts`, and use
 - `@ballast-js/app`: `@ballast-js/errors` is no longer an optional peer dependency, as `appServer` always needs it.
 - `@ballast-js/app`: `appVite` is renamed to `ballast`, and it no longer bundles `drizzle-orm` by itself. Apps that use drizzle need the `database()` plugin, or database queries silently stop showing up as spans in Sentry.
 - `@ballast-js/app`: `appInfra` no longer takes `mail`. Apps that send through SES need the `mail()` plugin, from `@ballast-js/mail/plugin`, or their functions lose permission to send.
+- `@ballast-js/app`: `appInfra` no longer takes `images`. Apps that make image variants need the `images()` plugin, from `@ballast-js/attachments/plugin`, or `sharp` isn't installed where they're made.
+
+`appInfra` throws if it's still passed `mail` or `images`, since SST doesn't type-check `sst.config.ts`.
 
 **Upgrading**
 
@@ -21,6 +25,7 @@ Add a `ballast.config.ts`:
 
 ```ts
 import { defineBallast } from "@ballast-js/app/config";
+import { images } from "@ballast-js/attachments/plugin";
 import { database } from "@ballast-js/database/plugin";
 import { sentry } from "@ballast-js/errors/sentry/plugin";
 import { mail } from "@ballast-js/mail/plugin";
@@ -28,7 +33,7 @@ import { manifest } from "./app/config/manifest";
 
 export default defineBallast({
   manifest,
-  plugins: [database(), mail(), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
+  plugins: [database(), mail(), images(), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
 });
 ```
 
@@ -38,7 +43,7 @@ Then:
 - In the entry files, `import transforms from "virtual:ballast/client"` (or `server`), and call `appClient({ transforms })` and `appServer({ errors, transforms })`.
 - Add `@ballast-js/app/virtual` to `types` in `tsconfig.json`.
 - In `vite.config.ts`, replace `appVite()` with `ballast()`.
-- In `sst.config.ts`, pass `appInfra` `config` in place of `manifest` and `sentry`, and remove `mail`. `browserDsn` is now the name of a setting, not its value.
+- In `sst.config.ts`, pass `appInfra` `config` in place of `manifest` and `sentry`, and remove `mail` and `images`. List only the plugins for what your app uses. `browserDsn` is now the name of a setting, not its value.
 
 A custom `handleRequest` becomes a plugin with an `appServer` transform that returns the server with your own `handleRequest`, listed before `sentry()`.
 

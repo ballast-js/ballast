@@ -6,6 +6,13 @@ export type InfraFunctionArgs = {
   hook?: { postbuild?: (dir: string) => Promise<void> };
 };
 
+export type InfraInstallContext = InfraContext & {
+  /** What the function is for. `web` is the web app's server function. */
+  role: "web" | "migrator" | "sweep" | "jobsConsumer";
+  /** Whether the app has a jobs queue */
+  jobs: boolean;
+};
+
 export type InfraPermission<Value = unknown> = {
   actions: string[];
   resources: Value[];
@@ -24,4 +31,9 @@ export type AppInfraTransforms<Value = unknown> = {
   webServer?: TransformList<InfraFunctionArgs>;
   /** The AWS permissions every function is given */
   permissions?: TransformList<InfraPermission<Value>[]>;
+  /**
+   * Packages installed in a function for its architecture instead of bundled, such as native modules. Each list starts
+   * empty and is asked for once per kind of function.
+   */
+  install?: TransformList<string[], [InfraInstallContext]>;
 };

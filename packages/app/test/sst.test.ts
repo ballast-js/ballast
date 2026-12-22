@@ -130,20 +130,33 @@ describe("appInfra", () => {
     expect(server.hook).toBeUndefined();
   });
 
-  it("installs sharp where images are resized: the job consumer if there is one, else the web function", async () => {
-    stubSst();
-    await appInfra({ ...base, images: true, jobs: { handler: "jobs.handler" } });
-    expect(subscriptions[0]!.args.nodejs.install).toEqual(["sharp"]);
-    expect(find("Function", "MigratorFn")[0]!.args.nodejs.install).toBeUndefined();
-    const withJobs: any = {};
-    find("React")[0]!.args.transform.server(withJobs);
-    expect(withJobs.nodejs.install).toBeUndefined();
-
-    stubSst();
-    await appInfra({ ...base, images: true });
+  it("installs what transforms ask for in each kind of function", async () => {
+    const transforms = {
+      install: [(packages: string[], { role, jobs }: { role: string; jobs: boolean }) => [...packages, `${role}:${jobs}`]],
+    };
+    await appInfra({
+      ...base,
+      transforms,
+      jobs: { handler: "jobs.handler", function: { nodejs: { install: ["own"] } } },
+      sweeps: { schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" },
+    });
+    expect(find("Function", "MigratorFn")[0]!.args.nodejs.install).toEqual(["migrator:true"]);
+    expect(find("CronV2")[0]!.args.function.nodejs.install).toEqual(["sweep:true"]);
+    expect(subscriptions[0]!.args.nodejs.install).toEqual(["jobsConsumer:true", "own"]);
     const server: any = { nodejs: { install: ["other"] } };
     find("React")[0]!.args.transform.server(server);
-    expect(server.nodejs.install).toEqual(["other", "sharp"]);
+    expect(server.nodejs.install).toEqual(["other", "web:true"]);
+  });
+
+  it("won't add packages to a web function whose install is a record of versions", async () => {
+    await appInfra({ ...base, transforms: { install: [() => ["sharp"]] } });
+    expect(() => find("React")[0]!.args.transform.server({ nodejs: { install: { other: "1" } } })).toThrow(/sharp/);
+  });
+
+  it.each(["mail", "images"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
+    const options = { ...base, [name]: true };
+    await expect(appInfra(options)).rejects.toThrow(`list the ${name}() plugin`);
+    expect(created).toEqual([]);
   });
 
   it("keeps the resource names apps already use", async () => {
@@ -315,5 +328,16 @@ describe("appInfra with the mail plugin", () => {
     const ses = { actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] };
     expect(find("Function", "MigratorFn")[0]!.args.permissions).toContainEqual(ses);
     expect(find("React")[0]!.args.permissions).toContainEqual(ses);
+  });
+});
+
+describe("appInfra with the images plugin", () => {
+  it("installs sharp in the web function when there are no jobs", async () => {
+    stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
+    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, manifest: undefined, config: pluginsConfig });
+    const server: any = {};
+    find("React")[0]!.args.transform.server(server);
+    expect(server.nodejs.install).toEqual(["sharp"]);
+    expect(find("Function", "MigratorFn")[0]!.args.nodejs.install).toBeUndefined();
   });
 });

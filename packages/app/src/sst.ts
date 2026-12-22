@@ -27,10 +27,11 @@
  * - **Secrets are linked to the web app's server function alone**, never to the component, which would also put their
  *   values in the build command's environment (where `sst diff` prints them). Under `sst dev` the dev server is the
  *   component, so they're linked there.
- * - **What each package needs**: `jobs` adds the queue's URL and the permission to send to it, and `images` the sharp native module, in whichever function resizes images.
+ * - **What each package needs**: `jobs` adds the queue's URL and the permission to send to it. The rest comes
+ *   from plugins.
  *
- * `transforms` adjust the environment, permissions and functions' args. An app with a `ballast.config.ts` passes it in place of
- * `manifest`, and its plugins' transforms run first:
+ * `transforms` adjust the environment, permissions, installed packages and functions' args. An app with a
+ * `ballast.config.ts` passes it in place of `manifest`, and its plugins' transforms run first:
  *
  * ```ts
  * const { default: config } = await import("./ballast.config");
@@ -48,6 +49,7 @@ import type { BallastConfig } from "@ballast-js/core/plugin";
 import type {
   AppInfraTransforms,
   InfraFunctionArgs,
+  InfraInstallContext,
 } from "@ballast-js/core/sst";
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
 import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
@@ -118,8 +120,6 @@ export type AppInfraOptions<M extends Manifest> = ManifestSource<M> & {
   copyFiles?: CopyFile[];
   /** Resource options for everything created here, such as a region's provider. */
   opts?: ResourceOpts;
-  /** The app resizes images with `@ballast-js/attachments`, which needs sharp installed (it's native) where the work runs */
-  images?: boolean;
   migrator: {
     handler: string;
     /** The Drizzle migrations folder, as `databaseMigratorInfra` takes it */
@@ -201,6 +201,14 @@ export async function appInfra<M extends Manifest>(
   if (!options.config === !options.manifest) {
     throw new Error("appInfra takes either the Ballast config or a manifest");
   }
+  // Without this, an app that still passes one of these would deploy without what it asked for
+  for (const name of ["mail", "images"] as const) {
+    if (name in options && (options as Record<string, unknown>)[name]) {
+      throw new Error(
+        `appInfra no longer takes \`${name}\`: list the ${name}() plugin in ballast.config.ts and pass appInfra the config`,
+      );
+    }
+  }
   const manifest = options.config ? options.config.manifest : options.manifest;
   const pluginTransforms = options.config
     ? await loadInfraTransforms($cli.paths.root, options.config.plugins)
@@ -252,8 +260,19 @@ export async function appInfra<M extends Manifest>(
     transforms.permissions,
   );
 
+  const installFor = (role: InfraInstallContext["role"]) =>
+    applyTransformList<string[], [InfraInstallContext]>(
+      [],
+      transforms.install,
+      { stage: $app.stage, role, jobs: !!jobsInfra },
+    );
+
   // What every function that runs app code is given
-  const shared = (...extras: (FunctionExtras | undefined)[]) => {
+  const shared = (
+    role: InfraInstallContext["role"],
+    ...extras: (FunctionExtras | undefined)[]
+  ) => {
+    const install = installFor(role);
     const base = {
       ...withExtras(
         {
@@ -262,6 +281,7 @@ export async function appInfra<M extends Manifest>(
           nodejs: { sourcemap: true } as Nodejs,
           environment,
         },
+        ...(install.length ? [{ nodejs: { install } }] : []),
         ...extras,
       ),
       runtime: "nodejs22.x" as const,
@@ -274,13 +294,8 @@ export async function appInfra<M extends Manifest>(
     };
   };
 
-  // With a jobs queue the image variants are made by its consumer, and without one by the web function
-  const sharp: FunctionExtras | undefined = options.images
-    ? { nodejs: { install: ["sharp"] } }
-    : undefined;
-
   const migrator = databaseMigratorInfra(
-    { handler: options.migrator.handler, ...shared(options.migrator.function) },
+    { handler: options.migrator.handler, ...shared("migrator", options.migrator.function) },
     { migrationsFolder: options.migrator.migrationsFolder, opts },
   );
 
@@ -292,7 +307,7 @@ export async function appInfra<M extends Manifest>(
         options.sweeps.schedules,
         {
           handlerDir: options.sweeps.handlerDir,
-          function: shared(options.sweeps.function),
+          function: shared("sweep", options.sweeps.function),
           opts: { ...opts, ...afterMigration },
         },
       )
@@ -303,11 +318,13 @@ export async function appInfra<M extends Manifest>(
       ? jobsInfra.subscribe(
           {
             handler: options.jobs.handler,
-            ...shared(sharp, options.jobs.function),
+            ...shared("jobsConsumer", options.jobs.function),
           },
           afterMigration,
         )
       : undefined;
+
+  const webInstall = installFor("web");
 
   const web = new sst.aws.React(
     options.web.name,
@@ -337,22 +354,21 @@ export async function appInfra<M extends Manifest>(
             ...(options.web.copyFiles ?? []),
           ];
           // SST re-bundles the server build, so the maps the Sentry Vite plugin uploads don't match what runs
-          const install = jobsInfra ? [] : (sharp?.nodejs?.install ?? []);
           args.nodejs = $resolve([args.nodejs]).apply(([nodejs]) => {
             const existing = nodejs?.install;
-            if (install.length && existing && !Array.isArray(existing)) {
+            if (webInstall.length && existing && !Array.isArray(existing)) {
               throw new Error(
-                "`images` can't add sharp to a web function whose nodejs.install is a record of versions",
+                `Can't add ${webInstall.join(", ")} to a web function whose nodejs.install is a record of versions`,
               );
             }
             return {
               ...nodejs,
               sourcemap: true,
-              ...(install.length
+              ...(webInstall.length
                 ? {
                     install: [
                       ...(Array.isArray(existing) ? existing : []),
-                      ...install,
+                      ...webInstall,
                     ],
                   }
                 : {}),

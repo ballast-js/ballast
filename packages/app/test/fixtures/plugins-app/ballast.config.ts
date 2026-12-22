@@ -1,3 +1,4 @@
+import { images } from "@ballast-js/attachments/plugin";
 import { database } from "@ballast-js/database/plugin";
 import { sentry } from "@ballast-js/errors/sentry/plugin";
 import { mail } from "@ballast-js/mail/plugin";
@@ -9,6 +10,7 @@ export default defineBallast({
   plugins: [
     database(),
     mail(),
+    images(),
     sentry({ client: "./sentry.client", server: "./sentry.server", browserDsn: "SENTRY_DSN" }),
   ],
 });
