@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 
-import { appVite } from "../src/vite.js";
+import { ballast } from "../src/vite.js";
 
 const entry = fileURLToPath(new URL("./fixtures/db-entry.mjs", import.meta.url));
 
@@ -26,24 +26,24 @@ async function serverBuild(plugins: Plugin[]) {
   return outputs.map((chunk) => ("code" in chunk ? chunk.code : "")).join("\n");
 }
 
-describe("appVite", () => {
+describe("ballast", () => {
   it("bundles what the app asks for in a production build", () => {
-    expect(configFor(appVite({ bundle: ["twilio"] }), "build")).toEqual({ ssr: { noExternal: ["twilio"] } });
+    expect(configFor(ballast({ bundle: ["twilio"] }), "build")).toEqual({ ssr: { noExternal: ["twilio"] } });
   });
 
   it("leaves vite dev alone", () => {
-    expect(configFor(appVite(), "serve")).toBeUndefined();
+    expect(configFor(ballast(), "serve")).toBeUndefined();
   });
 
   // The reason `bundle` exists: what Sentry instruments is only what goes through the build.
   it("gets pg instrumented by Sentry's build-time instrumentation, with the database transform", async () => {
-    const code = await serverBuild([appVite(databaseAppViteOptionsTransform({}))]);
+    const code = await serverBuild([ballast(databaseAppViteOptionsTransform({}))]);
     expect(code).toContain('tracingChannel("orchestrion:pg:query")');
     expect(code).toContain('tracingChannel("orchestrion:pg:connect")');
   }, 60_000);
 
   it("leaves pg uninstrumented without it", async () => {
-    const code = await serverBuild([appVite()]);
+    const code = await serverBuild([ballast()]);
     expect(code).not.toContain('tracingChannel("orchestrion:pg:query")');
   }, 60_000);
 });

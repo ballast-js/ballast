@@ -12,7 +12,7 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 | `@ballast-js/app/sst` | For `sst.config.ts`: `appInfra` |
 | `@ballast-js/app/server` | For `entry.server.tsx`: `appServer` |
 | `@ballast-js/app/client` | For `entry.client.tsx`: `appClient` |
-| `@ballast-js/app/vite` | For `vite.config.ts`: `appVite` |
+| `@ballast-js/app/vite` | For `vite.config.ts`: `ballast` |
 
 ```ts
 // sst.config.ts, inside run()
@@ -37,13 +37,13 @@ What stays in the app: the bucket, domains, and anything specific to it, passed 
 
 ```ts
 // vite.config.ts
-import { appVite } from "@ballast-js/app/vite";
+import { ballast } from "@ballast-js/app/vite";
 import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
 
-export default defineConfig({ plugins: [appVite(databaseAppViteOptionsTransform({})), reactRouter()] });
+export default defineConfig({ plugins: [ballast(databaseAppViteOptionsTransform({})), reactRouter()] });
 ```
 
-`appVite` makes the production server build bundle the packages you list in `bundle`, rather than leaving them to be loaded from `node_modules`. It leaves `vite dev` alone. `databaseAppViteOptionsTransform` adds `drizzle-orm` to that list, which you need if you want database queries to show up as spans (see [the `@ballast-js/database` README](../database/README.md#tracing-queries)).
+`ballast` makes the production server build bundle the packages you list in `bundle`, rather than leaving them to be loaded from `node_modules`. It leaves `vite dev` alone. `databaseAppViteOptionsTransform` adds `drizzle-orm` to that list, which you need if you want database queries to show up as spans (see [the `@ballast-js/database` README](../database/README.md#tracing-queries)).
 
 ## The React Router entry files
 

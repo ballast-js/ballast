@@ -38,7 +38,7 @@ export type BallastPlugin = {
   server?: ModuleRef;
   /** For `appInfra`, in `sst.config.ts` */
   infra?: ModuleRef;
-  /** For `appVite`, in `vite.config.ts` */
+  /** For `ballast`, in `vite.config.ts` */
   vite?: ModuleRef;
 };
 

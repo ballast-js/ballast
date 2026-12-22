@@ -22,5 +22,5 @@ applyTransformList(["a"], transforms); // ["a", "b", "c"]
 | `@ballast-js/core/client` | `AppClientOptions`, for `appClient` |
 | `@ballast-js/core/server` | `AppServerOptions` and what `appServer` builds |
 | `@ballast-js/core/sst` | `AppInfraTransforms`, for `appInfra` |
-| `@ballast-js/core/vite` | `ViteTransforms`, for `appVite` |
+| `@ballast-js/core/vite` | `ViteTransforms`, for `ballast` |
 | `@ballast-js/core/errors` | `ErrorReporter`, `ErrorAdapter` and related types |

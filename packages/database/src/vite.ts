@@ -8,13 +8,13 @@
 const BUNDLED = ["drizzle-orm"];
 
 /**
- * For `appVite` in `vite.config.ts`: returns its options with what drizzle needs bundled added to `bundle`.
+ * For `ballast` in `vite.config.ts`: returns its options with what drizzle needs bundled added to `bundle`.
  *
  * ```ts
- * import { appVite } from "@ballast-js/app/vite";
+ * import { ballast } from "@ballast-js/app/vite";
  * import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
  *
- * export default defineConfig({ plugins: [appVite(databaseAppViteOptionsTransform({})), reactRouter()] });
+ * export default defineConfig({ plugins: [ballast(databaseAppViteOptionsTransform({})), reactRouter()] });
  * ```
  */
 export function databaseAppViteOptionsTransform<

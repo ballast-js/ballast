@@ -127,8 +127,8 @@ it:
 
 ```ts
 // vite.config.ts
-import { appVite } from "@ballast-js/app/vite";
+import { ballast } from "@ballast-js/app/vite";
 import { databaseAppViteOptionsTransform } from "@ballast-js/database/vite";
 
-export default defineConfig({ plugins: [appVite(databaseAppViteOptionsTransform({})), reactRouter()] });
+export default defineConfig({ plugins: [ballast(databaseAppViteOptionsTransform({})), reactRouter()] });
 ```
