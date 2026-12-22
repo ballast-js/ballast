@@ -9,7 +9,7 @@
  * const { manifest } = await import("./app/config/manifest");
  * ```
  */
-import type { Manifest, Setting } from "./index";
+import type { Manifest } from "./index";
 
 /**
  * The settings `sst.config.ts` may give values for. A secret given one takes its value from there (an SSM parameter,

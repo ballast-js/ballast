@@ -56,7 +56,7 @@ describe("createTestDatabase", () => {
           await tx.insert(widgets).values({ name: "kept-out" });
           await tx.insert(widgets).values({ name: "dup" }); // unique violation
         }),
-      ).rejects.toThrow();
+      ).rejects.toThrow("Failed query");
       // The failed transaction's own insert is gone, the earlier one survives, and queries still work.
       const names = (await db.select().from(widgets)).map((w) => w.name);
       expect(names).toEqual(["dup"]);

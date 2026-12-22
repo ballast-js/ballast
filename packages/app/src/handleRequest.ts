@@ -1,4 +1,4 @@
-import { PassThrough, type Writable } from "node:stream";
+import { PassThrough } from "node:stream";
 
 import { createReadableStreamFromReadable } from "@react-router/node";
 import { isbot } from "isbot";
@@ -90,7 +90,7 @@ export function createHandleRequest({
     responseStatusCode: number,
     responseHeaders: Headers,
     routerContext: EntryContext,
-    loadContext: RouterContextProvider,
+    _loadContext: RouterContextProvider,
   ) {
     // https://httpwg.org/specs/rfc9110.html#HEAD
     if (request.method.toUpperCase() === "HEAD") {

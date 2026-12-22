@@ -106,7 +106,7 @@ describe("createMigratorHandler", () => {
       poolConfig,
       backfills: [["never", ran]],
     });
-    await expect(handler()).rejects.toThrow();
+    await expect(handler()).rejects.toThrow("meta/_journal.json");
     expect(ran).not.toHaveBeenCalled();
   });
 

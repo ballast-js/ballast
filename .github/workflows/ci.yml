@@ -11,6 +11,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: corepack enable
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn lint
+      # Fails when a dependency bump leaves duplicate copies of a package that could be collapsed
+      - run: yarn dedupe --check
+      # The packages typecheck against each other's built types
+      - run: yarn build
+      - run: yarn typecheck
+
   test:
     runs-on: ubuntu-latest
     services:
@@ -34,5 +51,4 @@ jobs:
           cache: yarn
       - run: yarn install --immutable
       - run: yarn build
-      - run: yarn typecheck
       - run: yarn test
