@@ -21,10 +21,17 @@ describe("the Sentry lambda transforms", () => {
       throw failure;
     }, handler);
 
-    expect(s.init).toHaveBeenCalledWith({ dsn: "dsn" });
+    expect(s.init).toHaveBeenCalledWith({ dsn: "dsn", enableRuntimeChannelInjection: false });
     await expect((wrapped as () => Promise<void>)()).rejects.toThrow("boom");
     expect(s.captureException).toHaveBeenCalledWith(failure, undefined);
     expect(s.flush).toHaveBeenCalled();
+  });
+
+  it("let the app keep runtime channel injection on", () => {
+    const s = sdk();
+    const init = { dsn: "dsn", enableRuntimeChannelInjection: true };
+    applyTransformList(async () => {}, sentryLambdaPlugin({ sdk: s, init, errors: createErrorReporter() }).handler);
+    expect(s.init).toHaveBeenCalledWith(init);
   });
 
   it("leave the handler alone where nothing should be sent", () => {

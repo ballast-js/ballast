@@ -3,6 +3,7 @@ import type {
   RouterContextProvider,
   ServerInstrumentation,
 } from "react-router";
+import { forBundledServer } from "./bundled.js";
 import { type SentrySdk, sentryAdapter } from "./index.js";
 import { PassThrough, Writable } from "node:stream";
 import type {
@@ -92,7 +93,8 @@ export function sentryErrorReporterTransform(
 ): Transform<ErrorReporter> {
   return (errors: ErrorReporter) => {
     if (sentry.init) {
-      sentry.sdk.init(sentry.init);
+      // Elsewhere the server may load packages from node_modules, which Sentry can still hook
+      sentry.sdk.init(process.env.AWS_LAMBDA_FUNCTION_NAME ? forBundledServer(sentry.init) : sentry.init);
       errors.use(sentryAdapter(sentry.sdk));
     }
 

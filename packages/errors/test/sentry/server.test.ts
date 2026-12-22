@@ -85,6 +85,14 @@ describe("sentryErrorReporterTransform", () => {
     expect(errors.use).toHaveBeenCalledOnce();
   });
 
+  it("turns off runtime channel injection in a Lambda", () => {
+    vi.stubEnv("AWS_LAMBDA_FUNCTION_NAME", "web");
+    const { sdk, errors } = fakes();
+    sentryErrorReporterTransform({ sdk, init: { dsn: "dsn" } })(errors as never);
+    expect(sdk.init).toHaveBeenCalledWith({ dsn: "dsn", enableRuntimeChannelInjection: false });
+    vi.unstubAllEnvs();
+  });
+
   it("leaves Sentry alone where nothing should be sent", () => {
     const { sdk, errors } = fakes();
     sentryErrorReporterTransform({ sdk })(errors as never);
