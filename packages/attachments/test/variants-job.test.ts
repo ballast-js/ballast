@@ -61,6 +61,14 @@ describe("createAttachments with variants", () => {
     expect(performed.mock.calls.map(([dispatch]) => dispatch.payload)).toEqual([{ blobId: photo.id }, { blobId: photo.id }]);
   });
 
+  it("still attaches the file when the job can't be queued", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    performed.mockRejectedValueOnce(new Error("queue down"));
+    await attach("photo");
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("Couldn't queue variants"), expect.any(Error));
+    error.mockRestore();
+  });
+
   it("won't queue anything without `variants`", async () => {
     await expect(createAttachments({ db, tables, definitions, store }).queueVariants(1)).rejects.toThrow("variants");
   });
