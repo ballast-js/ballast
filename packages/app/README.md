@@ -57,7 +57,38 @@ There is no default limit, as the right one depends on your database. A deploy w
 Before setting one:
 
 - Reserved concurrency comes out of the AWS account's limit, of which at least 100 has to stay unreserved
-- The role that deploys needs `lambda:PutFunctionConcurrency`, `lambda:GetFunctionConcurrency` and `lambda:DeleteFunctionConcurrency`
+- The role that deploys needs [three more permissions](#deploy-role-permissions)
+
+## Deploy role permissions
+
+If the role that deploys has less than full access, grant what each feature you use needs all at once, rather than finding them one failed deploy at a time. These are on top of what SST needs to bootstrap, keep its state and deploy the web app itself (see [SST's IAM credentials](https://sst.dev/docs/iam-credentials/)). They're worked out from the resources SST creates, and haven't been tried with a role limited to them, so expect to add to them.
+
+**Any function besides the web app's** (the migrator, the jobs consumer and sweeps):
+
+| Service | Actions |
+| --- | --- |
+| Lambda | `lambda:CreateFunction`, `lambda:GetFunction`, `lambda:GetFunctionConfiguration`, `lambda:GetFunctionCodeSigningConfig`, `lambda:ListVersionsByFunction`, `lambda:UpdateFunctionCode`, `lambda:UpdateFunctionConfiguration`, `lambda:DeleteFunction`, `lambda:ListTags`, `lambda:TagResource`, `lambda:UntagResource` |
+| IAM, for its role | `iam:CreateRole`, `iam:GetRole`, `iam:UpdateRole`, `iam:UpdateAssumeRolePolicy`, `iam:DeleteRole`, `iam:TagRole`, `iam:PutRolePolicy`, `iam:GetRolePolicy`, `iam:DeleteRolePolicy`, `iam:ListRolePolicies`, `iam:AttachRolePolicy`, `iam:DetachRolePolicy`, `iam:ListAttachedRolePolicies`, `iam:ListInstanceProfilesForRole`, `iam:PassRole` |
+| CloudWatch Logs | `logs:CreateLogGroup`, `logs:DescribeLogGroups`, `logs:PutRetentionPolicy`, `logs:DeleteLogGroup`, `logs:ListTagsForResource`, `logs:TagResource` |
+| S3, on SST's asset bucket | `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:GetObjectTagging`, `s3:PutObjectTagging` |
+
+A policy scoped to log group ARNs needs them to end in `:*`.
+
+**Each feature adds:**
+
+| Feature | Actions |
+| --- | --- |
+| `database({ migrator })` | `lambda:InvokeFunction`, as the deploy runs the migrator |
+| `jobs()` | `sqs:CreateQueue`, `sqs:GetQueueAttributes`, `sqs:SetQueueAttributes`, `sqs:GetQueueUrl`, `sqs:DeleteQueue`, `sqs:ListQueueTags`, `sqs:TagQueue`, `sqs:UntagQueue`, `lambda:CreateEventSourceMapping`, `lambda:GetEventSourceMapping`, `lambda:UpdateEventSourceMapping`, `lambda:DeleteEventSourceMapping`, `lambda:ListEventSourceMappings` |
+| `jobs()` with `alarmTopicArn` | `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` |
+| `sweeps()` | `scheduler:CreateSchedule`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `scheduler:DeleteSchedule` |
+| `web.concurrency` | `lambda:PutFunctionConcurrency`, `lambda:GetFunctionConcurrency`, `lambda:DeleteFunctionConcurrency` |
+
+`mail()`, `images()` and `sentry()` need nothing more to deploy. What the functions themselves are allowed to do, such as sending mail, `appInfra` grants to them.
+
+## After a failed deploy
+
+If a deploy fails while changing a setting, don't take a passing re-run as proof that the setting was applied: SST's state can record the new value even though AWS never got it, so there's nothing left for the next deploy to change. Run `sst refresh --stage <stage>`, which makes the state match what's in AWS, and then deploy again. Or check the setting in AWS.
 
 ## The Ballast config
 
