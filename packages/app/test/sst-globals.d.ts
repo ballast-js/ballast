@@ -9,7 +9,9 @@ declare namespace $util {
 declare const $app: { name: string; stage: string };
 declare const $dev: boolean;
 declare const $cli: { paths: { root: string } };
-declare function $resolve<T extends unknown[]>(values: [...T]): { apply<R>(fn: (values: T) => R): R };
+declare function $resolve<T extends unknown[]>(
+  values: [...T],
+): { apply<R>(fn: (values: { [K in keyof T]: Awaited<T[K]> }) => R): R };
 
 declare namespace sst {
   class Secret {
@@ -56,6 +58,13 @@ declare namespace sst {
       permissions?: { actions: string[]; resources: $util.Input<string>[] }[];
       environment?: Record<string, $util.Input<string>>;
       transform?: { server?: (args: FunctionArgs) => void };
+      edge?: $util.Input<{
+        viewerRequest?: { injection: $util.Input<string>; kvStore?: $util.Input<string> };
+        viewerResponse?: { injection: $util.Input<string>; kvStore?: $util.Input<string> };
+      }>;
+      router?: { instance: unknown };
+      /** Deprecated in SST, in favor of `router` */
+      route?: unknown;
     };
     class React {
       constructor(name: string, args?: ReactArgs, opts?: object);
