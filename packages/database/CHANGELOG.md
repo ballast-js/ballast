@@ -1,5 +1,14 @@
 # @ballast-js/database
 
+## 0.9.0
+
+### Patch Changes
+
+- [#58](https://github.com/ballast-js/ballast/pull/58) [`904e554`](https://github.com/ballast-js/ballast/commit/904e55466af907565d912a0f5a1daa6c2f5dfd1c) - New `createPool` in `@ballast-js/database/pool`: a `pg` pool with defaults that suit Lambda (`max: 3`, a 5-minute idle timeout, UTC sessions and an `error` listener), all of which can be overridden. The `database()` plugin now also bundles `@ballast-js/database` into the server build, so that the pool's queries are traced.
+- Updated dependencies [[`3109656`](https://github.com/ballast-js/ballast/commit/31096561c04f66eeb215bc6135c5e6b70b7e1027), [`dca70fd`](https://github.com/ballast-js/ballast/commit/dca70fd1f87a1b3532af4c2ed33ffba35c9046d4)]:
+  - @ballast-js/core@0.9.0
+  - @ballast-js/config@0.9.0
+
 ## 0.8.1
 
 ### Patch Changes

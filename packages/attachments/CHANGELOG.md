@@ -1,5 +1,13 @@
 # @ballast-js/attachments
 
+## 0.9.0
+
+### Patch Changes
+
+- Updated dependencies [[`3109656`](https://github.com/ballast-js/ballast/commit/31096561c04f66eeb215bc6135c5e6b70b7e1027), [`904e554`](https://github.com/ballast-js/ballast/commit/904e55466af907565d912a0f5a1daa6c2f5dfd1c), [`dca70fd`](https://github.com/ballast-js/ballast/commit/dca70fd1f87a1b3532af4c2ed33ffba35c9046d4)]:
+  - @ballast-js/core@0.9.0
+  - @ballast-js/database@0.9.0
+
 ## 0.8.1
 
 ### Patch Changes

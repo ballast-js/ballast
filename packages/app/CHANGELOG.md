@@ -1,5 +1,25 @@
 # @ballast-js/app
 
+## 0.9.0
+
+### Minor Changes
+
+- [#56](https://github.com/ballast-js/ballast/pull/56) [`959cedf`](https://github.com/ballast-js/ballast/commit/959cedf150ae8a62560b466a23949eac750f8345) - `appInfra` now answers 404 at CloudFront to any path with a dot-file or dot-folder, such as `/.env` or `/.git/config`, except under `/.well-known/`. If your app serves such a path, set `web.blockDotPaths: false`. Sites served through a `Router` are unchanged.
+
+### Patch Changes
+
+- [#60](https://github.com/ballast-js/ballast/pull/60) [`3109656`](https://github.com/ballast-js/ballast/commit/31096561c04f66eeb215bc6135c5e6b70b7e1027) - A `web.concurrency` connection budget now covers the whole app: `databaseConnections` is what all its functions may hold, and the web function gets what the jobs consumer and sweeps leave. With `jobs()`, a budget needs its `maximumConcurrency`.
+
+- [#61](https://github.com/ballast-js/ballast/pull/61) [`ba08441`](https://github.com/ballast-js/ballast/commit/ba08441ff05b2969225650e94e6d1d3d4fe7107a) - The README now lists the permissions a deploy role needs for each feature, and says how to check that a setting was applied after a failed deploy.
+
+- [#62](https://github.com/ballast-js/ballast/pull/62) [`dca70fd`](https://github.com/ballast-js/ballast/commit/dca70fd1f87a1b3532af4c2ed33ffba35c9046d4) - Plugins can add middleware to the root route. `ballast()` generates `virtual:ballast/middleware`, the plugins' middleware in the order they're listed, for the root route to spread into its `middleware` export.
+
+- [#59](https://github.com/ballast-js/ballast/pull/59) [`fe8258c`](https://github.com/ballast-js/ballast/commit/fe8258ca67c2ecf85328fd24c67c3634314c0c9c) - New `web.concurrency` option on `appInfra`: the web function's reserved concurrency, as a number or worked out from `{ databaseConnections, poolSize }`. There is still no limit by default, but a deploy now warns when none is set. `web.concurrency: false` says none is meant.
+- Updated dependencies [[`3109656`](https://github.com/ballast-js/ballast/commit/31096561c04f66eeb215bc6135c5e6b70b7e1027), [`dca70fd`](https://github.com/ballast-js/ballast/commit/dca70fd1f87a1b3532af4c2ed33ffba35c9046d4)]:
+  - @ballast-js/core@0.9.0
+  - @ballast-js/config@0.9.0
+  - @ballast-js/errors@0.9.0
+
 ## 0.8.1
 
 ### Patch Changes
