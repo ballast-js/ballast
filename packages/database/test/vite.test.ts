@@ -9,11 +9,12 @@ describe("the database plugin", () => {
     expect(database().vite).toEqual({ module: "@ballast-js/database/vite" });
   });
 
-  it("adds drizzle-orm to what's bundled", () => {
+  it("adds what imports pg to what's bundled", () => {
     const { bundle } = databaseVitePlugin(undefined as never);
     expect(applyTransformList(["twilio"], bundle)).toEqual([
       "twilio",
       "drizzle-orm",
+      "@ballast-js/database",
     ]);
   });
 });
