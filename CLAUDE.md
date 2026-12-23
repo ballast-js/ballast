@@ -1,7 +1,7 @@
 # Ballast
 
-A monorepo of libraries that several apps share. The repository is public: keep app-specific private details out of
-code, commits, issues and pull requests.
+An application framework for React Router apps, as a monorepo of packages (see [`README.md`](README.md)). The repository
+is public: keep app-specific private details out of code, commits, issues and pull requests.
 
 Releases and changesets are described in [`RELEASING.md`](RELEASING.md).
 
