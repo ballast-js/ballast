@@ -13,11 +13,33 @@ this package, not a separate one.
 | Import | What it is |
 | --- | --- |
 | `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle), `PG_UTC_OPTIONS`, and `withAdvisoryLock` and `lockAdvisory` |
+| `@ballast-js/database/pool` | `createPool`: a `pg` pool with settings that suit Lambda |
 | `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
 | `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
 | `@ballast-js/database/plugin` | `database()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
 | `@ballast-js/database/sst` | `databaseMigratorInfra`, for `sst.config.ts`: the migrator function and its run on each deploy |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
+
+## Connection pool
+
+```ts
+// db/index.ts
+import { createPool } from "@ballast-js/database/pool";
+import { drizzle } from "drizzle-orm/node-postgres";
+
+export const db = drizzle({ client: createPool({ connectionString: env.DATABASE_URL }), schema });
+```
+
+It takes any `pg` `PoolConfig`, and these are its defaults:
+
+- `max: 3`, since every Lambda execution environment holds its own pool
+- `idleTimeoutMillis` of 5 minutes, so that a warm environment reuses its connections
+- sessions in UTC (`PG_UTC_OPTIONS`). `options` of your own are added after it
+- a listener for the pool's `error` event, so that a dropped idle connection doesn't crash the process. It logs, or calls your `onError`
+
+A setting in the connection string, such as `?options=` or `?sslmode=`, wins over the one passed, as `pg` does it.
+
+If you trace queries, list the [`database()` plugin](#tracing-queries), which builds `pg` into the server bundle.
 
 ## Advisory locks
 
