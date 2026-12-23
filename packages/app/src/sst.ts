@@ -28,6 +28,8 @@
  *   component, so they're linked there.
  * - **Dot-paths are answered 404 at CloudFront** (`/.env`, `/.git/config` and the like, but not `/.well-known/`), so
  *   that scanners don't reach the web function. `web.blockDotPaths: false` turns it off.
+ * - **You're told when the web function has no concurrency limit**, as a burst of requests can then use up a
+ *   database's connections. `web.concurrency` sets one, or says that none is meant.
  * - **What each package needs**: they come from plugins, such as `database()`, which creates the migrator, `jobs()`,
  *   which creates a queue and its consumer, and `sweeps()`. What depends on the stage goes in `pluginOptions`.
  *
@@ -72,6 +74,30 @@ if (/\\/\\./.test(event.request.uri.replace(/^\\/\\.well-known\\//, "/"))) {
   return { statusCode: 404, statusDescription: "Not Found" };
 }
 `;
+
+/** The web function's reserved concurrency: given, or worked out from what the database can take. `false` for no limit. */
+export type WebConcurrency =
+  | number
+  | {
+      /** How many database connections the web function may hold in all. Leave room for whatever else connects. */
+      databaseConnections: number;
+      /** The most that each Lambda's pool opens: its `max`, which is 3 for `createPool`'s default */
+      poolSize: number;
+    }
+  | false;
+
+function reservedConcurrency(concurrency: WebConcurrency | undefined) {
+  if (concurrency === undefined || concurrency === false) return undefined;
+  const reserved =
+    typeof concurrency === "number" ? concurrency : Math.floor(concurrency.databaseConnections / concurrency.poolSize);
+  // 0 would stop the function from ever running
+  if (!Number.isInteger(reserved) || reserved < 1) {
+    throw new Error(
+      `web.concurrency has to allow at least 1 Lambda, as a whole number, but ${JSON.stringify(concurrency)} gives ${reserved}`,
+    );
+  }
+  return reserved;
+}
 
 export type CopyFile = { from: string; to?: string };
 
@@ -159,6 +185,12 @@ export type AppInfraOptions<
      * covered, as its edge code belongs to the `Router`.
      */
     blockDotPaths?: boolean;
+    /**
+     * The most web Lambdas that can run at once (in each region), so that a burst of requests can't use up the database's
+     * connections. There's no limit by default, and a deploy says so until this is given: `false` means none is meant.
+     * Reserving concurrency takes it from the AWS account's pool, of which 100 has to stay unreserved.
+     */
+    concurrency?: WebConcurrency;
     /** Files bundled with the web function alone, after `copyFiles` */
     copyFiles?: CopyFile[];
     /** Last word on the server function's args, after everything here has been applied */
@@ -220,6 +252,8 @@ export async function appInfra<
       );
     }
   }
+  // Worked out before anything is created, so that a wrong one stops the deploy early
+  const reserved = reservedConcurrency(options.web.concurrency);
   const manifest = options.config ? options.config.manifest : options.manifest;
   const plugins: readonly BallastPlugin[] = options.config?.plugins ?? [];
   const pluginOptions: Record<string, unknown> = options.pluginOptions ?? {};
@@ -409,10 +443,18 @@ export async function appInfra<
                 : {}),
             };
           });
+          if (reserved !== undefined) args.concurrency = { reserved };
           // SST reads `args` itself, so the result goes back into it. The transforms get a copy, so that what they were given
           // doesn't change under them: a build hook that calls the one before it would otherwise find itself.
           Object.assign(args, applyTransformList({ ...args }, transforms.webServer));
           options.web.transformServer?.(args);
+          // Checked last, as a transform may have set a limit of its own
+          if (options.web.concurrency === undefined && !args.concurrency) {
+            console.warn(
+              `${options.web.name} has no concurrency limit, so a burst of requests can start enough Lambdas to use up ` +
+                "your database's connections. Set web.concurrency in appInfra, or set it to false if you mean to have none.",
+            );
+          }
         },
       },
     },

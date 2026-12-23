@@ -190,6 +190,44 @@ describe("appInfra", () => {
     expect(find("React")[0]!.args).not.toHaveProperty("edge");
   });
 
+  /** The server function's args, as they are once everything has been applied to them */
+  const serverArgs = () => {
+    const args: any = {};
+    find("React")[0]!.args.transform.server(args);
+    return args;
+  };
+
+  it.each([
+    [15, 15],
+    [{ databaseConnections: 50, poolSize: 3 }, 16],
+  ])("limits the web function's concurrency, given %j", async (concurrency, reserved) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await appInfra({ ...base, web: { name: "Web", concurrency } });
+    expect(serverArgs().concurrency).toEqual({ reserved });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it.each([0, 1.5, { databaseConnections: 2, poolSize: 3 }, { databaseConnections: 10, poolSize: 0 }])(
+    "won't take a concurrency of %j, before creating anything",
+    async (concurrency) => {
+      await expect(appInfra({ ...base, web: { name: "Web", concurrency } })).rejects.toThrow("web.concurrency");
+      expect(created).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["warns when nothing limits the web function", {}, 1],
+    ["doesn't warn when no limit is meant", { concurrency: false as const }, 0],
+    ["doesn't warn when transformServer sets one", { transformServer: (args: any) => (args.concurrency = { reserved: 5 }) }, 0],
+  ])("%s", async (_, web, warnings) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await appInfra({ ...base, web: { name: "Web", ...web } });
+    serverArgs();
+    expect(warn).toHaveBeenCalledTimes(warnings);
+    warn.mockRestore();
+  });
+
   it("leaves Sentry out when the app doesn't use it", async () => {
     stubSst();
     await appInfra(base);
