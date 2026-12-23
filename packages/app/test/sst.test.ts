@@ -216,6 +216,32 @@ describe("appInfra", () => {
     },
   );
 
+  it("leaves room in a connection budget for the jobs consumer and sweeps", async () => {
+    const config = defineBallast({
+      manifest,
+      plugins: [
+        jobs({ queue: "./app/jobs", maximumConcurrency: 4 }),
+        sweeps({ schedules: { cleanup: "rate(1 day)", prune: "rate(1 day)" }, handlerDir: "handlers" }),
+      ],
+    });
+    const web = { name: "Web", concurrency: { databaseConnections: 60, poolSize: 3 } };
+    await appInfra({ ...base, config, web });
+    expect(serverArgs().concurrency).toEqual({ reserved: 14 }); // 20, less 4 consumers and 2 sweeps
+
+    await expect(
+      appInfra({ ...base, config, web: { name: "Web", concurrency: { databaseConnections: 18, poolSize: 3 } } }),
+    ).rejects.toThrow("after 6 for the jobs consumer and sweeps");
+  });
+
+  it("won't work out a budget while nothing limits the jobs consumer, but takes a number", async () => {
+    const web = { name: "Web", concurrency: { databaseConnections: 60, poolSize: 3 } };
+    await expect(appInfra({ ...withJobs, web })).rejects.toThrow("maximumConcurrency");
+
+    stubSst();
+    await appInfra({ ...withJobs, web: { name: "Web", concurrency: 10 } });
+    expect(serverArgs().concurrency).toEqual({ reserved: 10 });
+  });
+
   it.each([
     ["warns when nothing limits the web function", {}, 1],
     ["doesn't warn when no limit is meant", { concurrency: false as const }, 0],

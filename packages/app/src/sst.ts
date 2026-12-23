@@ -79,21 +79,31 @@ if (/\\/\\./.test(event.request.uri.replace(/^\\/\\.well-known\\//, "/"))) {
 export type WebConcurrency =
   | number
   | {
-      /** How many database connections the web function may hold in all. Leave room for whatever else connects. */
+      /**
+       * How many database connections the app's functions may hold in all. The web function gets what the jobs consumer
+       * and sweeps leave. Leave room for whatever else connects, such as the migrator.
+       */
       databaseConnections: number;
       /** The most that each Lambda's pool opens: its `max`, which is 3 for `createPool`'s default */
       poolSize: number;
     }
   | false;
 
-function reservedConcurrency(concurrency: WebConcurrency | undefined) {
+/** `others` is the most Lambdas besides the web function's that can run at once, which a budget leaves room for */
+function reservedConcurrency(concurrency: WebConcurrency | undefined, others: number) {
   if (concurrency === undefined || concurrency === false) return undefined;
-  const reserved =
-    typeof concurrency === "number" ? concurrency : Math.floor(concurrency.databaseConnections / concurrency.poolSize);
+  const budget = typeof concurrency === "object";
+  if (budget && others === Infinity) {
+    throw new Error(
+      "web.concurrency can't be worked out from a connection budget while nothing limits the jobs consumer: give jobs() a maximumConcurrency",
+    );
+  }
+  const reserved = budget ? Math.floor(concurrency.databaseConnections / concurrency.poolSize) - others : concurrency;
   // 0 would stop the function from ever running
   if (!Number.isInteger(reserved) || reserved < 1) {
     throw new Error(
-      `web.concurrency has to allow at least 1 Lambda, as a whole number, but ${JSON.stringify(concurrency)} gives ${reserved}`,
+      `web.concurrency has to allow at least 1 Lambda, as a whole number, but ${JSON.stringify(concurrency)} gives ${reserved}` +
+        (budget && others ? `, after ${others} for the jobs consumer and sweeps` : ""),
     );
   }
   return reserved;
@@ -252,8 +262,6 @@ export async function appInfra<
       );
     }
   }
-  // Worked out before anything is created, so that a wrong one stops the deploy early
-  const reserved = reservedConcurrency(options.web.concurrency);
   const manifest = options.config ? options.config.manifest : options.manifest;
   const plugins: readonly BallastPlugin[] = options.config?.plugins ?? [];
   const pluginOptions: Record<string, unknown> = options.pluginOptions ?? {};
@@ -296,6 +304,11 @@ export async function appInfra<
       }),
     });
   }
+
+  const reserved = reservedConcurrency(
+    options.web.concurrency,
+    resources.reduce((total, resource) => total + (resource.maxLambdas ?? 0), 0),
+  );
 
   const config = configInfra(manifest, {
     ...Object.assign({}, ...resources.map((resource) => resource.settings)),

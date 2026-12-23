@@ -10,6 +10,8 @@ export type JobsPluginOptions = {
   /** The queue's SST name, which its dead-letter queue and alarm are named from. Keep it short: see `jobsQueueInfra`. */
   name?: string;
   consumerTimeoutMinutes?: number;
+  /** The most consumer Lambdas that can run at once, from 2 to 1000. There's no limit without it. */
+  maximumConcurrency?: number;
 };
 
 export type JobsDeployOptions = {

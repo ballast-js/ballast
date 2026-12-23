@@ -14,6 +14,8 @@ const sweepsResource: InfraResource<
   NonNullable<SweepsInfraOptions["function"]>,
   unknown
 > = ({ schedules, handlerDir }, deploy, { opts }) => ({
+  // One run of each sweep at a time, as long as none takes longer than its schedule's interval
+  maxLambdas: Object.keys(schedules).length,
   create: ({ functionArgs, dependsOn, handler }) => {
     const directory = handlerDir.replace(/^\.\//, "");
 
