@@ -6,6 +6,7 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 - every function gets the same environment, links and permissions
 - secrets are linked to the web app's server function alone
 - [dot-paths are answered 404 at CloudFront](#dot-paths)
+- [a deploy warns you when the web function has no concurrency limit](#web-concurrency)
 - each package says what it needs, through its plugin: `jobs()`, say, adds the queue URL and permission to send to it
 
 | Import | What it is |
@@ -38,6 +39,25 @@ What stays in the app: the bucket, domains, and anything specific to it, passed 
 Scanners ask for paths like `/.env` and `/.git/config`. CloudFront answers 404 to any path with a dot-file or dot-folder, so that these don't start Lambdas or query the database. `/.well-known/` is let through.
 
 This runs before your own `web.args.edge.viewerRequest.injection`, which is kept. If your app has routes with a segment that starts with a dot, turn it off with `web: { blockDotPaths: false }`. A site served through a `Router` (`web.args.router`) isn't covered, as SST only takes edge code from the `Router` itself.
+
+## Web concurrency
+
+Without a limit, a burst of requests can start enough web Lambdas to use up your database's connections. Set the web function's reserved concurrency, either as a number or from a connection budget:
+
+```ts
+web: { name: "MyApp", concurrency: 20 }
+// or: 60 connections for the web app, from pools of 3, is 20 Lambdas
+web: { name: "MyApp", concurrency: { databaseConnections: 60, poolSize: 3 } }
+```
+
+`poolSize` is your pool's `max` (3 by default for [`createPool`](../database/README.md#connection-pool)). Leave room in the budget for the job consumer, sweeps and migrator, which connect too. The limit is for each region.
+
+There is no default limit, as the right one depends on your database. A deploy warns until you set `concurrency`; `concurrency: false` says that you mean to have none. It doesn't warn if `transformServer` or a `webServer` transform sets the function's `concurrency`.
+
+Before setting one:
+
+- Reserved concurrency comes out of the AWS account's limit, of which at least 100 has to stay unreserved
+- The role that deploys needs `lambda:PutFunctionConcurrency`, `lambda:GetFunctionConcurrency` and `lambda:DeleteFunctionConcurrency`
 
 ## The Ballast config
 
