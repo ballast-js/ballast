@@ -7,6 +7,7 @@
  */
 import type { AppClientTransforms } from "./client.js";
 import type { LambdaTransforms } from "./lambda.js";
+import type { MiddlewareTransforms } from "./middleware.js";
 import type { AppServerTransforms } from "./server.js";
 import type { AppInfraTransforms } from "./sst.js";
 import type { ViteTransforms } from "./vite.js";
@@ -42,6 +43,8 @@ export type BallastPlugin<
   server?: ModuleRef;
   /** For `appInfra`, in `sst.config.ts` */
   infra?: ModuleRef;
+  /** For `virtual:ballast/middleware`, which the app's root route exports */
+  middleware?: ModuleRef;
   /** For `ballast`, in `vite.config.ts` */
   vite?: ModuleRef;
   /** For the handlers `appInfra` generates, in the Lambda function */
@@ -79,6 +82,10 @@ export type ClientPluginFactory<Options = never> = (
 export type ServerPluginFactory<Options = never> = (
   options: Options,
 ) => AppServerTransforms;
+
+export type MiddlewarePluginFactory<Options = never> = (
+  options: Options,
+) => MiddlewareTransforms;
 
 export type InfraPluginFactory<Options = never> = (
   options: Options,

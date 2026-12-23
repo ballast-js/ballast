@@ -142,7 +142,7 @@ Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript k
 
 ## Writing a plugin
 
-A plugin names a module for each place it adds to (`client`, `server`, `infra`, `vite` and `lambda`, all optional). It can also create resources of its own, as `jobs()` does, and name app modules that define background jobs (`jobModules`), for the consumer to import. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
+A plugin names a module for each place it adds to (`client`, `server`, `middleware`, `infra`, `vite` and `lambda`, all optional). It can also create resources of its own, as `jobs()` does, and name app modules that define background jobs (`jobModules`), for the consumer to import. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
 
 ```ts
 // app/plugins/logLevel.ts
@@ -163,6 +163,21 @@ plugins: [{ name: "log-level", infra: { module: "./app/plugins/logLevel" } }],
 Plugins' transforms run in the order the plugins are listed. A plugin that replaces the request handler goes before `sentry()`, so that yours is the handler Sentry wraps.
 
 The `infra` modules are loaded with `vite` as `sst.config.ts` runs, so SST's globals (`$app`, `sst`, `aws`) aren't available in them: transforms are told the `stage`.
+
+## Middleware
+
+A plugin with `middleware`, such as [`auth()`](../auth/README.md#as-a-plugin), adds to the root route's. `ballast()`
+builds the list, in the order the plugins are listed, and the app spreads it into its root route once:
+
+```ts
+// app/root.tsx
+import ballastMiddleware from "virtual:ballast/middleware";
+
+export const middleware = [...ballastMiddleware];
+```
+
+The module is for the server only, and its type comes with `@ballast-js/app/virtual`. A plugin's factory returns
+`{ middleware: [(list) => [...list, mine]] }`.
 
 ## The React Router entry files
 
