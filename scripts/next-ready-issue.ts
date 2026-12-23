@@ -17,7 +17,7 @@
  *      startable. These fallbacks stay in Backlog: --promote only moves pulled-in ones.
  *   3. Startable: Status Ready, or Backlog, and every direct blocker resolved. A blocker is resolved when it's
  *      closed or its Status on the board is Done. A blocked issue is never picked, even one that someone set to
- *      Ready by hand.
+ *      Ready by hand. An issue in Someday is never picked, and still blocks whatever it blocks.
  *   4. Ties go to the item's position on the board; fallbacks are ordered by it too.
  *
  * There is no dependency solver here: every edge is an explicit "blocked by" on the issue, and a blocked issue's
