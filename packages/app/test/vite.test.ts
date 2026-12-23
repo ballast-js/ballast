@@ -111,6 +111,29 @@ describe("ballast", () => {
     await expect(clientBuild([ballast(), importsServer])).rejects.toThrow("can't be imported by browser code");
   });
 
+  it("gives the app every plugin's middleware, in order", async () => {
+    const load = async (root: string) => {
+      const server = await createServer({ ...viteConfig([ballast()], root), server: { middlewareMode: true, ws: false } });
+      try {
+        return (await server.ssrLoadModule(`${app}/middleware.entry.ts`))["default"] as { from: string }[];
+      } finally {
+        await server.close();
+      }
+    };
+    expect((await load(app)).map((one) => one.from)).toEqual(["first", "second"]);
+    expect(await load(noConfig)).toEqual([]);
+  });
+
+  it("refuses to give browser code the middleware", async () => {
+    const importsMiddleware: Plugin = {
+      name: "imports-middleware",
+      transform(code, id) {
+        if (id.endsWith("entry.client.ts")) return `import "virtual:ballast/middleware";\n${code}`;
+      },
+    };
+    await expect(clientBuild([ballast(), importsMiddleware])).rejects.toThrow("can't be imported by browser code");
+  });
+
   it("starts the dev server again when the config, or what it loads, changes", async () => {
     const server = await createServer({ ...viteConfig([ballast()]), server: { middlewareMode: true, ws: false } });
     try {

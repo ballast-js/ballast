@@ -456,6 +456,33 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@ballast-js/auth@workspace:packages/auth":
+  version: 0.0.0-use.local
+  resolution: "@ballast-js/auth@workspace:packages/auth"
+  dependencies:
+    "@ballast-js/core": "workspace:^"
+    "@types/node": "npm:^24"
+    better-auth: "npm:^1.7.31"
+    better-call: "npm:1.4.6"
+    react-router: "npm:^8.5.4"
+    typescript: "npm:^7.0.2"
+    vitest: "npm:^5.1.2"
+    zod: "npm:^4.0.0"
+  peerDependencies:
+    better-auth: ^1.7.0
+    better-call: ^1.4.0
+    react-router: ^8.0.0
+    zod: ^4.0.0
+  peerDependenciesMeta:
+    better-auth:
+      optional: true
+    better-call:
+      optional: true
+    zod:
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@ballast-js/config@workspace:^, @ballast-js/config@workspace:packages/config":
   version: 0.0.0-use.local
   resolution: "@ballast-js/config@workspace:packages/config"
@@ -604,6 +631,123 @@ __metadata:
       optional: true
   languageName: unknown
   linkType: soft
+
+"@better-auth/core@npm:1.7.31":
+  version: 1.7.31
+  resolution: "@better-auth/core@npm:1.7.31"
+  dependencies:
+    "@standard-schema/spec": "npm:^1.1.0"
+    zod: "npm:^4.6.6"
+  peerDependencies:
+    "@better-auth/utils": ^0.4.2 || ^0.5.0
+    "@better-fetch/fetch": 1.3.3
+    "@opentelemetry/api": ^1.9.0
+    better-call: ~1.4.5
+    jose: ^6.1.0
+    kysely: ^0.28.5 || ^0.29.0
+    nanostores: ^1.0.1
+  peerDependenciesMeta:
+    "@opentelemetry/api":
+      optional: true
+  checksum: 10c0/dbe00248db58407f912aeb5d7f5343282f12928cc0f96c75da207c0995947eb2a648e623afce75e0d7615838319d9e1bb433847986d7ed709f53f26454001fa4
+  languageName: node
+  linkType: hard
+
+"@better-auth/drizzle-adapter@npm:1.7.31":
+  version: 1.7.31
+  resolution: "@better-auth/drizzle-adapter@npm:1.7.31"
+  peerDependencies:
+    "@better-auth/core": ^1.7.31
+    "@better-auth/utils": ^0.4.2 || ^0.5.0
+    drizzle-orm: ^0.45.2 || >=1.0.0-rc.1 <2.0.0
+  peerDependenciesMeta:
+    drizzle-orm:
+      optional: true
+  checksum: 10c0/aeb48ceead20f3d29171f72da88434898b74d89e1fdcc597d0538f2357da2913272c41238c7807729eb41a31d0336424c32b64a640f7938317c0e58ae27bf5f9
+  languageName: node
+  linkType: hard
+
+"@better-auth/kysely-adapter@npm:1.7.31":
+  version: 1.7.31
+  resolution: "@better-auth/kysely-adapter@npm:1.7.31"
+  peerDependencies:
+    "@better-auth/core": ^1.7.31
+    "@better-auth/utils": ^0.4.2 || ^0.5.0
+    kysely: ^0.28.17 || ^0.29.0
+  peerDependenciesMeta:
+    kysely:
+      optional: true
+  checksum: 10c0/a0e36eb0f72a47ab8227c5a36a3b687313f59d83d5af46127e0c291d1ba48ecfaaff2b308d853f4aaf3b5bd27834594ec064c2336c68705c0c768d1af2af1d52
+  languageName: node
+  linkType: hard
+
+"@better-auth/memory-adapter@npm:1.7.31":
+  version: 1.7.31
+  resolution: "@better-auth/memory-adapter@npm:1.7.31"
+  peerDependencies:
+    "@better-auth/core": ^1.7.31
+    "@better-auth/utils": ^0.4.2 || ^0.5.0
+  checksum: 10c0/22947fac046d5fe81b1bd805346269f6a5c151a1b4546ea21afef64547dfc30764aa8667b832ab6d1980fc4f56daec123211ef48aeffd2583c4281d0aff22665
+  languageName: node
+  linkType: hard
+
+"@better-auth/mongo-adapter@npm:1.7.31":
+  version: 1.7.31
+  resolution: "@better-auth/mongo-adapter@npm:1.7.31"
+  peerDependencies:
+    "@better-auth/core": ^1.7.31
+    "@better-auth/utils": ^0.4.2 || ^0.5.0
+    mongodb: ^6.0.0 || ^7.0.0
+  peerDependenciesMeta:
+    mongodb:
+      optional: true
+  checksum: 10c0/8e6db910c5e3541073412eeaa031bab0b5d4d235e555488c60f3e04a5794cc3797f4055a22cf1341939710cf3506f1229d2fc1e992f7ab69ecaa3ca354f5cc63
+  languageName: node
+  linkType: hard
+
+"@better-auth/prisma-adapter@npm:1.7.31":
+  version: 1.7.31
+  resolution: "@better-auth/prisma-adapter@npm:1.7.31"
+  peerDependencies:
+    "@better-auth/core": ^1.7.31
+    "@better-auth/utils": ^0.4.2 || ^0.5.0
+    "@prisma/client": ^5.0.0 || ^6.0.0 || ^7.0.0
+    prisma: ^5.0.0 || ^6.0.0 || ^7.0.0
+  peerDependenciesMeta:
+    "@prisma/client":
+      optional: true
+    prisma:
+      optional: true
+  checksum: 10c0/a25a7cb2b6c7559923d2f54717d98e06ef8a53353c3e6d1078a9b58fe74b0017a70ef3cbcac8ccf2d2088e1ddd314cca05297883f672a5b3364f160cfa7f2a1b
+  languageName: node
+  linkType: hard
+
+"@better-auth/telemetry@npm:1.7.31":
+  version: 1.7.31
+  resolution: "@better-auth/telemetry@npm:1.7.31"
+  peerDependencies:
+    "@better-auth/core": ^1.7.31
+    "@better-auth/utils": ^0.4.2 || ^0.5.0
+    "@better-fetch/fetch": 1.3.3
+  checksum: 10c0/3cd940ff350d555d5ff187886c6bf2a8f9c880c2e5d01090313e7e1deeaf07529663f1f8a73cf6c7f553afaa923695540f86935bcd17edeb52bb174daec80d7e
+  languageName: node
+  linkType: hard
+
+"@better-auth/utils@npm:0.5.3, @better-auth/utils@npm:^0.5.0":
+  version: 0.5.3
+  resolution: "@better-auth/utils@npm:0.5.3"
+  dependencies:
+    "@noble/hashes": "npm:^2.0.1"
+  checksum: 10c0/41aba2bc5f291f1269d74c3f515af22035ae592cde586886d29e5d4293d267c84c7b98014e520c2921a489730f4dca920f229b08a2ae670657dbcbe4d66908a0
+  languageName: node
+  linkType: hard
+
+"@better-fetch/fetch@npm:1.3.3, @better-fetch/fetch@npm:^1.3.1":
+  version: 1.3.3
+  resolution: "@better-fetch/fetch@npm:1.3.3"
+  checksum: 10c0/10e995589a825b78b1a729934eba463fb2832b65b5e846bb7f8610a5b5dd64c853120d392e6948c895c4a484f6bc1a9566ccbf65daa460a79859d72a4521b067
+  languageName: node
+  linkType: hard
 
 "@changesets/apply-release-plan@npm:^8.2.0":
   version: 8.2.0
@@ -1698,6 +1842,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@noble/ciphers@npm:^2.2.0":
+  version: 2.5.0
+  resolution: "@noble/ciphers@npm:2.5.0"
+  checksum: 10c0/8c35b67c70275ec2ce9fdf74c6c3272d85a1ccd99cb28f2e0298762666864f881aa60c183b1d4fa8a5e8cbf7d63a4daa25cbf6f5ba0d04a666ae42879242265f
+  languageName: node
+  linkType: hard
+
+"@noble/hashes@npm:^2.0.1, @noble/hashes@npm:^2.2.0":
+  version: 2.5.1
+  resolution: "@noble/hashes@npm:2.5.1"
+  checksum: 10c0/bfaff549b81b7e8f3c16fc8c4fd38d6c98f5e126d4f3c790c1f991a6f112a45185c5fcb625520a5fb318720941aa10ca596f7dead2f2ff13b8bc8e466fa91d5f
+  languageName: node
+  linkType: hard
+
 "@opentelemetry/api@npm:^1.9.1":
   version: 1.10.0
   resolution: "@opentelemetry/api@npm:1.10.0"
@@ -2741,6 +2899,104 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"better-auth@npm:^1.7.31":
+  version: 1.7.31
+  resolution: "better-auth@npm:1.7.31"
+  dependencies:
+    "@better-auth/core": "npm:1.7.31"
+    "@better-auth/drizzle-adapter": "npm:1.7.31"
+    "@better-auth/kysely-adapter": "npm:1.7.31"
+    "@better-auth/memory-adapter": "npm:1.7.31"
+    "@better-auth/mongo-adapter": "npm:1.7.31"
+    "@better-auth/prisma-adapter": "npm:1.7.31"
+    "@better-auth/telemetry": "npm:1.7.31"
+    "@better-auth/utils": "npm:0.5.3"
+    "@better-fetch/fetch": "npm:1.3.3"
+    "@noble/ciphers": "npm:^2.2.0"
+    "@noble/hashes": "npm:^2.2.0"
+    better-call: "npm:1.4.6"
+    defu: "npm:^6.1.4"
+    jose: "npm:^6.2.3"
+    kysely: "npm:^0.28.17 || ^0.29.0"
+    nanostores: "npm:^1.3.0"
+    zod: "npm:^4.6.6"
+  peerDependencies:
+    "@lynx-js/react": "*"
+    "@prisma/client": ^5.0.0 || ^6.0.0 || ^7.0.0
+    "@sveltejs/kit": ^2.0.0 || ^3.0.0
+    "@tanstack/react-start": ^1.0.0
+    "@tanstack/solid-start": ^1.0.0
+    drizzle-kit: ">=0.31.4 || >=1.0.0-beta.1"
+    drizzle-orm: ^0.45.2 || >=1.0.0-rc.1 <2.0.0
+    mongodb: ^6.0.0 || ^7.0.0
+    mysql2: ^3.0.0
+    next: ^14.0.0 || ^15.0.0 || ^16.0.0
+    pg: ^8.0.0
+    prisma: ^5.0.0 || ^6.0.0 || ^7.0.0
+    react: ^18.0.0 || ^19.0.0
+    react-dom: ^18.0.0 || ^19.0.0
+    solid-js: ^1.0.0
+    svelte: ^4.0.0 || ^5.0.0
+    vitest: ^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0
+    vue: ^3.0.0
+  peerDependenciesMeta:
+    "@lynx-js/react":
+      optional: true
+    "@prisma/client":
+      optional: true
+    "@sveltejs/kit":
+      optional: true
+    "@tanstack/react-start":
+      optional: true
+    "@tanstack/solid-start":
+      optional: true
+    drizzle-kit:
+      optional: true
+    drizzle-orm:
+      optional: true
+    mongodb:
+      optional: true
+    mysql2:
+      optional: true
+    next:
+      optional: true
+    pg:
+      optional: true
+    prisma:
+      optional: true
+    react:
+      optional: true
+    react-dom:
+      optional: true
+    solid-js:
+      optional: true
+    svelte:
+      optional: true
+    vitest:
+      optional: true
+    vue:
+      optional: true
+  checksum: 10c0/05765a3c0ee6c7cfda7b4f3fe3d66b01908cc3b6ae15f6316a626636e4ad44b4c2d29c5653d505e10ff3321b3bd07c8e658c026dc0034c19652e7d68a925fd0f
+  languageName: node
+  linkType: hard
+
+"better-call@npm:1.4.6":
+  version: 1.4.6
+  resolution: "better-call@npm:1.4.6"
+  dependencies:
+    "@better-auth/utils": "npm:^0.5.0"
+    "@better-fetch/fetch": "npm:^1.3.1"
+    rou3: "npm:^0.9.1"
+    set-cookie-parser: "npm:^3.1.2"
+  peerDependencies:
+    zod: ^4.0.0
+  peerDependenciesMeta:
+    zod:
+      optional: true
+  checksum: 10c0/25cec2d95604396dde81be1db465c95591452083aa5459dbcc8b9c244fe7255211fef71d352243b45ba19264bd675151259412bf5fc1790ca78e9fd4abf80ce4
+  languageName: node
+  linkType: hard
+
 "bowser@npm:^2.11.0":
   version: 2.15.1
   resolution: "bowser@npm:2.15.1"
@@ -2810,6 +3066,13 @@ __metadata:
   version: 8.0.2
   resolution: "deepmerge-ts@npm:8.0.2"
   checksum: 10c0/2be1628a305b8621e4e1abec9ec397aba9745d3c50da714a12e1ac60dc3eb32ee4ea8e1be4c240baf18bbc26f6c6c3e75a4492cfa74cebef70321e5a4ad4f1c2
+  languageName: node
+  linkType: hard
+
+"defu@npm:^6.1.4":
+  version: 6.1.7
+  resolution: "defu@npm:6.1.7"
+  checksum: 10c0/e6635388103c8be3c574ac31302f6930e5e6eeedba32cb1b30cf993c7d9fb571aec2485446dfa23bfa63e55e66156fe109027a9695db82a50f931e91e8d4bedb
   languageName: node
   linkType: hard
 
@@ -3449,10 +3712,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"jose@npm:^6.2.3":
+  version: 6.3.1
+  resolution: "jose@npm:6.3.1"
+  checksum: 10c0/3d5389b9de826b1ec2a51677ba41b986f2c034ee5505c39290ba8d5f925c46cd23e563c1fee39891b129060aeea99102ffabb0ad37ab3510d48cdd28479c15df
+  languageName: node
+  linkType: hard
+
 "jsonc-parser@npm:^3.3.1":
   version: 3.3.1
   resolution: "jsonc-parser@npm:3.3.1"
   checksum: 10c0/269c3ae0a0e4f907a914bf334306c384aabb9929bd8c99f909275ebd5c2d3bc70b9bcd119ad794f339dec9f24b6a4ee9cd5a8ab2e6435e730ad4075388fc2ab6
+  languageName: node
+  linkType: hard
+
+"kysely@npm:^0.28.17 || ^0.29.0":
+  version: 0.29.10
+  resolution: "kysely@npm:0.29.10"
+  checksum: 10c0/626beaea5ef352ae9f08d582cc43b1a9ab0c41718f777a03bd7d62692531efce9e95f36ecbcd76c7a09ef4b6de0ec70fed87f91194dce53a89c70c0b5fd60d9f
   languageName: node
   linkType: hard
 
@@ -3650,6 +3927,13 @@ __metadata:
   bin:
     nanoid: bin/nanoid.cjs
   checksum: 10c0/856e8bf3bddb959d65997bd94908be030dbc5e6ed88fb3af2a638e51d1938f4d4f454c7c7231aba340775224f88b8cfd3ce1693c70471bfd05f5b6a2227c0c1e
+  languageName: node
+  linkType: hard
+
+"nanostores@npm:^1.3.0":
+  version: 1.5.5
+  resolution: "nanostores@npm:1.5.5"
+  checksum: 10c0/8d7d2c8452e5e9345ed4bc053e7158334e7ab8e6488cd9400d365d81cc76867155bb579a658d7cb5791755216d32a59119518b2adb4078e0b2dbe2d5e46d6030
   languageName: node
   linkType: hard
 
@@ -4175,6 +4459,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"rou3@npm:^0.9.1":
+  version: 0.9.2
+  resolution: "rou3@npm:0.9.2"
+  checksum: 10c0/4b0ab14fbd3a7c60ffee1af644f618a9e76dd218cd4fbb585b8fa3601a3f25857c2b1656a215389379a7aef1e1e1897fd55e835658e9c3a5d9683571b36b3bd6
+  languageName: node
+  linkType: hard
+
 "scheduler@npm:^0.28.0":
   version: 0.28.0
   resolution: "scheduler@npm:0.28.0"
@@ -4206,6 +4497,13 @@ __metadata:
   bin:
     sentry: dist/bin.cjs
   checksum: 10c0/4c1de192a541e71a00f0391e8f44248f6b209e9178d5d3985aa8477b3f68c72336cfb163a1a8e5e839eb25495811ffeeebd0ac8bb497fca637d5ce726487425e
+  languageName: node
+  linkType: hard
+
+"set-cookie-parser@npm:^3.1.2":
+  version: 3.2.3
+  resolution: "set-cookie-parser@npm:3.2.3"
+  checksum: 10c0/58df4a9d9d86b7b9c75529234126c170ca47fb53a903d6e222c706730e1e9c1020b5c4262df2bab642c0a04f9ac55cec47840f24be11b6ef86e6d3e155f830e3
   languageName: node
   linkType: hard
 
@@ -4846,7 +5144,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zod@npm:^4.0.0":
+"zod@npm:^4.0.0, zod@npm:^4.6.6":
   version: 4.6.7
   resolution: "zod@npm:4.6.7"
   checksum: 10c0/4ce2eb14034317b7254e347ca37b5ad591cf8333147030cf05b9b5d31692d45073f7f2747aa50cf8c6b29012194d2b22978cecc89969cf34a0d18e89d0ee7d7b

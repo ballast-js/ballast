@@ -14,7 +14,7 @@ export type BallastViteOptions = {
 };
 
 const DEFAULT_CONFIG_FILE = "ballast.config.ts";
-const SIDES = ["client", "server"] as const;
+const SIDES = ["client", "server", "middleware"] as const;
 type Side = (typeof SIDES)[number];
 const virtualId = (side: Side) => `virtual:ballast/${side}`;
 const JOIN_MODULE = "@ballast-js/core/transforms";
@@ -23,23 +23,26 @@ const JOIN_MODULE = "@ballast-js/core/transforms";
 const fromRoot = (root: string, module: string) => (module.startsWith(".") ? path.resolve(root, module) : module);
 
 /** The code of a virtual module: the transforms of every plugin that has some for this side, joined */
-function transformsModule(root: string, refs: ModuleRef[]) {
+function transformsModule(root: string, side: Side, refs: ModuleRef[]) {
   const file = (module: string) => JSON.stringify(fromRoot(root, module));
   return [
-    `import { joinTransforms } from "${JOIN_MODULE}";`,
+    `import { applyTransformList, joinTransforms } from "${JOIN_MODULE}";`,
     ...refs.flatMap((ref, i) => [
       `import factory${i} from ${file(ref.module)};`,
       ref.options
         ? `import options${i} from ${file(ref.options)};`
         : `const options${i} = ${JSON.stringify(ref.args) ?? "undefined"};`,
     ]),
-    `export default joinTransforms([${refs.map((_, i) => `factory${i}(options${i})`).join(", ")}]);`,
+    `const transforms = joinTransforms([${refs.map((_, i) => `factory${i}(options${i})`).join(", ")}]);`,
+    // Middleware is given to the app as the list itself, for its root route to export
+    side === "middleware" ? "export default applyTransformList([], transforms.middleware);" : "export default transforms;",
   ].join("\n");
 }
 
 /**
  * For `vite.config.ts`: reads the app's Ballast config, gives the app its plugins' transforms as
- * `virtual:ballast/client` and `virtual:ballast/server`, and sets up what goes into the server build.
+ * `virtual:ballast/client` and `virtual:ballast/server`, and their middleware as `virtual:ballast/middleware`, and sets
+ * up what goes into the server build.
  *
  * ```ts
  * import { ballast } from "@ballast-js/app/vite";
@@ -47,7 +50,7 @@ function transformsModule(root: string, refs: ModuleRef[]) {
  * export default defineConfig({ plugins: [ballast(), reactRouter()] });
  * ```
  *
- * Without a config, both modules are empty. For drizzle, list `database()` from `@ballast-js/database/plugin` in the
+ * Without a config, all three are empty. For drizzle, list `database()` from `@ballast-js/database/plugin` in the
  * config.
  */
 export function ballast(options: BallastViteOptions = {}): Plugin {
@@ -130,12 +133,13 @@ export function ballast(options: BallastViteOptions = {}): Plugin {
     load(id) {
       const side = SIDES.find((s) => id === `\0${virtualId(s)}`);
       if (!side) return;
-      // The server's transforms can hold settings and code that mustn't reach the browser
-      if (side === "server" && this.environment.config.consumer === "client") {
+      // The server's transforms and middleware can hold settings and code that mustn't reach the browser
+      if (side !== "client" && this.environment.config.consumer === "client") {
         this.error(`${virtualId(side)} can't be imported by browser code`);
       }
       return transformsModule(
         root,
+        side,
         (config?.plugins ?? []).flatMap((plugin) => plugin[side] ?? []),
       );
     },

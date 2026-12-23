@@ -28,6 +28,10 @@
       "types": "./dist/sst.d.ts",
       "default": "./dist/sst.js"
     },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "default": "./dist/middleware.js"
+    },
     "./server": {
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
