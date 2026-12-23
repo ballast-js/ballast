@@ -1,5 +1,8 @@
 # Ballast
 
+> [!NOTE]
+> This README is a placeholder written by an LLM. The plan is to rewrite it by hand at some later date, once things settle down.
+
 Ballast is an application framework for [React Router](https://reactrouter.com) apps. React Router handles the web part: routes, loaders, actions and rendering. Ballast handles what most apps end up needing around it, such as a database, background jobs, mail, sign-in sessions, file uploads, error reporting and deployment. For now, it deploys to AWS, using [SST](https://sst.dev).
 
 It started as code we extracted from three apps that had each solved the same problems separately.
