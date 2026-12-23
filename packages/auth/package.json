@@ -1,0 +1,78 @@
+{
+  "name": "@ballast-js/auth",
+  "version": "0.8.1",
+  "description": "Authentication plumbing for Ballast apps: React Router contexts, a session middleware and guards, and Better Auth secret rotation.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ballast-js/ballast.git",
+    "directory": "packages/auth"
+  },
+  "homepage": "https://github.com/ballast-js/ballast/tree/main/packages/auth#readme",
+  "bugs": "https://github.com/ballast-js/ballast/issues",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./better-auth": {
+      "types": "./dist/better-auth.d.ts",
+      "default": "./dist/better-auth.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "default": "./dist/middleware.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "yarn build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ballast-js/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "better-auth": "^1.7.0",
+    "better-call": "^1.4.0",
+    "react-router": "^8.0.0",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "better-auth": {
+      "optional": true
+    },
+    "better-call": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "better-auth": "^1.7.31",
+    "better-call": "1.4.6",
+    "react-router": "^8.5.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
