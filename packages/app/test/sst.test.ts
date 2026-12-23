@@ -140,6 +140,56 @@ describe("appInfra", () => {
     expect(find("React")[0]!.args.link).toHaveLength(2);
   });
 
+  /** Runs the web app's viewer-request injection on a path, giving what it returns early, if anything */
+  const viewerRequest = (uri: string) => {
+    const { injection } = find("React")[0]!.args.edge.viewerRequest;
+    return new Function("event", injection)({ request: { uri, headers: {} } });
+  };
+
+  it.each(["/.env", "/.git/config", "/app/.env", "/.well-known/.env", "/.well-knownx", "/.well-known"])(
+    "answers 404 at CloudFront to %s",
+    async (uri) => {
+      await appInfra(base);
+      expect(viewerRequest(uri)).toMatchObject({ statusCode: 404 });
+    },
+  );
+
+  it.each(["/", "/users/1", "/assets/app.min.js", "/.well-known/security.txt", "/.well-known/acme-challenge/abc"])(
+    "lets %s through",
+    async (uri) => {
+      await appInfra(base);
+      expect(viewerRequest(uri)).toBeUndefined();
+    },
+  );
+
+  it("runs the app's own edge code after blocking dot-paths", async () => {
+    const viewerResponse = { injection: "response" };
+    await appInfra({
+      ...base,
+      web: {
+        name: "Web",
+        args: {
+          edge: { viewerRequest: { injection: "return event.request.uri;", kvStore: "arn:kv" }, viewerResponse },
+        },
+      },
+    });
+    const { edge } = find("React")[0]!.args;
+    expect(edge.viewerRequest.kvStore).toBe("arn:kv");
+    expect(edge.viewerResponse).toBe(viewerResponse);
+    expect(viewerRequest("/page")).toBe("/page");
+    expect(viewerRequest("/.env")).toMatchObject({ statusCode: 404 });
+  });
+
+  it("leaves the edge alone when dot-path blocking is turned off, or the site is served through a Router", async () => {
+    const edge = { viewerRequest: { injection: "own" } };
+    await appInfra({ ...base, web: { name: "Web", blockDotPaths: false, args: { edge } } });
+    expect(find("React")[0]!.args.edge).toBe(edge);
+
+    stubSst();
+    await appInfra({ ...base, web: { name: "Web", args: { router: { instance: {} as never } } } });
+    expect(find("React")[0]!.args).not.toHaveProperty("edge");
+  });
+
   it("leaves Sentry out when the app doesn't use it", async () => {
     stubSst();
     await appInfra(base);

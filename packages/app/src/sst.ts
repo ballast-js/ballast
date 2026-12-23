@@ -26,6 +26,8 @@
  * - **Secrets are linked to the web app's server function alone**, never to the component, which would also put their
  *   values in the build command's environment (where `sst diff` prints them). Under `sst dev` the dev server is the
  *   component, so they're linked there.
+ * - **Dot-paths are answered 404 at CloudFront** (`/.env`, `/.git/config` and the like, but not `/.well-known/`), so
+ *   that scanners don't reach the web function. `web.blockDotPaths: false` turns it off.
  * - **What each package needs**: they come from plugins, such as `database()`, which creates the migrator, `jobs()`,
  *   which creates a queue and its consumer, and `sweeps()`. What depends on the stage goes in `pluginOptions`.
  *
@@ -63,6 +65,13 @@ import { loadInfraTransforms } from "./infraConfig.js";
 type FunctionArgs = sst.aws.FunctionArgs;
 type ResourceOpts = ConstructorParameters<typeof sst.aws.Function>[2];
 type WebArgs = NonNullable<ConstructorParameters<typeof sst.aws.React>[1]>;
+
+/** CloudFront Function code, run for each request: 404 for a dot-file or dot-folder anywhere but `/.well-known/` itself */
+const BLOCK_DOT_PATHS = `
+if (/\\/\\./.test(event.request.uri.replace(/^\\/\\.well-known\\//, "/"))) {
+  return { statusCode: 404, statusDescription: "Not Found" };
+}
+`;
 
 export type CopyFile = { from: string; to?: string };
 
@@ -144,6 +153,12 @@ export type AppInfraOptions<
     > & {
       environment?: Record<string, $util.Input<string>>;
     };
+    /**
+     * Answer 404 at CloudFront to any path with a dot-file or dot-folder, such as `/.env`, except under `/.well-known/`.
+     * On by default, and runs before `args.edge.viewerRequest.injection`. A site served through a `Router` isn't
+     * covered, as its edge code belongs to the `Router`.
+     */
+    blockDotPaths?: boolean;
     /** Files bundled with the web function alone, after `copyFiles` */
     copyFiles?: CopyFile[];
     /** Last word on the server function's args, after everything here has been applied */
@@ -332,10 +347,24 @@ export async function appInfra<
 
   const webInstall = installFor("web");
 
+  // A site served through a Router can't have `edge` of its own: SST refuses it
+  const blockDotPaths =
+    (options.web.blockDotPaths ?? true) && !options.web.args?.router && !options.web.args?.route;
+  const edge = blockDotPaths
+    ? $resolve([options.web.args?.edge]).apply(([edge]) => ({
+        ...edge,
+        viewerRequest: {
+          ...edge?.viewerRequest,
+          injection: BLOCK_DOT_PATHS + (edge?.viewerRequest?.injection ?? ""),
+        },
+      }))
+    : options.web.args?.edge;
+
   const web = new sst.aws.React(
     options.web.name,
     {
       ...options.web.args,
+      ...(edge ? { edge } : {}),
       // The secrets are linked to the server function alone (see `transform` below), except under `sst dev`, where the
       // dev server is the command this component's links are given to
       link: $dev ? [...links, ...config.links] : links,

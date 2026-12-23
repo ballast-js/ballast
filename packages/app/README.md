@@ -5,6 +5,7 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 - everything that runs app code waits for the migrator
 - every function gets the same environment, links and permissions
 - secrets are linked to the web app's server function alone
+- [dot-paths are answered 404 at CloudFront](#dot-paths)
 - each package says what it needs, through its plugin: `jobs()`, say, adds the queue URL and permission to send to it
 
 | Import | What it is |
@@ -31,6 +32,12 @@ const app = await appInfra({
 Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/database` for `database()`, and `@ballast-js/jobs` for `jobs()` and `sweeps()`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
 
 What stays in the app: the bucket, domains, and anything specific to it, passed as `links`, `environment`, `copyFiles`, `web.args` and each function's `function` extras.
+
+## Dot-paths
+
+Scanners ask for paths like `/.env` and `/.git/config`. CloudFront answers 404 to any path with a dot-file or dot-folder, so that these don't start Lambdas or query the database. `/.well-known/` is let through.
+
+This runs before your own `web.args.edge.viewerRequest.injection`, which is kept. If your app has routes with a segment that starts with a dot, turn it off with `web: { blockDotPaths: false }`. A site served through a `Router` (`web.args.router`) isn't covered, as SST only takes edge code from the `Router` itself.
 
 ## The Ballast config
 
