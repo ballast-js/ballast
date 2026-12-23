@@ -89,6 +89,11 @@ export type InfraResource<
   permissions?: InfraPermission<Value>[];
   /** It creates a function that runs the app's background jobs */
   runsJobs?: boolean;
+  /**
+   * The most Lambdas of its own that can run at once, each holding database connections, or `Infinity` when nothing
+   * limits them. A connection budget for the web function leaves room for them.
+   */
+  maxLambdas?: number;
   /** What has to exist before any app code runs */
   prepare?: (app: InfraResourceApp<FunctionArgs, Dependency>) => {
     /** The web app, and everything any plugin creates, is created after these */

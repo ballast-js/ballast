@@ -32,6 +32,7 @@ const jobsResource: InfraResource<
     // Lets .perform() enqueue from any function
     permissions: [{ actions: ["sqs:SendMessage"], resources: [jobs.queue.arn] }],
     runsJobs: true,
+    maxLambdas: maximumConcurrency ?? Infinity,
     create: ({ functionArgs, dependsOn, handler, jobModules }) => ({
       ...jobs,
       consumer: jobs.subscribe(

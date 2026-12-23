@@ -46,11 +46,11 @@ Without a limit, a burst of requests can start enough web Lambdas to use up your
 
 ```ts
 web: { name: "MyApp", concurrency: 20 }
-// or: 60 connections for the web app, from pools of 3, is 20 Lambdas
+// or: 60 connections in all, in pools of 3, is room for 20 Lambdas
 web: { name: "MyApp", concurrency: { databaseConnections: 60, poolSize: 3 } }
 ```
 
-`poolSize` is your pool's `max` (3 by default for [`createPool`](../database/README.md#connection-pool)). Leave room in the budget for the job consumer, sweeps and migrator, which connect too. The limit is for each region.
+`poolSize` is your pool's `max` (3 by default for [`createPool`](../database/README.md#connection-pool)). From a budget, the web function gets what's left after the jobs consumer and sweeps: with 20 Lambdas' room, `jobs({ maximumConcurrency: 4 })` and 2 sweeps, that's 14. A budget therefore needs `maximumConcurrency` if you list `jobs()`. Each sweep counts as 1, so allow more for one that can take longer than its interval. Leave room for the migrator too, and anything outside the app. The limit is for each region, and the budget doesn't divide between them.
 
 There is no default limit, as the right one depends on your database. A deploy warns until you set `concurrency`; `concurrency: false` says that you mean to have none. It doesn't warn if `transformServer` or a `webServer` transform sets the function's `concurrency`.
 
