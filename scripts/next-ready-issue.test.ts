@@ -107,7 +107,7 @@ describe("pickNextIssue skips", () => {
     expect(pickedNumbers([parent, child])).toBe(child.number);
   });
 
-  it.each(["In Progress", "In Review", "Done", null])(
+  it.each(["Someday", "In Progress", "In Review", "Done", null])(
     "items with status %s",
     (status) => {
       const taken = item({ status });
@@ -251,6 +251,17 @@ describe("pickNextIssue blockers", () => {
     const result = pickNextIssue([blocker, dependent]);
     expect(result.next).toBe(dependent);
     expect(result.promote).toEqual([dependent]);
+  });
+
+  it("treats a blocker in Someday as unresolved, and promotes neither issue", () => {
+    const blocker = item({ status: "Someday" });
+    const dependent = item({
+      status: "Backlog",
+      blockedBy: [blockedBy(blocker)],
+    });
+    const result = pickNextIssue([blocker, dependent]);
+    expect(result.next).toBeUndefined();
+    expect(result.promote).toEqual([]);
   });
 
   it("treats a closed blocker as resolved", () => {

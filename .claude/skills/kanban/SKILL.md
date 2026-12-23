@@ -13,8 +13,15 @@ automatically. The board and the repository are both public.
   order.
 - **Sub-issues** group an issue that decomposes into smaller ones. A parent with sub-issues is a _tracking issue_: never
   work it directly, and close it by hand once all its children are Done.
-- **Blocked by** relationships say what has to finish first. They are the only source of ordering between issues.
-- **Status** is Backlog (not yet startable), Ready (startable), In Progress, In Review, or Done.
+- **Blocked by** relationships say what has to finish first.
+- **Position on the board** says what to do first among issues that could all be started: higher is sooner. Drag an issue
+  to change it. It only decides between issues in the same milestone, or between issues with none, and Backlog and Ready
+  count the same.
+- **Status** is Someday (needs a decision, or an app that needs it, before anyone should work on it), Backlog (planned),
+  Ready (startable), In Progress, In Review, or Done.
+
+An issue in Someday is never picked, whatever its position, and neither is anything it blocks. Only move one to Backlog
+when the user asks. New issues are put in Backlog, so when you create one for Someday, set its Status afterwards.
 
 ## Instructions
 
@@ -25,10 +32,10 @@ node scripts/next-ready-issue.ts --promote
 ```
 
 It picks the earliest open milestone, then the first issue on the board that is Ready, or Backlog with every blocker
-resolved (`--promote` moves those to Ready). It never returns closed issues, tracking parents, or blocked issues. An
-issue with **no milestone** is picked when an open milestoned issue is blocked by it (the output says `Needed by: #N`),
-and, last of all, when nothing in a milestone is startable. It exits 1 when nothing is startable and lists what is
-waiting on what; report that to the user rather than working around it.
+resolved (`--promote` moves those to Ready). It never returns closed issues, tracking parents, blocked issues, or
+issues in Someday. An issue with **no milestone** is picked when an open milestoned issue is blocked by it (the output
+says `Needed by: #N`), and, last of all, when nothing in a milestone is startable. It exits 1 when nothing is startable
+and lists what is waiting on what; report that to the user rather than working around it.
 
 Only fall back to querying the project by hand if the script fails or its assumptions (project number and owner) no
 longer hold.
