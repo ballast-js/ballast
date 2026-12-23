@@ -69,6 +69,19 @@ describe("jobsQueueInfra", () => {
     ]);
   });
 
+  it("limits how many consumers run at once", () => {
+    jobsQueueInfra("Jobs", { maximumConcurrency: 5 }).subscribe({ handler: "h" });
+    expect(subscriptions[0]?.[1]).toEqual({
+      batch: { partialResponses: true },
+      transform: { eventSourceMapping: { scalingConfig: { maximumConcurrency: 5 } } },
+    });
+  });
+
+  it.each([1, 1001, 2.5])("won't take a maximumConcurrency of %s, before creating anything", (maximumConcurrency) => {
+    expect(() => jobsQueueInfra("Jobs", { maximumConcurrency })).toThrow("maximumConcurrency");
+    expect(created).toEqual([]);
+  });
+
   it("passes resource options on to the consumer", () => {
     const consumerOpts = { dependsOn: [] };
     jobsQueueInfra("Jobs").subscribe({ handler: "h" }, consumerOpts);

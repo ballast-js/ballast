@@ -149,7 +149,10 @@ const app = await appInfra({
 });
 ```
 
-`jobs()` also takes `name` and `consumerTimeoutMinutes`, as `jobsQueueInfra` does.
+`jobs()` also takes `name`, `consumerTimeoutMinutes` and `maximumConcurrency`, as `jobsQueueInfra` does.
+
+A backlog can scale the consumer out until its Lambdas use up your database's connections, as each holds a pool of its
+own. `jobs({ queue: "./app/jobs", maximumConcurrency: 5 })` stops it at 5 (AWS takes 2 to 1000).
 
 The `sweeps()` plugin takes the schedules and the directory of [sweep handlers](#scheduled-sweeps). `appInfra` creates
 a cron for each, with a generated handler around your file, so Sentry's `lambda` setup wraps it without your file doing

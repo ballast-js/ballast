@@ -22,6 +22,11 @@ export type JobsQueueInfraOptions = {
    */
   consumerTimeoutMinutes?: number;
   /**
+   * The most consumer Lambdas that can run at once, from 2 to 1000: the event source mapping's maximum concurrency.
+   * Without it, a backlog can scale the consumer out until it uses up a database's connections.
+   */
+  maximumConcurrency?: number;
+  /**
    * An SNS topic to notify when a job lands in the dead-letter queue. No alarm is created without one, so pass
    * `undefined` for stages that shouldn't page anyone.
    */
@@ -39,8 +44,16 @@ export type JobsQueueInfraOptions = {
  */
 export function jobsQueueInfra(
   name: string,
-  { consumerTimeoutMinutes = 1, alarmTopicArn, opts }: JobsQueueInfraOptions = {},
+  { consumerTimeoutMinutes = 1, maximumConcurrency, alarmTopicArn, opts }: JobsQueueInfraOptions = {},
 ) {
+  // AWS's limits, checked here so that a wrong one stops the deploy before anything is created
+  if (
+    maximumConcurrency !== undefined &&
+    !(Number.isInteger(maximumConcurrency) && maximumConcurrency >= 2 && maximumConcurrency <= 1000)
+  ) {
+    throw new Error(`maximumConcurrency has to be a whole number from 2 to 1000, not ${maximumConcurrency}`);
+  }
+
   const minutes = (n: number) =>
     n === 1 ? (`${n} minute` as const) : (`${n} minutes` as const);
 
@@ -96,7 +109,12 @@ export function jobsQueueInfra(
     ) =>
       queue.subscribe(
         { ...consumer, timeout: minutes(consumerTimeoutMinutes) },
-        { batch: { partialResponses: true } },
+        {
+          batch: { partialResponses: true },
+          ...(maximumConcurrency === undefined
+            ? {}
+            : { transform: { eventSourceMapping: { scalingConfig: { maximumConcurrency } } } }),
+        },
         consumerOpts,
       ),
   };

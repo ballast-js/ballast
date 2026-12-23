@@ -16,12 +16,13 @@ const jobsResource: InfraResource<
   Omit<Parameters<Queue["subscribe"]>[0], "handler">,
   unknown
 > = (
-  { queue, name = "Jobs", consumerTimeoutMinutes },
+  { queue, name = "Jobs", consumerTimeoutMinutes, maximumConcurrency },
   deploy,
   { opts },
 ) => {
   const jobs = jobsQueueInfra(name, {
     consumerTimeoutMinutes,
+    maximumConcurrency,
     alarmTopicArn: deploy?.alarmTopicArn as JobsQueueInfraOptions["alarmTopicArn"],
     opts: opts as JobsQueueInfraOptions["opts"],
   });
