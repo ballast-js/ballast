@@ -27,6 +27,7 @@ jobs:
       # The packages typecheck against each other's built types
       - run: yarn build
       - run: yarn typecheck
+      - run: yarn typecheck:scripts
 
   test:
     runs-on: ubuntu-latest

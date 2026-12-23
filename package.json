@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "typecheck": "yarn workspaces foreach -A run typecheck",
-    "test": "yarn workspaces foreach -A run test",
+    "typecheck:scripts": "tsc -p scripts",
+    "test": "vitest run --dir scripts && yarn workspaces foreach -A run test",
     "changeset": "changeset",
     "version-packages": "changeset version && yarn install --mode=update-lockfile",
     "release": "yarn build && changeset publish"
@@ -18,7 +19,10 @@
   "devDependencies": {
     "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.2.0",
+    "@types/node": "^24",
     "oxlint": "^1.98.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.0.0"
   }
 }

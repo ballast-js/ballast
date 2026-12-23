@@ -2733,8 +2733,11 @@ __metadata:
   dependencies:
     "@changesets/changelog-github": "npm:^2.0.1"
     "@changesets/cli": "npm:^3.2.0"
+    "@types/node": "npm:^24"
     oxlint: "npm:^1.98.0"
     typescript: "npm:^7.0.2"
+    vitest: "npm:^5.1.2"
+    zod: "npm:^4.0.0"
   languageName: unknown
   linkType: soft
 
