@@ -57,7 +57,10 @@ export const middleware = [signedOutOnly];
 export const middleware = [requireSignedIn];
 
 // app/routes/api.auth.ts, at "api/auth/*"
-export const { loader, action } = betterAuthRoute(auth);
+// Export each by name: React Router's build can't remove a destructured route export
+const authRoute = betterAuthRoute(auth);
+export const loader = authRoute.loader;
+export const action = authRoute.action;
 ```
 
 `loadUser` is only called when there's a session, and returning null makes the visitor count as signed out. It's also
