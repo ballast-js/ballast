@@ -130,7 +130,16 @@ export function rotateSessionCookiesMiddleware(
   };
 }
 
-/** The exports of the app's `api/auth/*` route module */
+/**
+ * The exports of the app's `api/auth/*` route module. Export each by name, since React Router's build can't remove a
+ * destructured route export:
+ *
+ * ```ts
+ * const authRoute = betterAuthRoute(auth);
+ * export const loader = authRoute.loader;
+ * export const action = authRoute.action;
+ * ```
+ */
 export function betterAuthRoute(auth: BetterAuthInstance) {
   const handle = ({ request }: { request: Request }) => auth.handler(request);
   return { loader: handle, action: handle };
