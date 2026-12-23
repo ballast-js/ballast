@@ -1,5 +1,17 @@
 # @ballast-js/jobs
 
+## 0.9.0
+
+### Patch Changes
+
+- [#60](https://github.com/ballast-js/ballast/pull/60) [`3109656`](https://github.com/ballast-js/ballast/commit/31096561c04f66eeb215bc6135c5e6b70b7e1027) - A `web.concurrency` connection budget now covers the whole app: `databaseConnections` is what all its functions may hold, and the web function gets what the jobs consumer and sweeps leave. With `jobs()`, a budget needs its `maximumConcurrency`.
+
+- [#61](https://github.com/ballast-js/ballast/pull/61) [`ba08441`](https://github.com/ballast-js/ballast/commit/ba08441ff05b2969225650e94e6d1d3d4fe7107a) - The README now lists the permissions a deploy role needs for each feature, and says how to check that a setting was applied after a failed deploy.
+
+- [#60](https://github.com/ballast-js/ballast/pull/60) [`c906c49`](https://github.com/ballast-js/ballast/commit/c906c499f842cacf03d816b2d2fd19ebc0f7bf88) - New `maximumConcurrency` option on `jobs()` and `jobsQueueInfra`: the most consumer Lambdas that can run at once. There's still no limit by default.
+- Updated dependencies [[`3109656`](https://github.com/ballast-js/ballast/commit/31096561c04f66eeb215bc6135c5e6b70b7e1027), [`dca70fd`](https://github.com/ballast-js/ballast/commit/dca70fd1f87a1b3532af4c2ed33ffba35c9046d4)]:
+  - @ballast-js/core@0.9.0
+
 ## 0.8.1
 
 ### Patch Changes

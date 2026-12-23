@@ -1,5 +1,13 @@
 # @ballast-js/core
 
+## 0.9.0
+
+### Patch Changes
+
+- [#60](https://github.com/ballast-js/ballast/pull/60) [`3109656`](https://github.com/ballast-js/ballast/commit/31096561c04f66eeb215bc6135c5e6b70b7e1027) - A `web.concurrency` connection budget now covers the whole app: `databaseConnections` is what all its functions may hold, and the web function gets what the jobs consumer and sweeps leave. With `jobs()`, a budget needs its `maximumConcurrency`.
+
+- [#62](https://github.com/ballast-js/ballast/pull/62) [`dca70fd`](https://github.com/ballast-js/ballast/commit/dca70fd1f87a1b3532af4c2ed33ffba35c9046d4) - Plugins can add middleware to the root route. `ballast()` generates `virtual:ballast/middleware`, the plugins' middleware in the order they're listed, for the root route to spread into its `middleware` export.
+
 ## 0.8.1
 
 No changes in this release.
