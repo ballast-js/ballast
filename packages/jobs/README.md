@@ -149,6 +149,8 @@ const app = await appInfra({
 });
 ```
 
+A deploy role with less than full access needs [these permissions](../app/README.md#deploy-role-permissions).
+
 `jobs()` also takes `name`, `consumerTimeoutMinutes` and `maximumConcurrency`, as `jobsQueueInfra` does.
 
 A backlog can scale the consumer out until its Lambdas use up your database's connections, as each holds a pool of its
