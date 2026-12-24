@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { defineConfig, secret, variable } from "../src/index";
+import { envSecrets } from "../src/env";
 import { loadEnv } from "../src/react-router";
 
 const manifest = defineConfig({
@@ -17,20 +18,26 @@ describe("loadEnv while prerendering", () => {
     expect(loadEnv(manifest, { secrets, source: prerendering }).REQUIRED).toBe("from-adapter");
   });
 
+  test("stands in for an adapter that reads nothing from the environment", () => {
+    const secrets = { read: () => undefined };
+
+    expect(loadEnv(manifest, { secrets, source: prerendering }).REQUIRED).toBe("not-given-to-the-build");
+  });
+
   test("stands in for required secrets only", () => {
-    expect(loadEnv(manifest, { secrets: null, source: prerendering })).toEqual({ REQUIRED: "not-given-to-the-build", PLAIN: "p" });
+    expect(loadEnv(manifest, { secrets: envSecrets, source: prerendering })).toEqual({ REQUIRED: "not-given-to-the-build", PLAIN: "p" });
   });
 
   test("keeps a value the build does have, and replaces an empty one", () => {
-    expect(loadEnv(manifest, { secrets: null, source: { ...prerendering, REQUIRED: "real" } }).REQUIRED).toBe("real");
-    expect(loadEnv(manifest, { secrets: null, source: { ...prerendering, REQUIRED: "" } }).REQUIRED).toBe("not-given-to-the-build");
+    expect(loadEnv(manifest, { secrets: envSecrets, source: { ...prerendering, REQUIRED: "real" } }).REQUIRED).toBe("real");
+    expect(loadEnv(manifest, { secrets: envSecrets, source: { ...prerendering, REQUIRED: "" } }).REQUIRED).toBe("not-given-to-the-build");
   });
 
   test("still requires plain variables", () => {
-    expect(() => loadEnv(manifest, { secrets: null, source: { IS_RR_BUILD_REQUEST: "yes" } })).toThrow("PLAIN");
+    expect(() => loadEnv(manifest, { secrets: envSecrets, source: { IS_RR_BUILD_REQUEST: "yes" } })).toThrow("PLAIN");
   });
 
   test("stands in for nothing at other times", () => {
-    expect(() => loadEnv(manifest, { secrets: null, source: { PLAIN: "p" } })).toThrow("REQUIRED");
+    expect(() => loadEnv(manifest, { secrets: envSecrets, source: { PLAIN: "p" } })).toThrow("REQUIRED");
   });
 });

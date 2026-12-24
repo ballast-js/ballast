@@ -1,20 +1,34 @@
 import { describe, expect, test } from "vitest";
-import { loadEnv } from "../src/env";
+import { envSecrets, loadEnv } from "../src/env";
 import { defineConfig, secret, variable } from "../src/index";
 import { sstSecrets } from "../src/sst-secrets";
 
-describe("loadEnv with no adapter", () => {
-  test("reads the source, without throwing", () => {
+describe("loadEnv with envSecrets", () => {
+  test("reads the source", () => {
     const manifest = defineConfig({ DATABASE_URL: secret(), PLAIN: variable() });
     const source = { DATABASE_URL: "from-env", PLAIN: "from-env" };
 
-    expect(loadEnv(manifest, { secrets: null, source })).toEqual(source);
+    expect(loadEnv(manifest, { secrets: envSecrets, source })).toEqual(source);
   });
 
   test("doesn't require a secret that's optional locally, even in Lambda", () => {
     const manifest = defineConfig({ STRIPE_KEY: secret().optionalLocally() });
 
-    expect(loadEnv(manifest, { secrets: null, source: { AWS_LAMBDA_FUNCTION_NAME: "worker" } })).toEqual({});
+    expect(loadEnv(manifest, { secrets: envSecrets, source: { AWS_LAMBDA_FUNCTION_NAME: "worker" } })).toEqual({});
+  });
+});
+
+describe("loadEnv with no secrets", () => {
+  test("reads everything else from the source, and no secret", () => {
+    const manifest = defineConfig({ KEY: secret().optional(), PLAIN: variable() });
+
+    expect(loadEnv(manifest, { secrets: null, source: { KEY: "k", PLAIN: "p" } })).toEqual({ PLAIN: "p" });
+  });
+
+  test("fails for a required secret", () => {
+    const manifest = defineConfig({ KEY: secret() });
+
+    expect(() => loadEnv(manifest, { secrets: null, source: { KEY: "k" } })).toThrow("KEY");
   });
 });
 

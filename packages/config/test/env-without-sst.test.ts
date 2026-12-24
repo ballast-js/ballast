@@ -7,10 +7,11 @@ vi.mock("sst", () => {
 
 describe("without sst installed", () => {
   test.each(["../src/env", "../src/react-router"])("%s loads settings", async (entry) => {
+    const { envSecrets } = await import("../src/env");
     const { loadEnv } = (await import(entry)) as typeof import("../src/env");
     const { defineConfig, secret } = await import("../src/index");
 
-    expect(loadEnv(defineConfig({ KEY: secret() }), { secrets: null, source: { KEY: "k" } })).toEqual({ KEY: "k" });
+    expect(loadEnv(defineConfig({ KEY: secret() }), { secrets: envSecrets, source: { KEY: "k" } })).toEqual({ KEY: "k" });
   });
 
   test("the SST adapter doesn't load, which shows the stand-in works", async () => {

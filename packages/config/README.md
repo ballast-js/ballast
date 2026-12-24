@@ -6,7 +6,7 @@ declaration.
 | Import | What it is |
 | --- | --- |
 | `@ballast-js/config` | `defineConfig`, `secret`, `deployed`, `variable` and `parseEnv` |
-| `@ballast-js/config/env` | `loadEnv`, for the running app |
+| `@ballast-js/config/env` | `loadEnv`, for the running app, and `envSecrets` |
 | `@ballast-js/config/sst-secrets` | `sstSecrets`, so that `loadEnv` reads what SST links. `sst` 4 |
 | `@ballast-js/config/sst` | `configInfra`, for `sst.config.ts` |
 
@@ -56,15 +56,21 @@ function wasn't given `links`. Otherwise one marked `.optionalLocally()` would b
 
 ### Without SST
 
-`secrets` is required, so that an app can't leave out its adapter by mistake. `loadEnv(manifest, { secrets: null })`
-reads everything from `process.env`, and needs no `sst`. To get secrets from somewhere else, pass an adapter of your own. Its `read` takes a secret's name and returns its value, or `undefined` to leave it to
-`process.env`:
+`secrets` says where the app's secrets come from, and is required, so that an app can't leave it out by mistake. Neither
+of these needs `sst`:
+
+- `envSecrets`, from `@ballast-js/config/env`, reads them from `process.env`.
+- `null` is for an app with no secrets. Any the manifest does declare are left unset.
+
+To get secrets from somewhere else, write an adapter. Its `read` takes a secret's name and returns its value, or
+`undefined` if it has none. It is also given the environment, to fall back to:
 
 ```ts
 import { loadEnv, type SecretsAdapter } from "@ballast-js/config/env";
 
 const mounted: SecretsAdapter = {
-  read: (name) => (existsSync(`/run/secrets/${name}`) ? readFileSync(`/run/secrets/${name}`, "utf8").trim() : undefined),
+  read: (name, source) =>
+    existsSync(`/run/secrets/${name}`) ? readFileSync(`/run/secrets/${name}`, "utf8").trim() : source[name],
 };
 
 export const env = loadEnv(manifest, { secrets: mounted });

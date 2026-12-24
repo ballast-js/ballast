@@ -1,16 +1,19 @@
-/** The secrets SST links, for `loadEnv` */
+/** SST's secrets adapter for `loadEnv` */
 import { Resource } from "sst";
 import { z } from "zod";
-import type { SecretsAdapter } from "./env.js";
+import { envSecrets, type SecretsAdapter } from "./env.js";
 
 const linkedSecret = z.object({ value: z.string().min(1) });
 
+/**
+ * The secrets SST links. One that isn't linked comes from the environment, as every one does in local development and
+ * tests.
+ */
 export const sstSecrets: SecretsAdapter = {
-  read: (name) => {
+  read: (name, source) => {
     // `in` answers false outside SST, where reading the property would throw
-    if (!(name in Resource)) return undefined;
-    const linked = linkedSecret.safeParse(Reflect.get(Resource, name));
-    return linked.success ? linked.data.value : undefined;
+    const linked = linkedSecret.safeParse(name in Resource ? Reflect.get(Resource, name) : undefined);
+    return linked.success ? linked.data.value : envSecrets.read(name, source);
   },
   // In Lambda, a secret that a deploy requires is only missing if the function wasn't given it
   onMissing: (names, source) => {

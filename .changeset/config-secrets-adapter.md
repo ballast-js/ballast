@@ -14,5 +14,6 @@ import { sstSecrets } from "@ballast-js/config/sst-secrets";
 export const env = loadEnv(manifest, { secrets: sstSecrets });
 ```
 
-To read secrets from `process.env` alone, pass `{ secrets: null }`. The second argument is now this options object, so if
+To read secrets from `process.env` alone, pass `envSecrets`, from `@ballast-js/config/env`. `null` is for an app with no
+secrets: any the manifest declares are left unset. The second argument is now this options object, so if
 you passed an environment to read, pass it as `source` in it.
