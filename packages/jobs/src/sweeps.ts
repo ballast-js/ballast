@@ -8,14 +8,22 @@
  * ```ts
  * import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
  *
- * export const SWEEPS = { "expire-holds": "rate(5 minutes)" } as const satisfies SweepSchedules;
+ * export const SWEEPS = {
+ *   "expire-holds": { every: "5 minutes" },
+ *   "send-digest": { cron: "0 14 * * 1" }, // Mondays at 14:00 UTC
+ * } as const satisfies SweepSchedules;
  * ```
  */
 
-export type SweepSchedules = Record<
-  string,
-  `rate(${string})` | `cron(${string})`
->;
+export type SweepSchedules = Record<string, SweepSchedule>;
+
+/**
+ * When a sweep runs: at an interval, or at the times of a cron expression. The expression is the usual five fields (minute,
+ * hour, day of the month, month, day of the week from 0 for Sunday), in UTC. It can't restrict both kinds of day.
+ */
+export type SweepSchedule =
+  | { every: `${number} ${"minute" | "hour" | "day"}${"" | "s"}`; cron?: never }
+  | { cron: string; every?: never };
 
 export type DefineSweepOptions = {
   /**

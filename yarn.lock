@@ -581,6 +581,7 @@ __metadata:
     "@types/aws-lambda": "npm:^8.10.0"
     "@types/node": "npm:^24"
     "@types/pg": "npm:^8"
+    cron-parser: "npm:^5.11.0"
     drizzle-kit: "npm:^0.31.11"
     drizzle-orm: "npm:^0.45.4"
     pg: "npm:^8.23.1"
@@ -3051,6 +3052,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"cron-parser@npm:^5.11.0":
+  version: 5.11.0
+  resolution: "cron-parser@npm:5.11.0"
+  dependencies:
+    luxon: "npm:^3.7.2"
+  checksum: 10c0/8b5e98d3b535a650bc884822bf0328868d9c5d94b2054a9d900d0738292145812b4e0531abe8ceb8f61a569ce9c7521ee507009bad317262c2a9cff08817ccb1
+  languageName: node
+  linkType: hard
+
 "csstype@npm:^3.2.2":
   version: 3.2.4
   resolution: "csstype@npm:3.2.4"
@@ -3886,6 +3896,13 @@ __metadata:
   dependencies:
     yallist: "npm:^4.0.0"
   checksum: 10c0/cb53e582785c48187d7a188d3379c181b5ca2a9c78d2bce3e7dee36f32761d1c42983da3fe12b55cb74e1779fa94cdc2e5367c028a9b35317184ede0c07a30a9
+  languageName: node
+  linkType: hard
+
+"luxon@npm:^3.7.2":
+  version: 3.7.2
+  resolution: "luxon@npm:3.7.2"
+  checksum: 10c0/ed8f0f637826c08c343a29dd478b00628be93bba6f068417b1d8896b61cb61c6deacbe1df1e057dbd9298334044afa150f9aaabbeb3181418ac8520acfdc2ae2
   languageName: node
   linkType: hard
 
