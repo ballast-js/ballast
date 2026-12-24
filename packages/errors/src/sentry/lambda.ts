@@ -23,7 +23,9 @@ const sentryLambdaPlugin: LambdaPluginFactory<SentryLambdaOptions> = ({
     (handler) => {
       if (!init) return handler;
       sdk.init(forBundledServer(init));
-      errors.use(sentryAdapter(sdk));
+      const adapter = sentryAdapter(sdk);
+      // A container runs these handlers too, where Sentry's Lambda wrapper crashes for want of a Lambda context
+      errors.use(process.env.AWS_LAMBDA_FUNCTION_NAME ? adapter : { ...adapter, wrapHandler: undefined });
       // Reports what the handler throws, and sends what was reported before the Lambda freezes
       return errors.wrap(handler);
     },
