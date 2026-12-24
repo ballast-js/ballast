@@ -270,7 +270,7 @@ export async function appInfra<
   const plugins: readonly BallastPlugin[] = options.config?.plugins ?? [];
   const pluginOptions: Record<string, unknown> = options.pluginOptions ?? {};
   for (const name of Object.keys(pluginOptions)) {
-    if (!plugins.some((plugin) => plugin.name === name && plugin.needs?.some((need) => need.kind !== "nativePackage"))) {
+    if (!plugins.some((plugin) => plugin.name === name && plugin.needs?.some((need) => need.kind !== "nativePackage" && need.kind !== "lock"))) {
       throw new Error(
         `pluginOptions.${name} is for a plugin that the config doesn't list, or that takes no options`,
       );
@@ -295,6 +295,8 @@ export async function appInfra<
         nativePackages.push(need);
         continue;
       }
+      // EventBridge runs each sweep once, so there's nothing to lock
+      if (need.kind === "lock") continue;
       // Each is returned under its plugin's name
       if (resources.some((resource) => resource.name === plugin.name)) {
         throw new Error(`${plugin.name}() needs more than one piece of infrastructure, which appInfra can't provide yet`);

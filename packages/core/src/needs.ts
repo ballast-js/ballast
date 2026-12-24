@@ -1,6 +1,6 @@
 /**
  * What plugins need from wherever an app is deployed, as plain data. A plugin says what it needs, and a deploy target
- * (`appInfra`, for SST on AWS) decides how to provide it.
+ * (`appInfra`, for SST on AWS, or `ballast-container`, for a plain Node container) decides how to provide it.
  *
  * **Internal:** this may change in any release, until a second target has shown that it's right.
  */
@@ -37,7 +37,10 @@ export type ReleaseTaskNeed = {
   name: string;
   /** The name of its handler's file */
   handlerFile: string;
+  /** A function that does the task, for a target that runs it in Lambda */
   lambda: HandlerSource;
+  /** The same, for a target that runs it in a Node process. Secrets come from the environment there. */
+  node: HandlerSource;
   /** A directory, from the app's root, that it reads at run time */
   directory: string;
 };
@@ -52,7 +55,10 @@ export type QueueConsumerNeed = {
   /** The plugin's setting that's given the queue's URL */
   urlSetting: string;
   /** The app's `jobModules` are imported as well as these */
+  /** For a target that gives a Lambda its messages: the Lambda's handler */
   lambda: HandlerSource;
+  /** For a long-running process: a `JobWorker`, from `@ballast-js/jobs` */
+  node: HandlerSource;
   timeoutMinutes?: number;
   maximumConcurrency?: number;
 };
@@ -72,4 +78,17 @@ export type NativePackageNeed = {
   usedBy: "jobs";
 };
 
-export type Need = ReleaseTaskNeed | QueueConsumerNeed | SchedulesNeed | NativePackageNeed;
+/**
+ * A lock that processes share, for a target where more than one could run the same sweep. A target whose scheduler runs
+ * each sweep once has no use for it.
+ */
+export type LockNeed = {
+  kind: "lock";
+  /**
+   * A `(key, run) => Promise<boolean>`: it runs `run` while holding the lock on `key`, and resolves to `false`, without
+   * running it, when something else holds it
+   */
+  node: HandlerSource;
+};
+
+export type Need = ReleaseTaskNeed | QueueConsumerNeed | SchedulesNeed | NativePackageNeed | LockNeed;

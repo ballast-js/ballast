@@ -15,7 +15,7 @@
 
 import type { SweepSchedules } from "@ballast-js/core/needs";
 
-import { awsSchedule } from "./scheduleExpression.js";
+import { awsSchedule } from "../scheduleExpression.js";
 
 export type JobsQueueInfraOptions = {
   /**

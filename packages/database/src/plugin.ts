@@ -1,4 +1,4 @@
-import type { ReleaseTaskNeed } from "@ballast-js/core/needs";
+import type { HandlerSource, ReleaseTaskNeed } from "@ballast-js/core/needs";
 import type { BallastPlugin } from "@ballast-js/core/plugin";
 
 export type DatabaseMigratorOptions = {
@@ -38,32 +38,47 @@ export type DatabaseDeployOptions = {
 export function database({
   migrator,
 }: DatabasePluginOptions = {}): BallastPlugin<"database", DatabaseDeployOptions> {
+  const options = typeof migrator === "object" ? migrator : {};
   return {
     name: "database",
     vite: { module: "@ballast-js/database/vite" },
-    ...(migrator ? { needs: [migration(migrator === true ? {} : migrator)] } : {}),
+    needs: [
+      ...(migrator ? [migration(options)] : []),
+      {
+        kind: "lock",
+        node: generated("createNodeLock", "@ballast-js/database/node", { poolConfig: options.poolConfig }),
+      },
+    ],
   };
 }
 
 function migration({ poolConfig, backfills, migrationsFolder }: DatabaseMigratorOptions): ReleaseTaskNeed {
-  const modules = Object.entries({ poolConfig, backfills }).filter((entry): entry is [string, string] => !!entry[1]);
-  const properties = [
-    ...modules.map(([name]) => name),
-    ...(migrationsFolder ? [`migrationsFolder: ${JSON.stringify(migrationsFolder)}`] : []),
-    "errors: ballastErrors",
-  ];
+  const task = (factory: string, from: string) =>
+    generated(factory, from, { poolConfig, backfills }, [
+      ...(migrationsFolder ? [`migrationsFolder: ${JSON.stringify(migrationsFolder)}`] : []),
+      "errors: ballastErrors",
+    ]);
   return {
     kind: "releaseTask",
     name: "Migrator",
     handlerFile: "migrate",
     directory: migrationsFolder ?? "drizzle",
-    lambda: {
-      imports: [
-        { names: "{ createDeployedMigrator }", from: "@ballast-js/database/lambda" },
-        ...modules.map(([names, from]) => ({ names, from })),
-      ],
-      expression: `createDeployedMigrator({ ${properties.join(", ")} })`,
-      usesErrors: true,
-    },
+    lambda: { ...task("createDeployedMigrator", "@ballast-js/database/lambda"), usesErrors: true },
+    node: { ...task("createNodeMigrator", "@ballast-js/database/node"), usesErrors: true },
+  };
+}
+
+/** A call to `factory`, passing it the default exports of the app's `modules`, under their names */
+function generated(
+  factory: string,
+  from: string,
+  modules: Record<string, string | undefined>,
+  properties: string[] = [],
+): HandlerSource {
+  const given = Object.entries(modules).filter((entry): entry is [string, string] => !!entry[1]);
+  const all = [...given.map(([name]) => name), ...properties];
+  return {
+    imports: [{ names: `{ ${factory} }`, from }, ...given.map(([names, module]) => ({ names, from: module }))],
+    expression: `${factory}(${all.length ? `{ ${all.join(", ")} }` : ""})`,
   };
 }

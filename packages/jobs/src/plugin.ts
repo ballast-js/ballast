@@ -64,6 +64,13 @@ function queueConsumer({
       ],
       expression: "createSqsConsumer(jobs)",
     },
+    node: {
+      imports: [
+        { names: "{ createSqsWorker }", from: "@ballast-js/jobs/sqs-worker" },
+        { names: "{ jobs }", from: queue },
+      ],
+      expression: "createSqsWorker(jobs)",
+    },
   };
 }
 

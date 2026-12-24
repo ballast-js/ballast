@@ -6,6 +6,7 @@ Background work: `defineJob` with pluggable queue backends and an SQS consumer L
 | --- | --- |
 | `@ballast-js/jobs` | `createJobQueue`, `asyncProducer`, `testProducer`, and the `JobProducer` and `JobBackend` interfaces |
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
+| `@ballast-js/jobs/sqs-worker` | `createSqsWorker`, an SQS consumer for a long-running process, as in [a container](../app/README.md#running-in-a-container) |
 | `@ballast-js/jobs/sqs` | `sqsProducer`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue

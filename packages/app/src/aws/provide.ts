@@ -40,7 +40,7 @@ type DeployOptions = { function?: Record<string, unknown>; alarmTopicArn?: unkno
 /** `deploy` is what the app passed in `pluginOptions` for the plugin that has the need */
 export function provide(
   plugin: string,
-  need: Exclude<Need, { kind: "nativePackage" }>,
+  need: Exclude<Need, { kind: "nativePackage" | "lock" }>,
   deploy: DeployOptions | undefined,
   opts: unknown,
 ): Provided {
