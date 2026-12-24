@@ -1,5 +1,12 @@
 # @ballast-js/errors
 
+## 0.10.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ballast-js/core@0.10.2
+
 ## 0.10.1
 
 ### Patch Changes

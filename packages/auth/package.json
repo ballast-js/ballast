@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/auth",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "Authentication plumbing for Ballast apps: React Router contexts, a session middleware and guards, and Better Auth secret rotation.",
   "type": "module",
   "license": "MIT",
