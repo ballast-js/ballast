@@ -27,6 +27,28 @@ describe("the Sentry lambda transforms", () => {
     expect(s.flush).toHaveBeenCalled();
   });
 
+  // As `@sentry/aws-serverless` has: its wrapper reads the Lambda context
+  const lambdaSdk = () => ({ ...sdk(), wrapHandler: vi.fn((handler: () => Promise<unknown>) => handler) });
+
+  it.each([
+    ["use the SDK's own wrapper in Lambda", "worker", 1],
+    ["leave the SDK's wrapper alone outside Lambda, as in a container", "", 0],
+  ])("%s", async (_name, functionName, calls) => {
+    vi.stubEnv("AWS_LAMBDA_FUNCTION_NAME", functionName);
+    const s = lambdaSdk();
+    const errors = createErrorReporter();
+    const failure = new Error("boom");
+    const wrapped = applyTransformList(async () => {
+      throw failure;
+    }, sentryLambdaPlugin({ sdk: s, init: { dsn: "dsn" }, errors }).handler);
+
+    await expect((wrapped as () => Promise<void>)()).rejects.toThrow("boom");
+    expect(s.wrapHandler).toHaveBeenCalledTimes(calls);
+    // Without the SDK's wrapper, Ballast's own reports and flushes
+    expect(s.captureException).toHaveBeenCalledTimes(1 - calls);
+    vi.unstubAllEnvs();
+  });
+
   it("let the app keep runtime channel injection on", () => {
     const s = sdk();
     const init = { dsn: "dsn", enableRuntimeChannelInjection: true };
