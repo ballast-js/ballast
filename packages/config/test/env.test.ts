@@ -18,6 +18,26 @@ describe("loadEnv with envSecrets", () => {
   });
 });
 
+describe("loadEnv with envSecrets in production", () => {
+  const manifest = defineConfig({
+    STRIPE_KEY: secret().optionalLocally(),
+    OPTIONAL_KEY: secret().optional(),
+  });
+  const production = { NODE_ENV: "production" };
+
+  test("fails without a secret that a deploy requires", () => {
+    expect(() => loadEnv(manifest, { secrets: envSecrets, source: production })).toThrow("No value for STRIPE_KEY,");
+  });
+
+  test("accepts it, and lets a truly optional one be unset", () => {
+    expect(loadEnv(manifest, { secrets: envSecrets, source: { ...production, STRIPE_KEY: "k" } })).toEqual({ STRIPE_KEY: "k" });
+  });
+
+  test.each(["development", "test", undefined])("doesn't require it when NODE_ENV is %s", (NODE_ENV) => {
+    expect(loadEnv(manifest, { secrets: envSecrets, source: { NODE_ENV } })).toEqual({});
+  });
+});
+
 describe("loadEnv with no secrets", () => {
   test("reads everything else from the source, and no secret", () => {
     const manifest = defineConfig({ KEY: secret().optional(), PLAIN: variable() });
@@ -59,5 +79,9 @@ describe("loadEnv with sstSecrets in Lambda", () => {
 
   test("doesn't require it outside Lambda", () => {
     expect(loadEnv(manifest, { secrets: sstSecrets, source: {} })).toEqual({});
+  });
+
+  test("requires it in production outside Lambda too, as in a container", () => {
+    expect(() => loadEnv(manifest, { secrets: sstSecrets, source: { NODE_ENV: "production" } })).toThrow("No value for STRIPE_KEY,");
   });
 });

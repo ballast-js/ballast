@@ -33,6 +33,12 @@ describe("loadEnv while prerendering", () => {
     expect(loadEnv(manifest, { secrets: envSecrets, source: { ...prerendering, REQUIRED: "" } }).REQUIRED).toBe("not-given-to-the-build");
   });
 
+  test("doesn't require the deploy's secrets of a production build", () => {
+    const source = { ...prerendering, NODE_ENV: "production" };
+
+    expect(() => loadEnv(manifest, { secrets: envSecrets, source })).not.toThrow();
+  });
+
   test("still requires plain variables", () => {
     expect(() => loadEnv(manifest, { secrets: envSecrets, source: { IS_RR_BUILD_REQUEST: "yes" } })).toThrow("PLAIN");
   });
