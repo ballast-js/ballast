@@ -1,37 +1,42 @@
 /** Loading a manifest's values in the running app */
-import { Resource } from "sst";
-import { z } from "zod";
 import { parseEnv, type Env, type Manifest } from "./index.js";
 
-const linkedSecret = z.object({ value: z.string().min(1) });
+/** Somewhere secrets come from besides the environment, such as SST's links (`sstSecrets` from `./sst-secrets`) */
+export type SecretsAdapter = {
+  /** The secret's value, or nothing if this has none */
+  read: (name: string) => string | undefined;
+  /**
+   * Called when secrets a deploy requires have no value from here or the environment, so that it can throw an error
+   * saying how to provide them
+   */
+  onMissing?: (names: string[], source: Record<string, string | undefined>) => void;
+};
 
-/**
- * The app's validated settings. A secret that SST linked wins; everything else, and every secret when nothing is linked
- * (local development, tests), comes from `source`.
- */
+export type LoadEnvOptions = {
+  /** Where secrets come from. Without it, they come from `source`, like everything else. */
+  secrets?: SecretsAdapter;
+  /** The environment to read. Defaults to `process.env`. */
+  source?: Record<string, string | undefined>;
+};
+
+/** The app's validated settings. A secret the adapter has a value for wins; everything else comes from `source`. */
 export function loadEnv<M extends Manifest>(
   manifest: M,
-  source: Record<string, string | undefined> = process.env,
+  { secrets, source = process.env }: LoadEnvOptions = {},
 ): Env<M> {
   const values = { ...source };
-  for (const [name, { kind }] of Object.entries(manifest)) {
-    // `in` answers false outside SST, where reading the property would throw
-    if (kind !== "secret" || !(name in Resource)) continue;
-    const linked = linkedSecret.safeParse(Reflect.get(Resource, name));
-    if (linked.success) values[name] = linked.data.value;
-  }
+  if (secrets) {
+    for (const [name, { kind }] of Object.entries(manifest)) {
+      if (kind !== "secret") continue;
+      const value = secrets.read(name);
+      if (value) values[name] = value;
+    }
 
-  // In Lambda, a secret that a deploy requires is only missing if the function wasn't given it. One that's optional
-  // locally would otherwise be silently undefined.
-  if (source.AWS_LAMBDA_FUNCTION_NAME) {
+    // One that's optional locally would otherwise be silently undefined in a deploy that lacks it
     const missing = Object.entries(manifest)
       .filter(([name, { kind, mayBeUnsetAtDeploy }]) => kind === "secret" && !mayBeUnsetAtDeploy && !values[name])
       .map(([name]) => name);
-    if (missing.length > 0) {
-      throw new Error(
-        `${source.AWS_LAMBDA_FUNCTION_NAME} has no value for ${missing.join(", ")}. Link the manifest's secrets to it in sst.config.ts`,
-      );
-    }
+    if (missing.length > 0) secrets.onMissing?.(missing, source);
   }
   return parseEnv(manifest, values);
 }

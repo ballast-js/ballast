@@ -1,5 +1,5 @@
 /** `loadEnv` for a React Router app that prerenders pages */
-import { loadEnv as loadRuntimeEnv } from "./env.js";
+import { loadEnv as loadRuntimeEnv, type LoadEnvOptions } from "./env.js";
 import type { Env, Manifest } from "./index.js";
 
 const STAND_IN = "not-given-to-the-build";
@@ -13,10 +13,10 @@ const STAND_IN = "not-given-to-the-build";
  */
 export function loadEnv<M extends Manifest>(
   manifest: M,
-  source: Record<string, string | undefined> = process.env,
+  { secrets, source = process.env }: LoadEnvOptions = {},
 ): Env<M> {
   // Set by React Router while it prerenders, and only then
-  if (source.IS_RR_BUILD_REQUEST !== "yes") return loadRuntimeEnv(manifest, source);
+  if (source.IS_RR_BUILD_REQUEST !== "yes") return loadRuntimeEnv(manifest, { secrets, source });
 
   const standIns = Object.fromEntries(
     Object.entries(manifest)
@@ -25,5 +25,5 @@ export function loadEnv<M extends Manifest>(
       )
       .map(([name]) => [name, STAND_IN]),
   );
-  return loadRuntimeEnv(manifest, { ...source, ...standIns });
+  return loadRuntimeEnv(manifest, { secrets, source: { ...source, ...standIns } });
 }

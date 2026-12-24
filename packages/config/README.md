@@ -6,7 +6,8 @@ declaration.
 | Import | What it is |
 | --- | --- |
 | `@ballast-js/config` | `defineConfig`, `secret`, `deployed`, `variable` and `parseEnv` |
-| `@ballast-js/config/env` | `loadEnv`, for the running app. `sst` 4 |
+| `@ballast-js/config/env` | `loadEnv`, for the running app |
+| `@ballast-js/config/sst-secrets` | `sstSecrets`, so that `loadEnv` reads what SST links. `sst` 4 |
 | `@ballast-js/config/sst` | `configInfra`, for `sst.config.ts` |
 
 Needs `zod` 4.
@@ -40,17 +41,37 @@ tests. Each builder takes a Zod schema; the default is a string. An empty string
 ```ts
 // app/env.ts
 import { loadEnv } from "@ballast-js/config/env";
+import { sstSecrets } from "@ballast-js/config/sst-secrets";
 import { manifest } from "./config/manifest";
 
-export const env = loadEnv(manifest);
+export const env = loadEnv(manifest, { secrets: sstSecrets });
 ```
 
-A linked secret wins over `process.env`. With nothing linked, as in local development and tests, everything comes from
-`process.env`, so `.env` files work without `sst dev`. Code that reads a secret straight from `process.env` won't find
-it once deployed: read `env` instead.
+With `sstSecrets`, a linked secret wins over `process.env`. With nothing linked, as in local development and tests,
+everything comes from `process.env`, so `.env` files work without `sst dev`. Code that reads a secret straight from
+`process.env` won't find it once deployed: read `env` instead.
 
-In Lambda, `loadEnv` also fails if a secret that a deploy requires has no value, which means the function wasn't given
-`links`. Otherwise one marked `.optionalLocally()` would be silently `undefined`.
+In Lambda, `sstSecrets` also makes `loadEnv` fail if a secret that a deploy requires has no value, which means the
+function wasn't given `links`. Otherwise one marked `.optionalLocally()` would be silently `undefined`.
+
+### Without SST
+
+`loadEnv(manifest)` reads everything from `process.env`, and needs no `sst`. To get secrets from somewhere else, pass an
+adapter of your own. Its `read` takes a secret's name and returns its value, or `undefined` to leave it to
+`process.env`:
+
+```ts
+import { loadEnv, type SecretsAdapter } from "@ballast-js/config/env";
+
+const mounted: SecretsAdapter = {
+  read: (name) => (existsSync(`/run/secrets/${name}`) ? readFileSync(`/run/secrets/${name}`, "utf8").trim() : undefined),
+};
+
+export const env = loadEnv(manifest, { secrets: mounted });
+```
+
+An adapter can also have `onMissing`, which is called with the names of any secrets that a deploy requires and that have
+no value, so that it can throw an error saying how to provide them.
 
 ## Deploy
 
@@ -103,8 +124,9 @@ app that prerenders imports `loadEnv` from the React Router entry instead:
 
 ```ts
 import { loadEnv } from "@ballast-js/config/react-router";
+import { sstSecrets } from "@ballast-js/config/sst-secrets";
 
-export const env = loadEnv(manifest);
+export const env = loadEnv(manifest, { secrets: sstSecrets });
 ```
 
 While prerendering, each required secret with no value gets the stand-in `not-given-to-the-build`. At any other time it

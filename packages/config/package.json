@@ -32,7 +32,11 @@
       "types": "./dist/react-router.d.ts",
       "default": "./dist/react-router.js"
     },
-    "./sst": "./src/sst.ts"
+    "./sst": "./src/sst.ts",
+    "./sst-secrets": {
+      "types": "./dist/sst-secrets.d.ts",
+      "default": "./dist/sst-secrets.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

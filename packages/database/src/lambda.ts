@@ -1,6 +1,7 @@
 /** The migrator's Lambda handler, as `appInfra` generates it for the `database()` plugin */
 import { secret } from "@ballast-js/config";
 import { loadEnv } from "@ballast-js/config/env";
+import { sstSecrets } from "@ballast-js/config/sst-secrets";
 import type { ErrorReporter } from "@ballast-js/core/errors";
 import type { PoolConfig } from "pg";
 import { createMigratorHandler, type Backfills, type BackfillHooks } from "./migrator.js";
@@ -36,7 +37,7 @@ function hooks(errors: ErrorReporter | undefined): BackfillHooks {
 
 /** `createMigratorHandler`, connecting to the `DATABASE_URL` setting, which is usually a linked secret */
 export function createDeployedMigrator({ poolConfig, errors, ...options }: DeployedMigratorOptions = {}) {
-  const url = () => loadEnv({ DATABASE_URL: secret() }).DATABASE_URL;
+  const url = () => loadEnv({ DATABASE_URL: secret() }, { secrets: sstSecrets }).DATABASE_URL;
   return createMigratorHandler({
     ...options,
     ...hooks(errors),
