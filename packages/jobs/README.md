@@ -13,23 +13,39 @@ Background work: `defineJob` with pluggable queue backends and an SQS consumer L
 
 ```ts
 // app/jobs/queue.ts
-import { asyncProducer, createJobQueue, testProducer } from "@ballast-js/jobs";
-import { sqsProducer } from "@ballast-js/jobs/sqs";
+import { createJobQueue } from "@ballast-js/jobs";
 
 export type JobContext = { db: Db; mailTransport: Mailer };
 
-const producers = {
-  async: asyncProducer(), // local development
-  test: testProducer(),
-  sqs: sqsProducer({ queueUrl: () => env.JOBS_QUEUE_URL }), // deployed
-};
-
 export const jobs = createJobQueue<JobContext>({
-  producer: () => producers[env.JOB_ADAPTER],
   context: () => ({ db, mailTransport }),
   onError: (error, { jobName }) => Sentry.captureException(error, { tags: { job: jobName } }),
 });
 export const { defineJob } = jobs;
+```
+
+### Where jobs go
+
+A queue's producer is what `perform()` hands a job to. In a [Ballast app](#in-a-ballast-app) you don't choose one:
+
+| Where the code runs | What `perform()` does |
+| --- | --- |
+| Deployed with the `jobs()` plugin | Sends the job to its SQS queue |
+| Locally | Runs it in-process, without making the caller wait (`asyncProducer()`) |
+| In tests (`NODE_ENV=test`) | Nothing (`testProducer()`) |
+
+A deployed function that hasn't been given a producer rejects rather than run the job in-process, where it could be
+lost. To choose one yourself, as an app without the plugin has to, pass `producer`:
+
+```ts
+import { sqsProducer } from "@ballast-js/jobs/sqs";
+
+const sqs = sqsProducer({ queueUrl: () => env.JOBS_QUEUE_URL });
+
+export const jobs = createJobQueue<JobContext>({
+  producer: () => (env.JOBS_QUEUE_URL ? sqs : undefined), // undefined is the default, above
+  context,
+});
 ```
 
 ## Define and run a job
@@ -157,8 +173,8 @@ await Promise.all(
 ## In a Ballast app
 
 In a [Ballast app](../app/README.md), the `jobs()` plugin does the deploying. `appInfra` creates the queue and its
-consumer, and gives every function `JOBS_QUEUE_URL`, `JOB_ADAPTER=sqs` and permission to send. It writes the consumer's
-handler too, into `.ballast/`, so the app only says where its queue is:
+consumer, and gives every function `JOBS_QUEUE_URL` and permission to send. It writes the consumer's handler too, into
+`.ballast/`, so the app only says where its queue is:
 
 ```ts
 // ballast.config.ts
@@ -166,6 +182,17 @@ import { jobs } from "@ballast-js/jobs/plugin";
 
 export default defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] });
 ```
+
+The manifest has to declare the URL, or the app is never told it:
+
+```ts
+// app/config/manifest.ts
+JOBS_QUEUE_URL: deployed().optionalLocally(),
+```
+
+The producer is provided to the web server through `virtual:ballast/server`, which `entry.server.tsx` has to import (with
+the `ballast()` Vite plugin), and to each generated Lambda handler. A function or script of your own gets none, so give
+its queue a `producer`.
 
 ```ts
 // app/jobs/index.ts: importing each job module registers it
@@ -221,7 +248,7 @@ What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { func
 const { jobsQueueInfra } = await import("@ballast-js/jobs/sst");
 const jobs = jobsQueueInfra("Jobs", { alarmTopicArn: alerts.arn });
 
-const environment = { ...shared, JOB_ADAPTER: "sqs", JOBS_QUEUE_URL: jobs.queue.url };
+const environment = { ...shared, JOBS_QUEUE_URL: jobs.queue.url }; // your queue needs a `producer`, as above
 jobs.subscribe({ handler: "app/handlers/jobs.handler", runtime: "nodejs22.x", environment, permissions });
 ```
 

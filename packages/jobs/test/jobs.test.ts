@@ -111,12 +111,6 @@ describe("perform", () => {
     await expect(job.perform(null)).rejects.toThrow(/No queue URL/);
   });
 
-  it("rejects when no producer is configured", async () => {
-    const q = setup({ producer: () => undefined });
-    const job = q.defineJob({ name: "a", handler: async () => {} });
-    await expect(job.perform(null)).rejects.toThrow(/No job producer/);
-  });
-
   it("hands a custom producer everything it needs to queue or run the job", async () => {
     let seen: JobDispatch | undefined;
     const q = setup({ producer: () => ({ perform: async (d) => void (seen = d) }) });

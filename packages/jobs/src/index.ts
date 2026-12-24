@@ -1,9 +1,11 @@
+import { defaultProducer } from "./defaultProducer.js";
+
 export { asyncProducer, testProducer } from "./producers.js";
 
 /**
- * How `perform()` runs a job: what sends it to the queue, or runs it in-process. An app picks one per environment, as with Rails'
- * `config.active_job.queue_adapter`. `asyncProducer()` and `testProducer()` are here; `sqsProducer()` is in
- * `@ballast-js/jobs/sqs`. A queue's producer is one half of a `JobBackend`.
+ * How `perform()` runs a job: what sends it to the queue, or runs it in-process. In a Ballast app, the `jobs()` plugin
+ * provides it. `asyncProducer()` and `testProducer()` are here; `sqsProducer()` is in `@ballast-js/jobs/sqs`. A queue's
+ * producer is one half of a `JobBackend`.
  */
 export type JobProducer = {
   /**
@@ -80,8 +82,12 @@ export type JobErrorInfo = {
 };
 
 export type JobQueueOptions<TContext> = {
-  /** Read on every `perform()`, so tests can swap it. */
-  producer: () => JobProducer | undefined;
+  /**
+   * Read on every `perform()`, so tests can swap it. Leave it out, or return `undefined`, for the default: the queue
+   * that the `jobs()` plugin deployed, or away from a deploy, `testProducer()` when `NODE_ENV` is `test` and
+   * `asyncProducer()` otherwise.
+   */
+  producer?: () => JobProducer | undefined;
   /**
    * Builds what handlers depend on (database, mail, API clients). Called once per consumer batch, and once per job
    * a producer runs in-process. Memoize inside it if building is expensive.
@@ -137,7 +143,7 @@ export type JobQueue<TContext> = {
  * A set of background jobs. Call it once per app:
  *
  * ```ts
- * export const jobs = createJobQueue({ producer: () => producer, context });
+ * export const jobs = createJobQueue({ context });
  * export const { defineJob } = jobs;
  * ```
  */
@@ -187,10 +193,7 @@ export function createJobQueue<TContext>(
     registry.set(name, (payload, ctx) => handler(payload as TPayload, ctx));
 
     async function perform(payload: TPayload) {
-      const producer = options.producer();
-      if (!producer) {
-        throw new Error(`No job producer is configured; can't perform "${name}"`);
-      }
+      const producer = options.producer?.() ?? defaultProducer();
       await producer.perform({
         jobName: name,
         payload,

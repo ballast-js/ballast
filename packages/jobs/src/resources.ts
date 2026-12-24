@@ -28,7 +28,7 @@ const jobsResource: InfraResource<
   });
 
   return {
-    settings: { JOBS_QUEUE_URL: jobs.queue.url, JOB_ADAPTER: "sqs" },
+    settings: { JOBS_QUEUE_URL: jobs.queue.url },
     // Lets .perform() enqueue from any function
     permissions: [{ actions: ["sqs:SendMessage"], resources: [jobs.queue.arn] }],
     runsJobs: true,
