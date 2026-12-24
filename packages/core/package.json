@@ -55,6 +55,10 @@
     "./needs": {
       "types": "./dist/needs.d.ts",
       "default": "./dist/needs.js"
+    },
+    "./sweeps": {
+      "types": "./dist/sweeps.d.ts",
+      "default": "./dist/sweeps.js"
     }
   },
   "devDependencies": {

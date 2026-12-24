@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDefineSweep } from "../src/sweeps.js";
+import { createDefineSweep, sweepResourceName } from "../src/sweeps.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -38,5 +38,12 @@ describe("defineSweep", () => {
       throw new Error("boom");
     });
     await expect(handler()).rejects.toThrow("boom");
+  });
+});
+
+describe("sweepResourceName", () => {
+  it("makes a resource name from a sweep's", () => {
+    expect(sweepResourceName("expire-checkout-holds")).toBe("ExpireCheckoutHolds");
+    expect(sweepResourceName("purge-unattached-blobs")).toBe("PurgeUnattachedBlobs");
   });
 });

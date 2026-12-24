@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { jobs } from "@ballast-js/jobs/plugin";
-import { jobsQueueInfra, sweepResourceName, sweepsInfra } from "../src/aws/jobsInfra.js";
+import { jobsQueueInfra, sweepsInfra } from "../src/aws/jobsInfra.js";
 
 type Call = { type: string; name: string; args: any; opts: unknown };
 let created: Call[];
@@ -122,13 +122,6 @@ describe("sweepsInfra", () => {
         opts,
       ],
     ]);
-  });
-});
-
-describe("sweepResourceName", () => {
-  it("makes a resource name from a sweep's", () => {
-    expect(sweepResourceName("expire-checkout-holds")).toBe("ExpireCheckoutHolds");
-    expect(sweepResourceName("purge-unattached-blobs")).toBe("PurgeUnattachedBlobs");
   });
 });
 

@@ -14,6 +14,7 @@
  */
 
 import type { SweepSchedules } from "@ballast-js/core/needs";
+import { sweepResourceName } from "@ballast-js/core/sweeps";
 
 import { awsSchedule } from "../scheduleExpression.js";
 
@@ -167,15 +168,4 @@ export function sweepsInfra(
         opts,
       ),
   );
-}
-
-/**
- * The name of a sweep's cron in the infrastructure, e.g. "expire-holds" becomes "ExpireHolds". Changing how it's derived
- * would replace every deployed sweep.
- */
-export function sweepResourceName(name: string): string {
-  return name
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join("");
 }
