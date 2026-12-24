@@ -11,6 +11,7 @@ export type CreatePoolOptions = PoolConfig & {
  *
  * - `max: 3`, since every execution environment holds its own pool
  * - `idleTimeoutMillis` of 5 minutes, so that a warm environment reuses its connections
+ * - `allowExitOnIdle`, so that those idle connections don't keep a process running that has otherwise finished
  *
  * Sessions run in UTC (see `PG_UTC_OPTIONS`). `options` of your own are added after it, rather than replacing it.
  *
@@ -20,11 +21,12 @@ export type CreatePoolOptions = PoolConfig & {
  * const db = drizzle({ client: createPool({ connectionString: env.DATABASE_URL }), schema });
  * ```
  */
-export function createPool({ onError, max, idleTimeoutMillis, options, ...config }: CreatePoolOptions = {}): Pool {
+export function createPool({ onError, max, idleTimeoutMillis, allowExitOnIdle, options, ...config }: CreatePoolOptions = {}): Pool {
   const pool = new Pool({
     ...config,
     max: max ?? 3,
     idleTimeoutMillis: idleTimeoutMillis ?? 5 * 60 * 1000,
+    allowExitOnIdle: allowExitOnIdle ?? true,
     options: options ? `${PG_UTC_OPTIONS.options} ${options}` : PG_UTC_OPTIONS.options,
   });
   pool.on("error", onError ?? ((error) => console.error("An idle database connection failed:", error)));

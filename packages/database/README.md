@@ -35,6 +35,7 @@ It takes any `pg` `PoolConfig`, and these are its defaults:
 
 - `max: 3`, since every Lambda execution environment holds its own pool
 - `idleTimeoutMillis` of 5 minutes, so that a warm environment reuses its connections
+- `allowExitOnIdle`, so that those idle connections don't keep a process running that has otherwise finished, such as a web server after `SIGTERM`
 - sessions in UTC (`PG_UTC_OPTIONS`). `options` of your own are added after it
 - a listener for the pool's `error` event, so that a dropped idle connection doesn't crash the process. It logs, or calls your `onError`
 

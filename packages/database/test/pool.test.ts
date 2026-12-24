@@ -20,12 +20,12 @@ async function show(setting: string) {
 describe("createPool", () => {
   it("has settings that suit Lambda", () => {
     pool = createPool({ connectionString });
-    expect(pool.options).toMatchObject({ max: 3, idleTimeoutMillis: 300_000 });
+    expect(pool.options).toMatchObject({ max: 3, idleTimeoutMillis: 300_000, allowExitOnIdle: true });
   });
 
   it("lets them be replaced", () => {
-    pool = createPool({ connectionString, max: 10, idleTimeoutMillis: 0 });
-    expect(pool.options).toMatchObject({ max: 10, idleTimeoutMillis: 0 });
+    pool = createPool({ connectionString, max: 10, idleTimeoutMillis: 0, allowExitOnIdle: false });
+    expect(pool.options).toMatchObject({ max: 10, idleTimeoutMillis: 0, allowExitOnIdle: false });
   });
 
   it("runs sessions in UTC", async () => {
