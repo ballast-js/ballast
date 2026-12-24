@@ -1,5 +1,15 @@
 # @ballast-js/app
 
+## 0.10.3
+
+### Patch Changes
+
+- [#101](https://github.com/ballast-js/ballast/pull/101) [`fb460d1`](https://github.com/ballast-js/ballast/commit/fb460d1bdf4cb51a7856957ed45dd02e0503252e) - A container's release step and worker no longer crash when the `sentry()` plugin's `lambda` file uses `@sentry/aws-serverless`: that SDK's handler wrapper is now only used in Lambda.
+- Updated dependencies [[`fb460d1`](https://github.com/ballast-js/ballast/commit/fb460d1bdf4cb51a7856957ed45dd02e0503252e)]:
+  - @ballast-js/errors@0.10.3
+  - @ballast-js/config@0.10.3
+  - @ballast-js/core@0.10.3
+
 ## 0.10.2
 
 ### Patch Changes
