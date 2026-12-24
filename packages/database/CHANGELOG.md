@@ -1,5 +1,13 @@
 # @ballast-js/database
 
+## 0.10.4
+
+### Patch Changes
+
+- Updated dependencies [[`27511db`](https://github.com/ballast-js/ballast/commit/27511dbc66a654a4251637d66b58e603a8b06c02)]:
+  - @ballast-js/core@0.10.4
+  - @ballast-js/config@0.10.4
+
 ## 0.10.3
 
 ### Patch Changes
