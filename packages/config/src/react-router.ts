@@ -13,7 +13,7 @@ const STAND_IN = "not-given-to-the-build";
  */
 export function loadEnv<M extends Manifest>(
   manifest: M,
-  { secrets, source = process.env }: LoadEnvOptions = {},
+  { secrets, source = process.env }: LoadEnvOptions,
 ): Env<M> {
   // Set by React Router while it prerenders, and only then
   if (source.IS_RR_BUILD_REQUEST !== "yes") return loadRuntimeEnv(manifest, { secrets, source });

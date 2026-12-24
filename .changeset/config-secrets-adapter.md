@@ -5,8 +5,8 @@
 
 `loadEnv` no longer needs `sst`: where secrets come from is an adapter, and SST's is in `@ballast-js/config/sst-secrets`.
 
-**Breaking, if you deploy with SST:** pass the adapter, or linked secrets aren't read. The app may still start, with a
-secret marked `.optionalLocally()` silently `undefined`.
+**Breaking:** `loadEnv`, from both `/env` and `/react-router`, now requires `secrets`. If you deploy with SST, pass its
+adapter:
 
 ```ts
 import { sstSecrets } from "@ballast-js/config/sst-secrets";
@@ -14,5 +14,5 @@ import { sstSecrets } from "@ballast-js/config/sst-secrets";
 export const env = loadEnv(manifest, { secrets: sstSecrets });
 ```
 
-This applies to `loadEnv` from both `/env` and `/react-router`. Their second argument is now an options object, so if you
-passed an environment to read, pass it as `{ source }`.
+To read secrets from `process.env` alone, pass `{ secrets: null }`. The second argument is now this options object, so if
+you passed an environment to read, pass it as `source` in it.

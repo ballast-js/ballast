@@ -56,8 +56,8 @@ function wasn't given `links`. Otherwise one marked `.optionalLocally()` would b
 
 ### Without SST
 
-`loadEnv(manifest)` reads everything from `process.env`, and needs no `sst`. To get secrets from somewhere else, pass an
-adapter of your own. Its `read` takes a secret's name and returns its value, or `undefined` to leave it to
+`secrets` is required, so that an app can't leave out its adapter by mistake. `loadEnv(manifest, { secrets: null })`
+reads everything from `process.env`, and needs no `sst`. To get secrets from somewhere else, pass an adapter of your own. Its `read` takes a secret's name and returns its value, or `undefined` to leave it to
 `process.env`:
 
 ```ts

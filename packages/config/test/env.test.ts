@@ -8,13 +8,13 @@ describe("loadEnv with no adapter", () => {
     const manifest = defineConfig({ DATABASE_URL: secret(), PLAIN: variable() });
     const source = { DATABASE_URL: "from-env", PLAIN: "from-env" };
 
-    expect(loadEnv(manifest, { source })).toEqual(source);
+    expect(loadEnv(manifest, { secrets: null, source })).toEqual(source);
   });
 
   test("doesn't require a secret that's optional locally, even in Lambda", () => {
     const manifest = defineConfig({ STRIPE_KEY: secret().optionalLocally() });
 
-    expect(loadEnv(manifest, { source: { AWS_LAMBDA_FUNCTION_NAME: "worker" } })).toEqual({});
+    expect(loadEnv(manifest, { secrets: null, source: { AWS_LAMBDA_FUNCTION_NAME: "worker" } })).toEqual({});
   });
 });
 

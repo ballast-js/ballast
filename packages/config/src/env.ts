@@ -13,8 +13,11 @@ export type SecretsAdapter = {
 };
 
 export type LoadEnvOptions = {
-  /** Where secrets come from. Without it, they come from `source`, like everything else. */
-  secrets?: SecretsAdapter;
+  /**
+   * Where secrets come from, or `null` to read them from `source` like everything else. Required, so that leaving out an
+   * app's adapter isn't silent.
+   */
+  secrets: SecretsAdapter | null;
   /** The environment to read. Defaults to `process.env`. */
   source?: Record<string, string | undefined>;
 };
@@ -22,7 +25,7 @@ export type LoadEnvOptions = {
 /** The app's validated settings. A secret the adapter has a value for wins; everything else comes from `source`. */
 export function loadEnv<M extends Manifest>(
   manifest: M,
-  { secrets, source = process.env }: LoadEnvOptions = {},
+  { secrets, source = process.env }: LoadEnvOptions,
 ): Env<M> {
   const values = { ...source };
   if (secrets) {

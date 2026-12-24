@@ -18,19 +18,19 @@ describe("loadEnv while prerendering", () => {
   });
 
   test("stands in for required secrets only", () => {
-    expect(loadEnv(manifest, { source: prerendering })).toEqual({ REQUIRED: "not-given-to-the-build", PLAIN: "p" });
+    expect(loadEnv(manifest, { secrets: null, source: prerendering })).toEqual({ REQUIRED: "not-given-to-the-build", PLAIN: "p" });
   });
 
   test("keeps a value the build does have, and replaces an empty one", () => {
-    expect(loadEnv(manifest, { source: { ...prerendering, REQUIRED: "real" } }).REQUIRED).toBe("real");
-    expect(loadEnv(manifest, { source: { ...prerendering, REQUIRED: "" } }).REQUIRED).toBe("not-given-to-the-build");
+    expect(loadEnv(manifest, { secrets: null, source: { ...prerendering, REQUIRED: "real" } }).REQUIRED).toBe("real");
+    expect(loadEnv(manifest, { secrets: null, source: { ...prerendering, REQUIRED: "" } }).REQUIRED).toBe("not-given-to-the-build");
   });
 
   test("still requires plain variables", () => {
-    expect(() => loadEnv(manifest, { source: { IS_RR_BUILD_REQUEST: "yes" } })).toThrow("PLAIN");
+    expect(() => loadEnv(manifest, { secrets: null, source: { IS_RR_BUILD_REQUEST: "yes" } })).toThrow("PLAIN");
   });
 
   test("stands in for nothing at other times", () => {
-    expect(() => loadEnv(manifest, { source: { PLAIN: "p" } })).toThrow("REQUIRED");
+    expect(() => loadEnv(manifest, { secrets: null, source: { PLAIN: "p" } })).toThrow("REQUIRED");
   });
 });
