@@ -52,9 +52,56 @@ export function database({
   };
 }
 
+export type LibsqlMigratorPluginOptions = {
+  /**
+   * A module whose default export takes the database's URL and token and returns the client's settings. A path starting
+   * with `.` is from the app's root.
+   */
+  clientConfig?: string;
+  /** A module whose default export is the app's `Backfills`, run in order after the SQL migrations */
+  backfills?: string;
+  /** The Drizzle migrations folder, from the app's root. Defaults to `drizzle`. */
+  migrationsFolder?: string;
+};
+
+export type LibsqlDatabasePluginOptions = {
+  /** Run the Drizzle migrations on every deploy, before the new code goes live */
+  migrator?: boolean | LibsqlMigratorPluginOptions;
+};
+
+/**
+ * For `ballast.config.ts`, in place of `database()`, for a SQLite database reached through libSQL: a file in a
+ * container, or a hosted one such as Turso. It provides no lock, so run one worker.
+ *
+ * ```ts
+ * libsqlDatabase({ migrator: true })
+ * ```
+ */
+export function libsqlDatabase({
+  migrator,
+}: LibsqlDatabasePluginOptions = {}): BallastPlugin<"database", DatabaseDeployOptions> {
+  const { clientConfig, backfills, migrationsFolder } = typeof migrator === "object" ? migrator : {};
+  return {
+    name: "database",
+    vite: { module: "@ballast-js/database/vite" },
+    needs: migrator
+      ? [releaseTask("@ballast-js/database/libsql", { clientConfig, backfills }, migrationsFolder)]
+      : [],
+  };
+}
+
 function migration({ poolConfig, backfills, migrationsFolder }: DatabaseMigratorOptions): ReleaseTaskNeed {
-  const task = (factory: string, from: string) =>
-    generated(factory, from, { poolConfig, backfills }, [
+  return releaseTask("@ballast-js/database", { poolConfig, backfills }, migrationsFolder);
+}
+
+/** The migrator's release step, from the `lambda` and `node` modules under `from` */
+function releaseTask(
+  from: string,
+  modules: Record<string, string | undefined>,
+  migrationsFolder: string | undefined,
+): ReleaseTaskNeed {
+  const task = (factory: string, module: string) =>
+    generated(factory, `${from}/${module}`, modules, [
       ...(migrationsFolder ? [`migrationsFolder: ${JSON.stringify(migrationsFolder)}`] : []),
       "errors: ballastErrors",
     ]);
@@ -63,8 +110,8 @@ function migration({ poolConfig, backfills, migrationsFolder }: DatabaseMigrator
     name: "Migrator",
     handlerFile: "migrate",
     directory: migrationsFolder ?? "drizzle",
-    lambda: { ...task("createDeployedMigrator", "@ballast-js/database/lambda"), usesErrors: true },
-    node: { ...task("createNodeMigrator", "@ballast-js/database/node"), usesErrors: true },
+    lambda: { ...task("createDeployedMigrator", "lambda"), usesErrors: true },
+    node: { ...task("createNodeMigrator", "node"), usesErrors: true },
   };
 }
 

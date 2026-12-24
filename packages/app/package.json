@@ -99,6 +99,7 @@
     "@ballast-js/errors": "workspace:^",
     "@ballast-js/jobs": "workspace:^",
     "@ballast-js/mail": "workspace:^",
+    "@libsql/client": "^0.18.0",
     "@react-router/node": "^8.5.4",
     "@sentry/react-router": "^11.23.0",
     "@sentry/server-utils": "^11.23.0",

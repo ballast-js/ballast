@@ -1,14 +1,15 @@
 # @ballast-js/database
 
-Postgres and Drizzle plumbing that apps had each written by hand: a transactional test database, a deploy-time
-migrator that runs data backfills, a read-only database type and context, and advisory locks.
+Database and Drizzle plumbing that apps had each written by hand: a test database, a deploy-time migrator that runs data
+backfills, a read-only database type and context, and advisory locks.
 
-Peer dependencies: `drizzle-orm` ^0.45, `pg` ^8. `react-router` is optional, needed only for `/react-router`.
+Peer dependencies: `drizzle-orm` ^0.45, and the driver for your database: `pg` ^8 for Postgres, or `@libsql/client` for
+SQLite. `react-router` is optional, needed only for `/react-router`.
 
-**Which databases.** The test database and the migrator are Postgres with the node-postgres (`pg`) driver, which is
-what every Ballast app uses today. The types are generic over the database handle, so they already work for any
-Postgres driver (postgres-js, Neon, PGlite) and for other dialects. Support for another database would be added to
-this package, not a separate one.
+**Which databases.** Postgres, with the node-postgres (`pg`) driver, and [SQLite through libSQL](#sqlite-with-libsql),
+which is newer and covers less: there are no advisory locks, and the work claims of `@ballast-js/jobs` and the files of
+`@ballast-js/attachments` still need Postgres. The types are generic over the database handle, so they work for any
+Drizzle database.
 
 | Import | What it is |
 | --- | --- |
@@ -16,7 +17,9 @@ this package, not a separate one.
 | `@ballast-js/database/pool` | `createPool`: a `pg` pool with settings that suit Lambda |
 | `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
 | `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
-| `@ballast-js/database/plugin` | `database()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
+| `@ballast-js/database/plugin` | `database()` or `libsqlDatabase()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
+| `@ballast-js/database/libsql/testing` | `createLibsqlTestDatabase`, for SQLite |
+| `@ballast-js/database/libsql/migrator` | `createLibsqlMigratorHandler`, for SQLite |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
 
 `@ballast-js/database/node` is what a [container build](../app/README.md#running-in-a-container) uses: the migrator, and the lock that stops two workers running a sweep at once.
@@ -138,6 +141,40 @@ new sst.aws.React("App", { environment }, { dependsOn: [migrator.invocation] });
 It names the resources `MigratorFn` and `MigratorInvocation`, gives the function 10 minutes, bundles the `drizzle`
 folder and runs the migrator on every deploy. **Give everything that runs the new code the same `dependsOn`**: the web
 app, queue consumers and scheduled jobs. Otherwise it can start before the schema has changed.
+
+## SQLite with libSQL
+
+[libSQL](https://docs.turso.tech/libsql) reaches SQLite in a local file, or hosted, as on Turso. Add `@libsql/client` to
+the app's `dependencies`, and list `libsqlDatabase()` in place of `database()`:
+
+```ts
+// ballast.config.ts
+import { libsqlDatabase } from "@ballast-js/database/plugin";
+
+export default defineBallast({ manifest, plugins: [libsqlDatabase({ migrator: true })] });
+```
+
+- **It connects to `DATABASE_URL`**, with `DATABASE_AUTH_TOKEN` when there is one. A `clientConfig` module, whose default
+  export takes both and returns the client's settings, replaces that.
+- **A file only works in a container**, on a disk that outlasts it and that the web server and worker share. On Lambda,
+  the database has to be a hosted one. The Lambda path and Turso haven't been tried against the real services.
+- **There's no lock** for the worker's sweeps, so run one worker.
+- **Plain remote connections only.** Embedded replicas, which can be out of date, are the app's to handle.
+
+The app makes its own client, with `drizzle-orm/libsql`. `queueAfterCommit`, mail, auth, errors, and jobs and sweeps on
+SQS work as they are. The pg-boss queue needs Postgres.
+
+For tests, `createLibsqlTestDatabase` needs no server:
+
+```ts
+import { createLibsqlTestDatabase } from "@ballast-js/database/libsql/testing";
+import * as schema from "~/db/schema";
+
+export const { db, setupDb, teardownDb, resetDb, rollbackDb } = createLibsqlTestDatabase({ schema });
+```
+
+Call them as for [the Postgres one](#test-database). Each test file has a database of its own, and each test's writes are
+undone by copying the file back, so there's no need to stub transactions.
 
 ## Read-only database
 

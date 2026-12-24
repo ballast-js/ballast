@@ -3,7 +3,8 @@ import { secret } from "@ballast-js/config";
 import { loadEnv, type SecretsAdapter } from "@ballast-js/config/env";
 import type { ErrorReporter } from "@ballast-js/core/errors";
 import { Pool, type PoolConfig } from "pg";
-import { createMigratorHandler, type Backfills, type BackfillHooks } from "./migrator.js";
+import { backfillHooks, type Backfills } from "./backfills.js";
+import { createMigratorHandler } from "./migrator.js";
 
 export type DeployedMigratorOptions = {
   /** The settings for the migration's pool, from the database's URL. Without it, the URL is used as it is. */
@@ -13,26 +14,6 @@ export type DeployedMigratorOptions = {
   /** Where backfill problems are reported, besides the logs */
   errors?: ErrorReporter;
 };
-
-/** Backfill problems go to the logs, and to the error tracker when there is one */
-function hooks(errors: ErrorReporter | undefined): BackfillHooks {
-  if (!errors) return {};
-  const tags = (backfill: string) => ({ area: "backfill", backfill });
-  return {
-    onProblems: (name, problems) => {
-      console.warn(`Backfill ${name}: ${problems.length} problem(s)`, problems);
-      errors.message(`Backfill ${name}: ${problems.length} problem(s)`, {
-        level: "warning",
-        tags: tags(name),
-        extra: { problems },
-      });
-    },
-    onError: (name, error) => {
-      console.error(`Backfill ${name} failed:`, error);
-      errors.report(error, { tags: tags(name) });
-    },
-  };
-}
 
 const databaseUrl = (secrets: SecretsAdapter) => () => loadEnv({ DATABASE_URL: secret() }, { secrets }).DATABASE_URL;
 
@@ -44,7 +25,7 @@ export function deployedMigrator(
   const url = databaseUrl(secrets);
   return createMigratorHandler({
     ...options,
-    ...hooks(errors),
+    ...backfillHooks(errors),
     ...(poolConfig ? { poolConfig: () => poolConfig(url()) } : { connectionString: url }),
   });
 }

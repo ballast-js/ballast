@@ -1,4 +1,4 @@
-import { database } from "@ballast-js/database/plugin";
+import { database, libsqlDatabase } from "@ballast-js/database/plugin";
 import { jobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
 import { describe, expect, it, vi } from "vitest";
 
@@ -51,5 +51,11 @@ describe("containerSources", () => {
     const { release, worker } = containerSources("/app", [plugin]);
     expect(release).toContain("await run(pgBossQueueRelease({ poolConfig, timeoutMinutes: 5 }));");
     expect(worker).toContain("createPgBossWorker(jobs, { poolConfig, concurrency: 4, timeoutMinutes: 5 })");
+  });
+
+  it("migrates a SQLite database with libSQL's migrator, and has no lock to give", () => {
+    const { release } = containerSources("/app", [libsqlDatabase({ migrator: { clientConfig: "./app/client" } })]);
+    expect(release).toContain('from "@ballast-js/database/libsql/node"');
+    expect(release).toContain("createNodeMigrator({ clientConfig, errors: ballastErrors })");
   });
 });
