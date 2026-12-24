@@ -9,9 +9,14 @@ import {
   type SQSClientConfig,
 } from "@aws-sdk/client-sqs";
 import type { SQSBatchResponse, SQSHandler, SQSRecord } from "aws-lambda";
-import type { JobAdapter, JobMessage, JobQueue } from "./index.js";
+import type {
+  JobProducer,
+  JobBackend,
+  JobMessage,
+  JobQueue,
+} from "./index.js";
 
-export type SqsAdapterOptions = {
+export type SqsProducerOptions = {
   /** The queue's URL, read on each send. */
   queueUrl: () => string | undefined;
   /** Settings for the SQS client, such as a region. By default the SDK reads them from the environment. */
@@ -21,7 +26,7 @@ export type SqsAdapterOptions = {
 };
 
 /** Sends the job to an SQS queue, for the consumer Lambda to run. For deployed stages. */
-export function sqsAdapter(options: SqsAdapterOptions): JobAdapter {
+export function sqsProducer(options: SqsProducerOptions): JobProducer {
   let client = options.client;
   return {
     async perform({ jobName, payload, delaySeconds }) {
@@ -45,7 +50,7 @@ export function sqsAdapter(options: SqsAdapterOptions): JobAdapter {
 }
 
 /**
- * The consumer Lambda's handler for jobs sent by `sqsAdapter`. Import every job module before calling it. A failed
+ * The consumer Lambda's handler for jobs sent by `sqsProducer`. Import every job module before calling it. A failed
  * record is retried on its own, which requires partial batch responses on the event source mapping.
  */
 export function createSqsConsumer<TContext>(
@@ -64,4 +69,12 @@ export function createSqsConsumer<TContext>(
       { context },
     );
   };
+}
+
+/**
+ * SQS as a `JobBackend`: `sqsProducer` and `createSqsConsumer`. The queue gives the consumer Lambda its messages. Setting
+ * aside a message that keeps failing is the job of the queue's dead-letter queue, which `jobsQueueInfra` creates.
+ */
+export function sqsBackend(options: SqsProducerOptions): JobBackend<SQSHandler> {
+  return { producer: sqsProducer(options), createConsumer: createSqsConsumer };
 }

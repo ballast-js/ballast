@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
+import { defineConfig, deployed, secret } from "@ballast-js/config";
 import { database } from "@ballast-js/database/plugin";
 import { jobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
@@ -52,8 +52,6 @@ function stubSst({ dev = false, root = appWithout } = {}) {
 const manifest = defineConfig({
   DATABASE_URL: secret(),
   SENTRY_DSN: deployed(),
-  JOBS_QUEUE_URL: variable().optional(),
-  JOB_ADAPTER: variable().optional(),
 });
 
 const base = {
@@ -113,7 +111,7 @@ describe("appInfra", () => {
       subscriptions[0]!.args,
     ];
     for (const fn of functions) {
-      expect(fn.environment).toMatchObject({ SENTRY_DSN: "dsn", NODE_EXTRA_CA_CERTS: "/ca.pem", JOBS_QUEUE_URL: "url:Jobs", JOB_ADAPTER: "sqs" });
+      expect(fn.environment).toMatchObject({ SENTRY_DSN: "dsn", NODE_EXTRA_CA_CERTS: "/ca.pem", JOBS_QUEUE_URL: "url:Jobs" });
       expect(fn.link).toContain(bucket);
       expect(fn.link).toHaveLength(2); // the bucket and the one secret
       expect(fn.permissions).toEqual([
@@ -350,7 +348,8 @@ describe("appInfra", () => {
     expect(subscriptions[0]!.args.handler).toBe(".ballast/jobs.handler");
     const code = readFileSync(path.join(appWithout, ".ballast/jobs.ts"), "utf8");
     expect(code).toContain('import { jobs } from "../app/jobs";');
-    expect(code).toContain("export const handler = createSqsConsumer(jobs);");
+    expect(code).toContain('import factory0 from "@ballast-js/jobs/runtime";');
+    expect(code).toContain(".reduce((handler, transform) => transform(handler), createSqsConsumer(jobs));");
   });
 
   it("wraps each sweep's file in a generated handler", async () => {
@@ -358,7 +357,8 @@ describe("appInfra", () => {
     expect(find("CronV2", "Cleanup")[0]!.args.function.handler).toBe(".ballast/sweep-cleanup.handler");
     const code = readFileSync(path.join(appWithout, ".ballast/sweep-cleanup.ts"), "utf8");
     expect(code).toContain('import { handler as sweep } from "../handlers/cleanup";');
-    expect(code).toContain("export const handler = sweep;");
+    expect(code).toContain('import factory0 from "@ballast-js/jobs/runtime";');
+    expect(code).toContain(".reduce((handler, transform) => transform(handler), sweep);");
   });
 
   it("alarms on the topic given for the stage", async () => {

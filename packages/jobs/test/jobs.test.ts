@@ -1,23 +1,23 @@
 import { SendMessageCommand } from "@aws-sdk/client-sqs";
 import type { Context, SQSBatchResponse, SQSEvent, SQSHandler } from "aws-lambda";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asyncAdapter, createJobQueue, testAdapter, type JobAdapter, type JobDispatch, type JobQueueOptions } from "../src/index.js";
-import { createSqsConsumer, sqsAdapter } from "../src/sqs.js";
+import { asyncProducer, createJobQueue, testProducer, type JobProducer, type JobDispatch, type JobQueueOptions } from "../src/index.js";
+import { createSqsConsumer, sqsProducer, sqsBackend } from "../src/sqs.js";
 
 type Ctx = { greeting: string };
 
 function setup(overrides: Partial<JobQueueOptions<Ctx>> = {}) {
-  const env = { adapter: "test" as "async" | "test" | "sqs", queueUrl: "https://sqs.test/queue" as string | undefined };
+  const env = { producer: "test" as "async" | "test" | "sqs", queueUrl: "https://sqs.test/queue" as string | undefined };
   const send = vi.fn<(command: SendMessageCommand) => Promise<object>>(async () => ({}));
   const onError = vi.fn<NonNullable<JobQueueOptions<Ctx>["onError"]>>();
   const context = vi.fn<() => Ctx>(() => ({ greeting: "hi" }));
-  const adapters: Record<typeof env.adapter, JobAdapter> = {
-    async: asyncAdapter(),
-    test: testAdapter(),
-    sqs: sqsAdapter({ queueUrl: () => env.queueUrl, client: { send: send as never } }),
+  const producers: Record<typeof env.producer, JobProducer> = {
+    async: asyncProducer(),
+    test: testProducer(),
+    sqs: sqsProducer({ queueUrl: () => env.queueUrl, client: { send: send as never } }),
   };
   const queue = createJobQueue<Ctx>({
-    adapter: () => adapters[env.adapter],
+    producer: () => producers[env.producer],
     context,
     onError,
     ...overrides,
@@ -51,7 +51,7 @@ describe("perform", () => {
 
   it('runs the handler without making the caller wait under "async"', async () => {
     const q = setup();
-    q.env.adapter = "async";
+    q.env.producer = "async";
     let finish!: () => void;
     const gate = new Promise<void>((resolve) => (finish = resolve));
     const done: string[] = [];
@@ -71,7 +71,7 @@ describe("perform", () => {
 
   it('reports a failing handler under "async" instead of rejecting', async () => {
     const q = setup();
-    q.env.adapter = "async";
+    q.env.producer = "async";
     const job = q.defineJob({ name: "boom", handler: async () => { throw new Error("no"); } });
     await expect(job.perform(null)).resolves.toBeUndefined();
     await tick();
@@ -80,7 +80,7 @@ describe("perform", () => {
 
   it('reports a context that can\'t be built under "async" instead of failing the caller', async () => {
     const q = setup({ context: () => { throw new Error("no credentials"); } });
-    q.env.adapter = "async";
+    q.env.producer = "async";
     const job = q.defineJob({ name: "a", handler: async () => {} });
     await expect(job.perform(null)).resolves.toBeUndefined();
     await tick();
@@ -92,7 +92,7 @@ describe("perform", () => {
 
   it('sends the job\'s name, payload and delay under "sqs"', async () => {
     const q = setup();
-    q.env.adapter = "sqs";
+    q.env.producer = "sqs";
     const handler = vi.fn<(p: { id: number }, c: Ctx) => Promise<void>>();
     await q.defineJob({ name: "a", delaySeconds: 42, handler }).perform({ id: 7 });
     expect(handler).not.toHaveBeenCalled();
@@ -105,21 +105,15 @@ describe("perform", () => {
 
   it('rejects under "sqs" when there is no queue', async () => {
     const q = setup();
-    q.env.adapter = "sqs";
+    q.env.producer = "sqs";
     q.env.queueUrl = undefined;
     const job = q.defineJob({ name: "a", handler: async () => {} });
     await expect(job.perform(null)).rejects.toThrow(/No queue URL/);
   });
 
-  it("rejects when no adapter is configured", async () => {
-    const q = setup({ adapter: () => undefined });
-    const job = q.defineJob({ name: "a", handler: async () => {} });
-    await expect(job.perform(null)).rejects.toThrow(/No job adapter/);
-  });
-
-  it("hands a custom adapter everything it needs to queue or run the job", async () => {
+  it("hands a custom producer everything it needs to queue or run the job", async () => {
     let seen: JobDispatch | undefined;
-    const q = setup({ adapter: () => ({ perform: async (d) => void (seen = d) }) });
+    const q = setup({ producer: () => ({ perform: async (d) => void (seen = d) }) });
     const handler = vi.fn<(p: number, c: Ctx) => Promise<void>>();
     await q.defineJob({ name: "a", delaySeconds: 5, handler }).perform(3);
     expect(seen).toMatchObject({ jobName: "a", payload: 3, delaySeconds: 5 });
@@ -173,6 +167,16 @@ describe("createSqsConsumer", () => {
     q.defineJob({ name: "a", handler: async () => {} });
     expect(() => q.defineJob({ name: "a", handler: async () => {} })).not.toThrow();
     expect(() => createSqsConsumer(q.queue)).toThrow(/"a"/);
+  });
+
+  it("is half of the SQS backend, with the producer that sends to it", async () => {
+    const send = vi.fn<(command: SendMessageCommand) => Promise<object>>(async () => ({}));
+    const backend = sqsBackend({ queueUrl: () => "https://sqs.test/queue", client: { send: send as never } });
+    const q = setup({ producer: () => backend.producer });
+    const seen: number[] = [];
+    await q.defineJob<number>({ name: "a", handler: async (p) => void seen.push(p) }).perform(1);
+    await invoke(backend.createConsumer(q.queue), event(send.mock.calls[0]![0].input.MessageBody!));
+    expect(seen).toEqual([1]);
   });
 
   it("keeps queues' jobs apart", async () => {

@@ -1,35 +1,51 @@
 # @ballast-js/jobs
 
-Background work: `defineJob` with pluggable queue adapters and an SQS consumer Lambda, and scheduled sweeps.
+Background work: `defineJob` with pluggable queue backends and an SQS consumer Lambda, and scheduled sweeps.
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/jobs` | `createJobQueue`, `asyncAdapter`, `testAdapter` and the `JobAdapter` interface |
+| `@ballast-js/jobs` | `createJobQueue`, `asyncProducer`, `testProducer`, and the `JobProducer` and `JobBackend` interfaces |
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
 | `@ballast-js/jobs/sst` | For `sst.config.ts`: `jobsQueueInfra` (queue, dead-letter queue, alarm, consumer) and `sweepsInfra` |
-| `@ballast-js/jobs/sqs` | `sqsAdapter` and `createSqsConsumer`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
+| `@ballast-js/jobs/sqs` | `sqsProducer`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
 
 ```ts
 // app/jobs/queue.ts
-import { asyncAdapter, createJobQueue, testAdapter } from "@ballast-js/jobs";
-import { sqsAdapter } from "@ballast-js/jobs/sqs";
+import { createJobQueue } from "@ballast-js/jobs";
 
 export type JobContext = { db: Db; mailTransport: Mailer };
 
-const adapters = {
-  async: asyncAdapter(), // local development
-  test: testAdapter(),
-  sqs: sqsAdapter({ queueUrl: () => env.JOBS_QUEUE_URL }), // deployed
-};
-
 export const jobs = createJobQueue<JobContext>({
-  adapter: () => adapters[env.JOB_ADAPTER],
   context: () => ({ db, mailTransport }),
   onError: (error, { jobName }) => Sentry.captureException(error, { tags: { job: jobName } }),
 });
 export const { defineJob } = jobs;
+```
+
+### Where jobs go
+
+A queue's producer is what `perform()` hands a job to. In a [Ballast app](#in-a-ballast-app) you don't choose one:
+
+| Where the code runs | What `perform()` does |
+| --- | --- |
+| Deployed with the `jobs()` plugin | Sends the job to its SQS queue |
+| Locally | Runs it in-process, without making the caller wait (`asyncProducer()`) |
+| In tests (`NODE_ENV=test`) | Nothing (`testProducer()`) |
+
+A deployed function that hasn't been given a producer rejects rather than run the job in-process, where it could be
+lost. To choose one yourself, as an app without the plugin has to, pass `producer`:
+
+```ts
+import { sqsProducer } from "@ballast-js/jobs/sqs";
+
+const sqs = sqsProducer({ queueUrl: () => env.JOBS_QUEUE_URL });
+
+export const jobs = createJobQueue<JobContext>({
+  producer: () => (env.JOBS_QUEUE_URL ? sqs : undefined), // undefined is the default, above
+  context,
+});
 ```
 
 ## Define and run a job
@@ -104,17 +120,61 @@ sweepsInfra(SWEEPS, {
 Adding a sweep is then a handler file and a line in `SWEEPS`. Nothing here stops two runs doing the same work: that is
 the handler's job.
 
-## Writing an adapter
+## Writing a backend
 
-An adapter is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
+A backend is a producer and a consumer that go together: a `JobBackend` has a `producer` and a `createConsumer(queue)`.
+`sqsBackend({ queueUrl })` is the SQS one, whose halves are also exported alone, as `sqsProducer` and
+`createSqsConsumer`.
+
+### The producer
+
+A `JobProducer` is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
 sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
-returned. A queue's consumer calls `jobs.assertUniqueNames()` once, then `jobs.startBatch()` for each batch.
+returned. A producer for a queue sends `jobName` and `payload` as JSON, holds the message back for `delaySeconds`, and
+rejects if it couldn't send. A producer that only runs jobs in-process, as `asyncProducer()` does, needs no consumer.
+
+### The consumer
+
+`createConsumer(queue)` returns whatever runs the jobs, which depends on how messages arrive:
+
+- A consumer that's **given** messages returns the function its platform calls with them, as `createSqsConsumer` returns
+  a Lambda handler.
+- A consumer that **fetches** them in a long-running process returns a `JobWorker`, with `start()` and `stop()`.
+  `stop()` resolves once the jobs already running have finished.
+
+Either way, it has to:
+
+1. Call `queue.assertUniqueNames()` before taking any message.
+2. Call `queue.startBatch()` once for each batch, and pass each message to the function it returns. That builds the
+   batch's context, finds the job, and reports and rethrows any failure.
+3. Retry a failed message on its own, without running the rest of its batch again.
+4. Set aside a message that keeps failing, after a limited number of attempts, somewhere it can be inspected and resent.
+5. Remove a message only once its job has succeeded or it's been set aside, so that one in progress when the process
+   dies is run again.
+
+A worker's loop, for a queue with `receive`, `delete` and `retry`, is mostly this:
+
+```ts
+const runMessage = queue.startBatch();
+await Promise.all(
+  (await receive()).map(async (message) => {
+    try {
+      await runMessage(() => JSON.parse(message.body) as JobMessage);
+      await remove(message);
+    } catch {
+      await retry(message); // already reported; `retry` sets it aside after too many attempts
+    }
+  }),
+);
+```
+
+[`test/memoryBackend.ts`](test/memoryBackend.ts) is a whole backend of this kind, keeping its queue in memory.
 
 ## In a Ballast app
 
 In a [Ballast app](../app/README.md), the `jobs()` plugin does the deploying. `appInfra` creates the queue and its
-consumer, and gives every function `JOBS_QUEUE_URL`, `JOB_ADAPTER=sqs` and permission to send. It writes the consumer's
-handler too, into `.ballast/`, so the app only says where its queue is:
+consumer, and gives every function `JOBS_QUEUE_URL` and permission to send. It writes the consumer's handler too, into
+`.ballast/`, so the app only says where its queue is:
 
 ```ts
 // ballast.config.ts
@@ -122,6 +182,13 @@ import { jobs } from "@ballast-js/jobs/plugin";
 
 export default defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] });
 ```
+
+The plugin declares `JOBS_QUEUE_URL` itself, so the manifest doesn't have to. Declare it only if your own code reads it,
+as `env.JOBS_QUEUE_URL`.
+
+The producer is provided to the web server through `virtual:ballast/server`, which `entry.server.tsx` has to import (with
+the `ballast()` Vite plugin), and to each generated Lambda handler. A function or script of your own gets none, so give
+its queue a `producer`.
 
 ```ts
 // app/jobs/index.ts: importing each job module registers it
@@ -177,7 +244,7 @@ What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { func
 const { jobsQueueInfra } = await import("@ballast-js/jobs/sst");
 const jobs = jobsQueueInfra("Jobs", { alarmTopicArn: alerts.arn });
 
-const environment = { ...shared, JOB_ADAPTER: "sqs", JOBS_QUEUE_URL: jobs.queue.url };
+const environment = { ...shared, JOBS_QUEUE_URL: jobs.queue.url }; // your queue needs a `producer`, as above
 jobs.subscribe({ handler: "app/handlers/jobs.handler", runtime: "nodejs22.x", environment, permissions });
 ```
 

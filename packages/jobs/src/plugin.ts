@@ -1,4 +1,5 @@
 import type { BallastPlugin } from "@ballast-js/core/plugin";
+import { jobsSettings } from "./settings.js";
 import type { SweepSchedules } from "./sweeps.js";
 
 export type JobsPluginOptions = {
@@ -23,7 +24,8 @@ export type JobsDeployOptions = {
 
 /**
  * For `ballast.config.ts`: background jobs on SQS. `appInfra` creates the queue and its consumer, and gives every
- * function the queue's URL (`JOBS_QUEUE_URL`, with `JOB_ADAPTER` set to `sqs`) and permission to send to it.
+ * function the queue's URL (`JOBS_QUEUE_URL`) and permission to send to it. In the web server and in each Lambda it
+ * generates, it also provides the producer, so the app's queue needs none.
  *
  * ```ts
  * jobs({ queue: "./app/jobs" })
@@ -34,6 +36,9 @@ export function jobs(
 ): BallastPlugin<"jobs", JobsDeployOptions> {
   return {
     name: "jobs",
+    settings: jobsSettings,
+    server: { module: "@ballast-js/jobs/runtime" },
+    lambda: { module: "@ballast-js/jobs/runtime" },
     resources: {
       load: () => import("@ballast-js/jobs/resources"),
       options,

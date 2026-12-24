@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createWorkClaims } from "../src/claims.js";
-import { createJobQueue, testAdapter } from "../src/index.js";
+import { createJobQueue, testProducer } from "../src/index.js";
 import { describeWorkTrackerContract, runJobInline } from "../src/testing.js";
 import { db, emptyDb, pool } from "./db.js";
 import { workClaims } from "./schema.js";
@@ -24,7 +24,7 @@ describeWorkTrackerContract("claimsTracker", {
 
 describe("runJobInline", () => {
   it("has perform run the handler, and waits for it", async () => {
-    const queue = createJobQueue({ adapter: testAdapter, context: () => ({ greeting: "unused" }) });
+    const queue = createJobQueue({ producer: testProducer, context: () => ({ greeting: "unused" }) });
     const seen: string[] = [];
     const job = queue.defineJob<string>({
       name: "greet",
