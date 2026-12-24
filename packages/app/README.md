@@ -73,7 +73,7 @@ What you provide, which `appInfra` would otherwise create:
 - **The release step**: have your host run it, and stop the deploy if it fails.
 - **Time to stop**: on `SIGTERM` the worker finishes what's running. A job cut off is run again.
 
-`pluginOptions`, `infra` transforms and the `jobs()` options for Lambdas (`name`, `consumerTimeoutMinutes`, `maximumConcurrency`) don't apply. The worker runs up to 10 jobs at once. The `lambda` transforms do apply to the release and worker entries, so with `sentry()`, the SDK in its `lambda` file should be `@sentry/node` rather than `@sentry/aws-serverless`.
+`jobs()`'s `timeoutMinutes` and `concurrency` apply to the worker as they do to Lambda, except that a job past its timeout can't be stopped: it's reported and left for the queue to give out again, while its code may carry on. `pluginOptions` and `infra` transforms don't apply. The `lambda` transforms do apply to the release and worker entries, so with `sentry()`, the SDK in its `lambda` file should be `@sentry/node` rather than `@sentry/aws-serverless`.
 
 With more than one worker, a lock from `database()` keeps them from running the same sweep at the same time. It doesn't stop a quick sweep running again on a worker whose timer fired a moment later, so sweeps still have to be safe to run twice. Without `database()`, run one worker.
 
@@ -93,7 +93,7 @@ web: { name: "MyApp", concurrency: 20 }
 web: { name: "MyApp", concurrency: { databaseConnections: 60, poolSize: 3 } }
 ```
 
-`poolSize` is your pool's `max` (3 by default for [`createPool`](../database/README.md#connection-pool)). From a budget, the web function gets what's left after the jobs consumer and sweeps: with 20 Lambdas' room, `jobs({ maximumConcurrency: 4 })` and 2 sweeps, that's 14. A budget therefore needs `maximumConcurrency` if you list `jobs()`. Each sweep counts as 1, so allow more for one that can take longer than its interval. Leave room for the migrator too, and anything outside the app. The limit is for each region, and the budget doesn't divide between them.
+`poolSize` is your pool's `max` (3 by default for [`createPool`](../database/README.md#connection-pool)). From a budget, the web function gets what's left after the jobs consumer and sweeps: with 20 Lambdas' room, `pluginOptions: { jobs: { maximumConsumers: 4 } }` and 2 sweeps, that's 14. A budget therefore needs `maximumConsumers` if you list `jobs()`. Each sweep counts as 1, so allow more for one that can take longer than its interval. Leave room for the migrator too, and anything outside the app. The limit is for each region, and the budget doesn't divide between them.
 
 There is no default limit, as the right one depends on your database. A deploy warns until you set `concurrency`; `concurrency: false` says that you mean to have none. It doesn't warn if `transformServer` or a `webServer` transform sets the function's `concurrency`.
 

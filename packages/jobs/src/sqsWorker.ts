@@ -17,6 +17,11 @@ export type SqsWorkerOptions = {
   /** The most jobs to run at once. Defaults to 10. */
   concurrency?: number;
   /**
+   * How long a job may run before it's reported as failed and left for the queue to give out again. Its code can't be
+   * stopped, so it may carry on beside its retry. Defaults to 1.
+   */
+  timeoutMinutes?: number;
+  /**
    * How long a message is hidden from other workers. The worker keeps extending it while the job runs, so this is only
    * how soon a failed job, or one whose worker died, is run again. Defaults to 60.
    */
@@ -38,7 +43,7 @@ const RETRY_MS = 5000;
  */
 export function createSqsWorker<TContext>(queue: JobQueue<TContext>, options: SqsWorkerOptions = {}): JobWorker {
   queue.assertUniqueNames();
-  const { concurrency = 10, visibilityTimeoutSeconds = 60 } = options;
+  const { concurrency = 10, timeoutMinutes = 1, visibilityTimeoutSeconds = 60 } = options;
   let client = options.client;
   let stopping: AbortController | undefined;
   let polling: Promise<void> | undefined;
@@ -55,7 +60,7 @@ export function createSqsWorker<TContext>(queue: JobQueue<TContext>, options: Sq
       (visibilityTimeoutSeconds * 1000) / 2,
     );
     try {
-      await run(() => JSON.parse(message.Body ?? "") as JobMessage);
+      await run(() => JSON.parse(message.Body ?? "") as JobMessage, { timeoutMs: timeoutMinutes * 60_000 });
     } catch {
       return; // The queue has reported it. The message comes back once it's visible again.
     } finally {

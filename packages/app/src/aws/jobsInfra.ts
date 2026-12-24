@@ -29,6 +29,11 @@ export type JobsQueueInfraOptions = {
    */
   maximumConcurrency?: number;
   /**
+   * The most messages each consumer Lambda takes at a time, from 1 to 10, which it runs at once. Lambda takes 10 by
+   * default.
+   */
+  batchSize?: number;
+  /**
    * An SNS topic to notify when a job lands in the dead-letter queue. No alarm is created without one, so pass
    * `undefined` for stages that shouldn't page anyone.
    */
@@ -46,7 +51,7 @@ export type JobsQueueInfraOptions = {
  */
 export function jobsQueueInfra(
   name: string,
-  { consumerTimeoutMinutes = 1, maximumConcurrency, alarmTopicArn, opts }: JobsQueueInfraOptions = {},
+  { consumerTimeoutMinutes = 1, maximumConcurrency, batchSize, alarmTopicArn, opts }: JobsQueueInfraOptions = {},
 ) {
   // AWS's limits, checked here so that a wrong one stops the deploy before anything is created
   if (
@@ -54,6 +59,11 @@ export function jobsQueueInfra(
     !(Number.isInteger(maximumConcurrency) && maximumConcurrency >= 2 && maximumConcurrency <= 1000)
   ) {
     throw new Error(`maximumConcurrency has to be a whole number from 2 to 1000, not ${maximumConcurrency}`);
+  }
+
+  // More than 10 would need a batching window, which holds jobs back
+  if (batchSize !== undefined && !(Number.isInteger(batchSize) && batchSize >= 1 && batchSize <= 10)) {
+    throw new Error(`A consumer Lambda's batchSize (jobs()'s concurrency) has to be from 1 to 10, not ${batchSize}`);
   }
 
   const minutes = (n: number) =>
@@ -112,7 +122,7 @@ export function jobsQueueInfra(
       queue.subscribe(
         { ...consumer, timeout: minutes(consumerTimeoutMinutes) },
         {
-          batch: { partialResponses: true },
+          batch: { ...(batchSize === undefined ? {} : { size: batchSize }), partialResponses: true },
           ...(maximumConcurrency === undefined
             ? {}
             : { transform: { eventSourceMapping: { scalingConfig: { maximumConcurrency } } } }),

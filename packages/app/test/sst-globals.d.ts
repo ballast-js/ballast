@@ -47,7 +47,7 @@ declare namespace sst {
       arn: string;
       url: string;
       nodes: { queue: { name: string } };
-      subscribe(subscriber: FunctionArgs, args?: { batch?: { partialResponses?: boolean }; transform?: { eventSourceMapping?: { scalingConfig?: { maximumConcurrency: number } } } }, opts?: object): unknown;
+      subscribe(subscriber: FunctionArgs, args?: { batch?: { size?: number; partialResponses?: boolean }; transform?: { eventSourceMapping?: { scalingConfig?: { maximumConcurrency: number } } } }, opts?: object): unknown;
     }
     type ReactArgs = {
       buildCommand?: string;

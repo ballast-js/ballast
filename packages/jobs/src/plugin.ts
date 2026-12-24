@@ -9,14 +9,27 @@ export type JobsPluginOptions = {
    * the app's root.
    */
   queue: string;
-  /** The queue's SST name, which its dead-letter queue and alarm are named from. Keep it short: see `jobsQueueInfra` in `@ballast-js/app/sst`. */
-  name?: string;
-  consumerTimeoutMinutes?: number;
-  /** The most consumer Lambdas that can run at once, from 2 to 1000. There's no limit without it. */
-  maximumConcurrency?: number;
+  /**
+   * How long a job may run before it's considered failed, and given out again. 1 by default. Lambda stops the job then.
+   * A container's worker can't stop code that's running, so it may carry on beside its retry.
+   */
+  timeoutMinutes?: number;
+  /**
+   * The most jobs each consumer runs at once: a Lambda, where it can't be more than 10, or a container's worker. 10 by
+   * default.
+   */
+  concurrency?: number;
 };
 
+/** For `appInfra`'s `pluginOptions`. A container has no use for these: the app creates its queue and runs its workers. */
 export type JobsDeployOptions = {
+  /**
+   * The queue's SST name, "Jobs" by default, which its dead-letter queue and alarm are named from. **Changing it replaces
+   * the queue**, along with whatever is waiting in it. Keep it short: see `jobsQueueInfra` in `@ballast-js/app/sst`.
+   */
+  name?: string;
+  /** The most consumer Lambdas that can run at once, from 2 to 1000. There's no limit without it. */
+  maximumConsumers?: number;
   /** An SNS topic told when a job lands in the dead-letter queue: an `$util.Input<string>` */
   alarmTopicArn?: unknown;
   /** What the consumer needs beyond what every function gets */
@@ -44,19 +57,32 @@ export function jobs(
   };
 }
 
-function queueConsumer({
-  queue,
-  name = "Jobs",
-  consumerTimeoutMinutes,
-  maximumConcurrency,
-}: JobsPluginOptions): QueueConsumerNeed {
+/** Options that have moved. Ignoring them could replace a deployed queue, so they're refused. */
+const MOVED = {
+  name: 'appInfra\'s pluginOptions: { jobs: { name } }',
+  maximumConcurrency: 'appInfra\'s pluginOptions: { jobs: { maximumConsumers } }',
+  consumerTimeoutMinutes: "jobs({ timeoutMinutes })",
+};
+
+function queueConsumer(options: JobsPluginOptions): QueueConsumerNeed {
+  for (const [option, replacement] of Object.entries(MOVED)) {
+    if (option in options) throw new Error(`jobs() no longer takes ${option}: move it to ${replacement}`);
+  }
+  const { queue, timeoutMinutes, concurrency } = options;
+  if (concurrency !== undefined && !(Number.isInteger(concurrency) && concurrency >= 1)) {
+    throw new Error(`jobs() needs concurrency to be a whole number of at least 1, not ${concurrency}`);
+  }
+  const settings = Object.entries({ concurrency, timeoutMinutes }).filter(([, value]) => value !== undefined);
+  const workerOptions = settings.length
+    ? `, { ${settings.map(([name, value]) => `${name}: ${value}`).join(", ")} }`
+    : "";
+
   return {
     kind: "queueConsumer",
-    queue: name,
     handlerFile: "jobs",
     urlSetting: "JOBS_QUEUE_URL",
-    timeoutMinutes: consumerTimeoutMinutes,
-    maximumConcurrency,
+    timeoutMinutes,
+    concurrency,
     lambda: {
       imports: [
         { names: "{ createSqsConsumer }", from: "@ballast-js/jobs/sqs" },
@@ -69,7 +95,7 @@ function queueConsumer({
         { names: "{ createSqsWorker }", from: "@ballast-js/jobs/sqs-worker" },
         { names: "{ jobs }", from: queue },
       ],
-      expression: "createSqsWorker(jobs)",
+      expression: `createSqsWorker(jobs${workerOptions})`,
     },
   };
 }

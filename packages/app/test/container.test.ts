@@ -23,6 +23,11 @@ describe("containerSources", () => {
     expect(worker).toContain("lock: createNodeLock()");
   });
 
+  it("gives the worker the jobs settings", () => {
+    const { worker } = containerSources("/app", [jobs({ queue: "./app/jobs", concurrency: 20, timeoutMinutes: 5 })]);
+    expect(worker).toContain("createSqsWorker(jobs, { concurrency: 20, timeoutMinutes: 5 })");
+  });
+
   it("writes nothing when nothing is needed", () => {
     expect(containerSources("/app", [database()])).toEqual({});
   });

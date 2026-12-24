@@ -99,7 +99,7 @@ function reservedConcurrency(concurrency: WebConcurrency | undefined, others: nu
   const budget = typeof concurrency === "object";
   if (budget && others === Infinity) {
     throw new Error(
-      "web.concurrency can't be worked out from a connection budget while nothing limits the jobs consumer: give jobs() a maximumConcurrency",
+      "web.concurrency can't be worked out from a connection budget while nothing limits the jobs consumer: set pluginOptions.jobs.maximumConsumers",
     );
   }
   const reserved = budget ? Math.floor(concurrency.databaseConnections / concurrency.poolSize) - others : concurrency;

@@ -48,8 +48,6 @@ export type ReleaseTaskNeed = {
 /** A queue, and something that runs what's put on it */
 export type QueueConsumerNeed = {
   kind: "queueConsumer";
-  /** What its infrastructure is named from. Changing it replaces what's deployed. */
-  queue: string;
   /** The name of its handler's file */
   handlerFile: string;
   /** The plugin's setting that's given the queue's URL */
@@ -59,8 +57,10 @@ export type QueueConsumerNeed = {
   lambda: HandlerSource;
   /** For a long-running process: a `JobWorker`, from `@ballast-js/jobs` */
   node: HandlerSource;
+  /** How long a job may run before it's considered failed. 1 by default. */
   timeoutMinutes?: number;
-  maximumConcurrency?: number;
+  /** The most jobs each consumer (a Lambda, or a process) runs at once. 10 by default. */
+  concurrency?: number;
 };
 
 export type SchedulesNeed = {

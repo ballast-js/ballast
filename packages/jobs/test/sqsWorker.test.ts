@@ -64,6 +64,29 @@ describe("createSqsWorker", () => {
     expect(sqs.of("DeleteMessage")).toHaveLength(1);
   });
 
+  it("gives up on a job that runs too long, leaving its message and taking another", async () => {
+    const errors: string[] = [];
+    const queue = createJobQueue({ context: () => ({}), onError: (error) => errors.push(String(error)) });
+    queue.defineJob({
+      name: "record",
+      handler: (value: number) => (value === 1 ? new Promise<void>(() => {}) : Promise.resolve()),
+    });
+    const sqs = fakeSqs([message(1), message(2)]);
+    const worker = createSqsWorker(queue, {
+      queueUrl: "queue",
+      client: sqs.client,
+      concurrency: 1,
+      timeoutMinutes: 0.001,
+    });
+
+    await worker.start();
+    await vi.waitFor(() => expect(sqs.of("DeleteMessage")).toHaveLength(1));
+    await worker.stop();
+
+    expect(sqs.of("DeleteMessage")[0]!.ReceiptHandle).toBe("r1");
+    expect(errors).toEqual([expect.stringContaining("didn't finish within")]);
+  });
+
   it("says when there's no queue to read", async () => {
     vi.stubEnv("JOBS_QUEUE_URL", "");
     await expect(createSqsWorker(createJobQueue({ context: () => ({}) })).start()).rejects.toThrow("JOBS_QUEUE_URL");
