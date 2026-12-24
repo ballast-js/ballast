@@ -4,7 +4,7 @@ import { PgBoss } from "pg-boss";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createJobQueue, type JobWorker } from "../src/index.js";
-import { createPostgresWorker, installPostgresQueue, postgresProducer } from "../src/postgres.js";
+import { createPgBossWorker, installPgBossQueue, pgBossProducer } from "../src/pgBoss.js";
 import { databaseUrl } from "./databaseUrl.js";
 
 const connectionString = databaseUrl().toString();
@@ -21,26 +21,26 @@ async function query(text: string) {
 
 let worker: JobWorker | undefined;
 
-beforeAll(() => installPostgresQueue({ connectionString }));
+beforeAll(() => installPgBossQueue({ connectionString }));
 afterEach(async () => {
   await worker?.stop();
   worker = undefined;
   await query("delete from pgboss.job");
 });
 
-const producer = postgresProducer({ connectionString });
+const producer = pgBossProducer({ connectionString });
 const jobQueue = (onError: (error: unknown) => void = () => {}) =>
   createJobQueue({ producer: () => producer, context: () => ({}), onError });
 const start = async (queue: ReturnType<typeof jobQueue>, options: { timeoutMinutes?: number } = {}) => {
-  worker = createPostgresWorker(queue, { connectionString, pollingIntervalSeconds: 0.5, ...options });
+  worker = createPgBossWorker(queue, { connectionString, pollingIntervalSeconds: 0.5, ...options });
   await worker.start();
   return worker;
 };
 const states = () => query("select name, state, retry_count, output from pgboss.job order by name");
 
-describe("the Postgres queue", () => {
+describe("the pg-boss queue", () => {
   it("can be installed again, taking the new timeout", async () => {
-    await installPostgresQueue({ connectionString, timeoutMinutes: 5 });
+    await installPgBossQueue({ connectionString, timeoutMinutes: 5 });
     const [settings] = await query("select expire_seconds, retry_limit, dead_letter from pgboss.queue where name = 'ballast_jobs'");
     expect(settings).toEqual({ expire_seconds: 360, retry_limit: 2, dead_letter: "ballast_jobs_dead" });
   });
@@ -127,6 +127,6 @@ describe("the Postgres queue", () => {
     const elsewhere = new URL(connectionString);
     elsewhere.pathname = "/postgres";
     const queue = jobQueue();
-    await expect(createPostgresWorker(queue, { connectionString: elsewhere.toString() }).start()).rejects.toThrow("pg-boss");
+    await expect(createPgBossWorker(queue, { connectionString: elsewhere.toString() }).start()).rejects.toThrow("pg-boss");
   });
 });

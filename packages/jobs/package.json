@@ -48,13 +48,13 @@
       "types": "./dist/sqsWorker.d.ts",
       "default": "./dist/sqsWorker.js"
     },
-    "./postgres": {
-      "types": "./dist/postgres.d.ts",
-      "default": "./dist/postgres.js"
+    "./pg-boss": {
+      "types": "./dist/pgBoss.d.ts",
+      "default": "./dist/pgBoss.js"
     },
-    "./postgres-runtime": {
-      "types": "./dist/postgresRuntime.d.ts",
-      "default": "./dist/postgresRuntime.js"
+    "./pg-boss-runtime": {
+      "types": "./dist/pgBossRuntime.d.ts",
+      "default": "./dist/pgBossRuntime.js"
     }
   },
   "scripts": {

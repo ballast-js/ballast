@@ -8,7 +8,7 @@ Background work: `defineJob` with pluggable queue backends, on SQS or in Postgre
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
 | `@ballast-js/jobs/sqs-worker` | `createSqsWorker`, an SQS consumer for a long-running process, as in [a container](../app/README.md#running-in-a-container) |
 | `@ballast-js/jobs/sqs` | `sqsProducer`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
-| `@ballast-js/jobs/postgres` | `postgresProducer`, `createPostgresWorker`, `installPostgresQueue` and `postgresBackend`, for [a queue in Postgres](#a-queue-in-postgres). Needs `pg` and `pg-boss` |
+| `@ballast-js/jobs/pg-boss` | `pgBossProducer`, `createPgBossWorker`, `installPgBossQueue` and `pgBossBackend`, for [a pg-boss queue](#a-pg-boss-queue). Needs `pg` and `pg-boss` |
 
 ## Set up the queue
 
@@ -32,7 +32,7 @@ A queue's producer is what `perform()` hands a job to. In a [Ballast app](#in-a-
 | Where the code runs | What `perform()` does |
 | --- | --- |
 | Deployed with the `jobs()` plugin | Sends the job to its SQS queue |
-| In a container with the [`postgresJobs()`](#a-queue-in-postgres) plugin | Puts the job in the Postgres queue |
+| In a container with the [`pgBossJobs()`](#a-pg-boss-queue) plugin | Puts the job in the pg-boss queue |
 | Locally | Runs it in-process, without making the caller wait (`asyncProducer()`) |
 | In tests (`NODE_ENV=test`) | Nothing (`testProducer()`) |
 
@@ -256,17 +256,17 @@ export default defineBallast({ manifest, plugins: [sweeps({ schedules: SWEEPS, h
 
 What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { function: { ... } } }`.
 
-## A queue in Postgres
+## A pg-boss queue
 
 An app that runs [in a container](../app/README.md#running-in-a-container) can keep its jobs in its own database instead
-of in SQS, using [pg-boss](https://pgboss.io/). List `postgresJobs()` in place of `jobs()`, and add `pg` and `pg-boss` to
+of in SQS, using [pg-boss](https://pgboss.io/). List `pgBossJobs()` in place of `jobs()`, and add `pg` and `pg-boss` to
 the app's `dependencies`:
 
 ```ts
 // ballast.config.ts
-import { postgresJobs } from "@ballast-js/jobs/plugin";
+import { pgBossJobs } from "@ballast-js/jobs/plugin";
 
-export default defineBallast({ manifest, plugins: [postgresJobs({ queue: "./app/jobs" })] });
+export default defineBallast({ manifest, plugins: [pgBossJobs({ queue: "./app/jobs" })] });
 ```
 
 - **It connects to `DATABASE_URL`.** For TLS settings and the like, `poolConfig` names a module whose default export

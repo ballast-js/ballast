@@ -1,5 +1,5 @@
 import { database } from "@ballast-js/database/plugin";
-import { jobs, postgresJobs, sweeps } from "@ballast-js/jobs/plugin";
+import { jobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
 import { describe, expect, it, vi } from "vitest";
 
 import { containerSources } from "../src/container/build.js";
@@ -46,10 +46,10 @@ describe("containerSources", () => {
     expect(() => containerSources("/app", [bad])).toThrow("tidy");
   });
 
-  it("has a Postgres queue created on release, and run by the worker", () => {
-    const plugin = postgresJobs({ queue: "./app/jobs", poolConfig: "./app/pool", concurrency: 4, timeoutMinutes: 5 });
+  it("has a pg-boss queue created on release, and run by the worker", () => {
+    const plugin = pgBossJobs({ queue: "./app/jobs", poolConfig: "./app/pool", concurrency: 4, timeoutMinutes: 5 });
     const { release, worker } = containerSources("/app", [plugin]);
-    expect(release).toContain("await run(postgresQueueRelease({ poolConfig, timeoutMinutes: 5 }));");
-    expect(worker).toContain("createPostgresWorker(jobs, { poolConfig, concurrency: 4, timeoutMinutes: 5 })");
+    expect(release).toContain("await run(pgBossQueueRelease({ poolConfig, timeoutMinutes: 5 }));");
+    expect(worker).toContain("createPgBossWorker(jobs, { poolConfig, concurrency: 4, timeoutMinutes: 5 })");
   });
 });

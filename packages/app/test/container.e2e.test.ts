@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { postgresProducer } from "@ballast-js/jobs/postgres";
+import { pgBossProducer } from "@ballast-js/jobs/pg-boss";
 import { buildContainer } from "../src/container/build.js";
 
 const root = fileURLToPath(new URL("./fixtures/container-app", import.meta.url));
@@ -94,13 +94,13 @@ describe.skipIf(!postgres || !sqs)("a container build", () => {
   }, 90_000);
 });
 
-describe.skipIf(!postgres)("a container build with the Postgres queue", () => {
+describe.skipIf(!postgres)("a container build with the pg-boss queue", () => {
   const urlOf = (database: string) =>
     Object.assign(new URL(postgres ?? "postgres://unused"), { pathname: `/${database}` }).toString();
   const database = "ballast_container_pg_test";
   const databaseUrl = urlOf(database);
   const env = { ...process.env, NODE_ENV: "production", DATABASE_URL: databaseUrl };
-  const outDir = "build/container-postgres";
+  const outDir = "build/container-pg-boss";
 
   async function query(connectionString: string, text: string) {
     const client = new pg.Client({ connectionString });
@@ -115,7 +115,7 @@ describe.skipIf(!postgres)("a container build with the Postgres queue", () => {
   beforeAll(async () => {
     await query(urlOf("postgres"), `drop database if exists ${database} with (force)`);
     await query(urlOf("postgres"), `create database ${database}`);
-    await buildContainer({ root, configFile: "ballast.postgres.config.ts", outDir });
+    await buildContainer({ root, configFile: "ballast.pg-boss.config.ts", outDir });
   }, 60_000);
 
   afterAll(async () => {
@@ -131,7 +131,7 @@ describe.skipIf(!postgres)("a container build with the Postgres queue", () => {
     for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (data) => (output += data));
     const exited = new Promise<number | null>((resolve) => worker.on("exit", resolve));
     try {
-      await postgresProducer({ connectionString: databaseUrl }).perform({
+      await pgBossProducer({ connectionString: databaseUrl }).perform({
         jobName: "relay",
         payload: { name: "Ada" },
         delaySeconds: undefined,

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { defineConfig, deployed, secret } from "@ballast-js/config";
 import { images } from "@ballast-js/attachments/plugin";
 import { database } from "@ballast-js/database/plugin";
-import { jobs, postgresJobs, sweeps } from "@ballast-js/jobs/plugin";
+import { jobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
 import { appInfra } from "../src/aws/appInfra.js";
 import { fileURLToPath } from "node:url";
@@ -345,8 +345,8 @@ describe("appInfra", () => {
     await expect(appInfra({ ...base, config })).rejects.toThrow("files() defines background jobs: list the jobs() plugin");
   });
 
-  it("refuses the Postgres queue, which only runs in a container", async () => {
-    const config = defineBallast({ manifest, plugins: [postgresJobs({ queue: "./app/jobs" })] });
+  it("refuses the pg-boss queue, which only runs in a container", async () => {
+    const config = defineBallast({ manifest, plugins: [pgBossJobs({ queue: "./app/jobs" })] });
     await expect(appInfra({ ...base, config })).rejects.toThrow("jobs()'s queue only runs in a container");
   });
 

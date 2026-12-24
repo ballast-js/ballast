@@ -1,6 +1,6 @@
 /**
  * Jobs kept in Postgres, by pg-boss, for an app without SQS. It needs a long-running process to run them, as in a
- * container. pg-boss keeps its tables in a schema of its own (`pgboss`), which `installPostgresQueue` creates and
+ * container. pg-boss keeps its tables in a schema of its own (`pgboss`), which `installPgBossQueue` creates and
  * upgrades.
  */
 import { secret } from "@ballast-js/config";
@@ -31,7 +31,7 @@ const BACKGROUND_CLOCK: Clock = {
   clearInterval: (timer) => clearInterval(timer as NodeJS.Timeout),
 };
 
-export type PostgresOptions = {
+export type PgBossOptions = {
   /** Defaults to the `DATABASE_URL` setting */
   connectionString?: string;
   /** The settings for the pool, from the database's URL, for TLS settings and the like */
@@ -39,7 +39,7 @@ export type PostgresOptions = {
 };
 
 /** A pg-boss on a pool of our own, so that `poolConfig` applies and idle connections don't hold the process open */
-function pgBoss({ connectionString, poolConfig }: PostgresOptions, max: number, options: ConstructorOptions) {
+function pgBossClient({ connectionString, poolConfig }: PgBossOptions, max: number, options: ConstructorOptions) {
   const url = connectionString ?? loadEnv({ DATABASE_URL: secret() }, { secrets: envSecrets }).DATABASE_URL;
   const pool = new Pool({ max, allowExitOnIdle: true, ...(poolConfig ? poolConfig(url) : { connectionString: url }) });
   pool.on("error", (error) => console.error("An idle database connection failed:", error));
@@ -54,7 +54,7 @@ function pgBoss({ connectionString, poolConfig }: PostgresOptions, max: number, 
   return { boss, pool };
 }
 
-export type InstallPostgresQueueOptions = PostgresOptions & {
+export type InstallPgBossQueueOptions = PgBossOptions & {
   /** How long a job may run before it's considered failed. Defaults to 1. */
   timeoutMinutes?: number;
 };
@@ -63,8 +63,8 @@ export type InstallPostgresQueueOptions = PostgresOptions & {
  * Creates or upgrades pg-boss's schema, and Ballast's queues in it. Run it before each release, ahead of new code. The
  * database user needs permission to create a schema the first time.
  */
-export async function installPostgresQueue({ timeoutMinutes = 1, ...options }: InstallPostgresQueueOptions = {}) {
-  const { boss, pool } = pgBoss(options, 2, { migrate: true, supervise: false });
+export async function installPgBossQueue({ timeoutMinutes = 1, ...options }: InstallPgBossQueueOptions = {}) {
+  const { boss, pool } = pgBossClient(options, 2, { migrate: true, supervise: false });
   try {
     await boss.start();
     const settings = {
@@ -85,11 +85,11 @@ export async function installPostgresQueue({ timeoutMinutes = 1, ...options }: I
   }
 }
 
-/** Sends the job to the Postgres queue, for a `createPostgresWorker` to run */
-export function postgresProducer(options: PostgresOptions = {}): JobProducer {
-  let started: Promise<ReturnType<typeof pgBoss>> | undefined;
+/** Sends the job to the pg-boss queue, for a `createPgBossWorker` to run */
+export function pgBossProducer(options: PgBossOptions = {}): JobProducer {
+  let started: Promise<ReturnType<typeof pgBossClient>> | undefined;
   const start = async () => {
-    const client = pgBoss(options, 2, { migrate: false, supervise: false, clock: BACKGROUND_CLOCK });
+    const client = pgBossClient(options, 2, { migrate: false, supervise: false, clock: BACKGROUND_CLOCK });
     try {
       await client.boss.start();
     } catch (error) {
@@ -112,7 +112,7 @@ export function postgresProducer(options: PostgresOptions = {}): JobProducer {
   };
 }
 
-export type PostgresWorkerOptions = PostgresOptions & {
+export type PgBossWorkerOptions = PgBossOptions & {
   /** The most jobs to run at once. Defaults to 10. */
   concurrency?: number;
   /**
@@ -125,20 +125,20 @@ export type PostgresWorkerOptions = PostgresOptions & {
 };
 
 /**
- * A `JobWorker` for the Postgres queue, which `installPostgresQueue` has to have created. Import every job module before
+ * A `JobWorker` for the pg-boss queue, which `installPgBossQueue` has to have created. Import every job module before
  * calling it. A job that fails is retried, and one that keeps failing goes to the `ballast_jobs_dead` queue.
  */
-export function createPostgresWorker<TContext>(
+export function createPgBossWorker<TContext>(
   queue: JobQueue<TContext>,
-  { concurrency = 10, timeoutMinutes = 1, pollingIntervalSeconds = 2, ...options }: PostgresWorkerOptions = {},
+  { concurrency = 10, timeoutMinutes = 1, pollingIntervalSeconds = 2, ...options }: PgBossWorkerOptions = {},
 ): JobWorker {
   queue.assertUniqueNames();
-  let running: ReturnType<typeof pgBoss> | undefined;
+  let running: ReturnType<typeof pgBossClient> | undefined;
 
   return {
     async start() {
       if (running) return;
-      const client = pgBoss(options, 5, { migrate: false });
+      const client = pgBossClient(options, 5, { migrate: false });
       try {
         await client.boss.start();
         await client.boss.work<JobMessage>(
@@ -168,9 +168,9 @@ export function createPostgresWorker<TContext>(
 }
 
 /**
- * Postgres as a `JobBackend`: `postgresProducer` and `createPostgresWorker`. `installPostgresQueue` has to have run
+ * pg-boss as a `JobBackend`: `pgBossProducer` and `createPgBossWorker`. `installPgBossQueue` has to have run
  * first.
  */
-export function postgresBackend(options: PostgresOptions = {}): JobBackend<JobWorker> {
-  return { producer: postgresProducer(options), createConsumer: (queue) => createPostgresWorker(queue, options) };
+export function pgBossBackend(options: PgBossOptions = {}): JobBackend<JobWorker> {
+  return { producer: pgBossProducer(options), createConsumer: (queue) => createPgBossWorker(queue, options) };
 }

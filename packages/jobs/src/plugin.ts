@@ -64,7 +64,7 @@ const MOVED = {
   consumerTimeoutMinutes: "jobs({ timeoutMinutes })",
 };
 
-export type PostgresJobsPluginOptions = JobsPluginOptions & {
+export type PgBossJobsPluginOptions = JobsPluginOptions & {
   /**
    * A module whose default export takes the database's URL and returns the settings for the queue's pools (a
    * `PoolConfig` from `pg`), for TLS settings and the like. Without it, `DATABASE_URL` is used as it is. A path starting
@@ -78,12 +78,12 @@ export type PostgresJobsPluginOptions = JobsPluginOptions & {
  * for an app that runs in a container, whose release step creates the queue and whose worker runs the jobs.
  *
  * ```ts
- * postgresJobs({ queue: "./app/jobs" })
+ * pgBossJobs({ queue: "./app/jobs" })
  * ```
  */
-export function postgresJobs({ poolConfig, ...options }: PostgresJobsPluginOptions): BallastPlugin<"jobs", JobsDeployOptions> {
+export function pgBossJobs({ poolConfig, ...options }: PgBossJobsPluginOptions): BallastPlugin<"jobs", JobsDeployOptions> {
   const { queue, timeoutMinutes, concurrency } = checked(options);
-  const runtime = { module: "@ballast-js/jobs/postgres-runtime", ...(poolConfig ? { options: poolConfig } : {}) };
+  const runtime = { module: "@ballast-js/jobs/pg-boss-runtime", ...(poolConfig ? { options: poolConfig } : {}) };
   const poolImports = poolConfig ? [{ names: "poolConfig", from: poolConfig }] : [];
   /** `factory(...)`, passing it what's been given */
   const call = (factory: string, properties: Record<string, number | undefined>, first = "") => {
@@ -105,16 +105,16 @@ export function postgresJobs({ poolConfig, ...options }: PostgresJobsPluginOptio
         timeoutMinutes,
         concurrency,
         release: {
-          imports: [{ names: "{ postgresQueueRelease }", from: "@ballast-js/jobs/postgres-runtime" }, ...poolImports],
-          expression: call("postgresQueueRelease", { timeoutMinutes }),
+          imports: [{ names: "{ pgBossQueueRelease }", from: "@ballast-js/jobs/pg-boss-runtime" }, ...poolImports],
+          expression: call("pgBossQueueRelease", { timeoutMinutes }),
         },
         node: {
           imports: [
-            { names: "{ createPostgresWorker }", from: "@ballast-js/jobs/postgres" },
+            { names: "{ createPgBossWorker }", from: "@ballast-js/jobs/pg-boss" },
             { names: "{ jobs }", from: queue },
             ...poolImports,
           ],
-          expression: call("createPostgresWorker", { concurrency, timeoutMinutes }, "jobs"),
+          expression: call("createPgBossWorker", { concurrency, timeoutMinutes }, "jobs"),
         },
       },
     ],
