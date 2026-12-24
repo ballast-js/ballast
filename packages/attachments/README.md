@@ -51,6 +51,44 @@ export const files = createAttachments<string>({
 
 The bucket's objects must be publicly readable, and its CORS rules must allow `PUT` with `Content-Type`.
 
+### A CDN, or another S3-compatible service
+
+`publicBaseUrl` is where files are served from, if that isn't the bucket itself, such as a CDN or your own domain:
+
+```ts
+s3Store({ bucket, region, publicBaseUrl: "https://files.example.com" });
+```
+
+For a service that speaks the S3 API, give its `endpoint` too, which then needs a `publicBaseUrl`:
+
+```ts
+// Cloudflare R2, which has no ACLs
+s3Store({
+  bucket,
+  region: "auto",
+  endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+  publicBaseUrl: "https://files.example.com",
+  acls: false,
+});
+
+// A self-hosted service, which usually needs path-style URLs
+s3Store({
+  bucket,
+  region: "us-east-1",
+  endpoint: "http://localhost:9000",
+  forcePathStyle: true,
+  publicBaseUrl: `http://localhost:9000/${bucket}`,
+});
+```
+
+The credentials come from where the AWS SDK looks for them, such as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+With `acls: false`, an upload that asks to be `publicRead` is refused, so make the bucket itself public.
+
+`url` and `keyFromUrl` only know the current `publicBaseUrl`. If your app saves full URLs anywhere, changing it means
+`keyFromUrl` no longer recognizes the ones saved before.
+
+The bucket, its CORS rules and the credentials are yours to set up.
+
 ## Upload and attach
 
 1. A route calls `files.createDirectUpload({ filename, contentType, byteSize, createdById })` for the signed-in user

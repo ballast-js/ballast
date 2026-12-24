@@ -1,4 +1,4 @@
-/** Files in an S3 bucket whose objects are publicly readable */
+/** Files in a publicly readable bucket, on S3 or a service that speaks its API */
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -10,9 +10,47 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { FileStore } from "./store.js";
 
-export function s3Store({ bucket, region }: { bucket: string; region: string }): FileStore {
-  const client = () => new S3Client({ region });
-  const prefix = `https://${bucket}.s3.${region}.amazonaws.com/`;
+export type S3StoreOptions = {
+  bucket: string;
+  /** The bucket's region. Services without regions have a value they expect, such as `auto` for R2. */
+  region: string;
+  /** Whether the service has ACLs. Without them, an upload can't ask to be `publicRead`. R2 has none. */
+  acls?: boolean;
+} & (
+  | {
+      endpoint?: never;
+      forcePathStyle?: never;
+      /** Where files are served from, such as a CDN in front of the bucket. By default, the bucket itself. */
+      publicBaseUrl?: string;
+    }
+  | {
+      /** The API's URL, for a service that isn't AWS */
+      endpoint: string;
+      /** Puts the bucket in the path rather than the host name, which a self-hosted service usually needs */
+      forcePathStyle?: boolean;
+      /** Where files are served from. Required, as a service's API URL often isn't where its files are public. */
+      publicBaseUrl: string;
+    }
+);
+
+export function s3Store({ bucket, region, endpoint, forcePathStyle, publicBaseUrl, acls = true }: S3StoreOptions): FileStore {
+  // Checked here too, as these often come from settings that aren't typed
+  if (endpoint && !publicBaseUrl) throw new Error("s3Store needs a publicBaseUrl when it has an endpoint");
+
+  const client = () =>
+    new S3Client({
+      region,
+      ...(endpoint
+        ? {
+            endpoint,
+            forcePathStyle,
+            // The SDK's default checksums aren't something every service takes, and a presigned upload can't have one
+            requestChecksumCalculation: "WHEN_REQUIRED" as const,
+            responseChecksumValidation: "WHEN_REQUIRED" as const,
+          }
+        : {}),
+    });
+  const prefix = `${(publicBaseUrl ?? `https://${bucket}.s3.${region}.amazonaws.com`).replace(/\/+$/, "")}/`;
 
   return {
     url: (key) => `${prefix}${key}`,
@@ -20,6 +58,8 @@ export function s3Store({ bucket, region }: { bucket: string; region: string }):
 
     // Signed for the length and type, so S3 itself refuses a bigger or differently typed upload
     async presignUpload({ key, contentType, byteSize, contentDisposition, publicRead }) {
+      // Refused rather than ignored, which could leave a file that nobody can download
+      if (publicRead && !acls) throw new Error(`Can't make ${key} publicRead: this store has no ACLs`);
       const headers: Record<string, string> = { "Content-Type": contentType };
       if (contentDisposition) headers["Content-Disposition"] = contentDisposition;
       const url = await getSignedUrl(

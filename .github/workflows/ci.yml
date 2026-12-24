@@ -40,9 +40,26 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+      # For s3Store's tests against a service that isn't AWS
+      seaweedfs:
+        image: chrislusf/seaweedfs:4.59
+        command: mini -dir=/data
+        env:
+          # The only credentials it accepts, the same as the job's below
+          AWS_ACCESS_KEY_ID: ballast
+          AWS_SECRET_ACCESS_KEY: ballast-secret
+        ports:
+          - 8333:8333
+        options: >-
+          --health-cmd "curl -s -o /dev/null http://localhost:8333" --health-interval 10s --health-timeout 5s
+          --health-retries 5
     env:
       # The database package's tests run against a real server; it creates this database and a copy per worker.
       TEST_DATABASE_URL: postgres://postgres@localhost/ballast_test
+      # The throwaway server above
+      S3_TEST_ENDPOINT: http://127.0.0.1:8333
+      AWS_ACCESS_KEY_ID: ballast
+      AWS_SECRET_ACCESS_KEY: ballast-secret
     steps:
       - uses: actions/checkout@v6
       - run: corepack enable
