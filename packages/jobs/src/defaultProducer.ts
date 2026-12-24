@@ -17,9 +17,8 @@ export function defaultProducer(): JobProducer {
   // Running jobs in-process here would lose them, as a Lambda freezes once it has answered
   if (process.env["JOBS_QUEUE_URL"] || process.env["AWS_LAMBDA_FUNCTION_NAME"]) {
     throw new Error(
-      "Nothing has provided a job producer. In a Ballast app, list the jobs() plugin in ballast.config.ts, declare " +
-        "JOBS_QUEUE_URL in the manifest and import virtual:ballast/server in entry.server.tsx. Otherwise, give " +
-        "createJobQueue() a producer.",
+      "Nothing has provided a job producer. In a Ballast app, list the jobs() plugin in ballast.config.ts and " +
+        "import virtual:ballast/server in entry.server.tsx. Otherwise, give createJobQueue() a producer.",
     );
   }
   return process.env["NODE_ENV"] === "test" ? testProducer() : asyncProducer();

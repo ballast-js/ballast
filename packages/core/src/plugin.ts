@@ -54,6 +54,11 @@ export type BallastPlugin<
    * A path starting with `.` is from the app's root.
    */
   jobModules?: string[];
+  /**
+   * Settings the plugin needs, as `@ballast-js/config`'s `defineConfig` makes them. `appInfra` handles them as it does
+   * the manifest's, so the app needn't declare them. One that the app does declare is the app's way.
+   */
+  settings?: Record<string, unknown>;
   /** Infrastructure the plugin creates in `appInfra`, on top of what `infra` adjusts */
   resources?: {
     /**

@@ -310,7 +310,9 @@ export async function appInfra<
     resources.reduce((total, resource) => total + (resource.maxLambdas ?? 0), 0),
   );
 
-  const config = configInfra(manifest, {
+  // The app's own declaration of a setting wins over a plugin's
+  const settings = Object.assign({}, ...plugins.map((plugin) => plugin.settings), manifest) as M;
+  const config = configInfra(settings, {
     ...Object.assign({}, ...resources.map((resource) => resource.settings)),
     ...values,
   });

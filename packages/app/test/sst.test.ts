@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defineConfig, deployed, secret, variable } from "@ballast-js/config";
+import { defineConfig, deployed, secret } from "@ballast-js/config";
 import { database } from "@ballast-js/database/plugin";
 import { jobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
@@ -52,7 +52,6 @@ function stubSst({ dev = false, root = appWithout } = {}) {
 const manifest = defineConfig({
   DATABASE_URL: secret(),
   SENTRY_DSN: deployed(),
-  JOBS_QUEUE_URL: variable().optional(),
 });
 
 const base = {

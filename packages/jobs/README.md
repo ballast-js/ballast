@@ -183,12 +183,8 @@ import { jobs } from "@ballast-js/jobs/plugin";
 export default defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] });
 ```
 
-The manifest has to declare the URL, or the app is never told it:
-
-```ts
-// app/config/manifest.ts
-JOBS_QUEUE_URL: deployed().optionalLocally(),
-```
+The plugin declares `JOBS_QUEUE_URL` itself, so the manifest doesn't have to. Declare it only if your own code reads it,
+as `env.JOBS_QUEUE_URL`.
 
 The producer is provided to the web server through `virtual:ballast/server`, which `entry.server.tsx` has to import (with
 the `ballast()` Vite plugin), and to each generated Lambda handler. A function or script of your own gets none, so give
