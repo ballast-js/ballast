@@ -1,6 +1,7 @@
 /** Helpers for testing jobs and work trackers with Vitest */
 import { describe, expect, it, vi } from "vitest";
-import { processTracked, type Job, type WorkTracker } from "./index.js";
+import { provideProducer, providedProducer } from "./defaultProducer.js";
+import { processTracked, type Job, type JobProducer, type WorkTracker } from "./index.js";
 
 /**
  * What every WorkTracker has to satisfy, run against each one by `describeWorkTrackerContract`. The lifecycle
@@ -118,4 +119,25 @@ export function describeWorkTrackerContract<T>(
  */
 export function runJobInline<TPayload, TContext>(job: Job<TPayload, TContext>, context: () => TContext | Promise<TContext>) {
   return vi.spyOn(job, "perform").mockImplementation(async (payload) => job.handler(payload, await context()));
+}
+
+/**
+ * Runs `fn` with `producer` taking what every queue performs, to assert on what was queued, or to run it (as
+ * `asyncProducer()` does) rather than do nothing, as tests otherwise do. A queue made with a `producer` of its own keeps
+ * using that.
+ *
+ * ```ts
+ * const perform = vi.fn<JobProducer["perform"]>(async () => {});
+ * await withJobProducer({ perform }, () => signUp(email));
+ * expect(perform).toHaveBeenCalledWith(expect.objectContaining({ jobName: "sendWelcome" }));
+ * ```
+ */
+export async function withJobProducer<T>(producer: JobProducer, fn: () => T | Promise<T>): Promise<T> {
+  const previous = providedProducer();
+  provideProducer(producer);
+  try {
+    return await fn();
+  } finally {
+    provideProducer(previous);
+  }
 }

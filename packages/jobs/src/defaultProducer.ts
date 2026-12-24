@@ -11,6 +11,11 @@ export function provideProducer(producer: JobProducer | undefined) {
   shared[PROVIDED] = producer;
 }
 
+/** What `provideProducer` was last given */
+export function providedProducer(): JobProducer | undefined {
+  return shared[PROVIDED];
+}
+
 export function defaultProducer(): JobProducer {
   const provided = shared[PROVIDED];
   if (provided) return provided;

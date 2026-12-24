@@ -340,3 +340,12 @@ describeWorkTrackerContract("reminderTracker", {
 ```
 
 `runJobInline(job, context)` makes `job.perform()` run the handler and wait for it, for testing code that queues a job.
+
+Under test, `perform()` otherwise does nothing. `withJobProducer(producer, fn)` gives every queue without a `producer`
+of its own that one while `fn` runs, to assert on what was queued:
+
+```ts
+const perform = vi.fn<JobProducer["perform"]>(async () => {});
+await withJobProducer({ perform }, () => signUp(email));
+expect(perform).toHaveBeenCalledWith(expect.objectContaining({ jobName: "sendWelcome" }));
+```
