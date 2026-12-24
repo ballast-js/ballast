@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SweepSchedule } from "@ballast-js/core/needs";
-import { awsSchedule } from "../src/aws/scheduleExpression.js";
+import { awsSchedule } from "../src/scheduleExpression.js";
 
 const cron = (expression: string) => awsSchedule("digest", { cron: expression });
 

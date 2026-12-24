@@ -219,22 +219,28 @@ describe("appInfra", () => {
     const config = defineBallast({
       manifest,
       plugins: [
-        jobs({ queue: "./app/jobs", maximumConcurrency: 4 }),
+        jobs({ queue: "./app/jobs" }),
         sweeps({ schedules: { cleanup: { every: "1 day" }, prune: { every: "1 day" } }, handlerDir: "handlers" }),
       ],
     });
     const web = { name: "Web", concurrency: { databaseConnections: 60, poolSize: 3 } };
-    await appInfra({ ...base, config, web });
+    const pluginOptions = { jobs: { maximumConsumers: 4 } };
+    await appInfra({ ...base, config, web, pluginOptions });
     expect(serverArgs().concurrency).toEqual({ reserved: 14 }); // 20, less 4 consumers and 2 sweeps
 
     await expect(
-      appInfra({ ...base, config, web: { name: "Web", concurrency: { databaseConnections: 18, poolSize: 3 } } }),
+      appInfra({
+        ...base,
+        config,
+        pluginOptions,
+        web: { name: "Web", concurrency: { databaseConnections: 18, poolSize: 3 } },
+      }),
     ).rejects.toThrow("after 6 for the jobs consumer and sweeps");
   });
 
   it("won't work out a budget while nothing limits the jobs consumer, but takes a number", async () => {
     const web = { name: "Web", concurrency: { databaseConnections: 60, poolSize: 3 } };
-    await expect(appInfra({ ...withJobs, web })).rejects.toThrow("maximumConcurrency");
+    await expect(appInfra({ ...withJobs, web })).rejects.toThrow("maximumConsumers");
 
     stubSst();
     await appInfra({ ...withJobs, web: { name: "Web", concurrency: 10 } });

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { jobs } from "@ballast-js/jobs/plugin";
 import { jobsQueueInfra, sweepResourceName, sweepsInfra } from "../src/aws/jobsInfra.js";
 
 type Call = { type: string; name: string; args: any; opts: unknown };
@@ -77,6 +78,12 @@ describe("jobsQueueInfra", () => {
     });
   });
 
+  it("sets how many messages each consumer takes", () => {
+    jobsQueueInfra("Jobs", { batchSize: 3 }).subscribe({ handler: "h" });
+    expect(subscriptions[0]?.[1]).toEqual({ batch: { size: 3, partialResponses: true } });
+    expect(() => jobsQueueInfra("Other", { batchSize: 11 })).toThrow("from 1 to 10");
+  });
+
   it.each([1, 1001, 2.5])("won't take a maximumConcurrency of %s, before creating anything", (maximumConcurrency) => {
     expect(() => jobsQueueInfra("Jobs", { maximumConcurrency })).toThrow("maximumConcurrency");
     expect(created).toEqual([]);
@@ -122,5 +129,11 @@ describe("sweepResourceName", () => {
   it("makes a resource name from a sweep's", () => {
     expect(sweepResourceName("expire-checkout-holds")).toBe("ExpireCheckoutHolds");
     expect(sweepResourceName("purge-unattached-blobs")).toBe("PurgeUnattachedBlobs");
+  });
+});
+
+describe("jobs()", () => {
+  it.each(["name", "maximumConcurrency", "consumerTimeoutMinutes"])("refuses %s, which has moved", (option) => {
+    expect(() => jobs({ queue: "./app/jobs", [option]: 1 })).toThrow(`no longer takes ${option}`);
   });
 });

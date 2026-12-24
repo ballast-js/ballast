@@ -71,6 +71,14 @@ export type JobWorker = {
   stop: () => Promise<void>;
 };
 
+export type RunOptions = {
+  /**
+   * The job has failed if it hasn't finished within this. It can't be stopped, so it carries on. For a consumer whose
+   * host doesn't stop it, as Lambda does.
+   */
+  timeoutMs?: number;
+};
+
 /** What travels through a queue. */
 export type JobMessage = { jobName: string; payload: unknown };
 
@@ -134,10 +142,23 @@ export type JobQueue<TContext> = {
    * For a queue's consumer: call once per batch of messages, and pass each message to the function returned. It
    * builds one context for the batch, runs the job, and reports and rethrows any failure, including `read`'s.
    */
-  startBatch: () => (read: () => JobMessage) => Promise<void>;
+  startBatch: () => (read: () => JobMessage, options?: RunOptions) => Promise<void>;
   /** For a consumer to call at startup, after every job module is imported: throws if two jobs share a name. */
   assertUniqueNames: () => void;
 };
+
+/** Rejects if `job` hasn't settled within `ms` */
+async function within(ms: number, job: Promise<void>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`The job didn't finish within ${ms / 1000} seconds`)), ms);
+  });
+  try {
+    await Promise.race([job, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * A set of background jobs. Call it once per app:
@@ -213,12 +234,13 @@ export function createJobQueue<TContext>(
     const context = () =>
       (built ??= Promise.resolve().then(() => options.context()));
 
-    return async (read: () => JobMessage) => {
+    return async (read: () => JobMessage, { timeoutMs }: RunOptions = {}) => {
       let jobName: string | undefined;
       try {
         const message = read();
         jobName = message.jobName;
-        await dispatchJob(jobName, message.payload, await context());
+        const run = async (name: string) => dispatchJob(name, message.payload, await context());
+        await (timeoutMs === undefined ? run(jobName) : within(timeoutMs, run(jobName)));
       } catch (error) {
         report(error, { jobName, source: "consumer" });
         throw error;

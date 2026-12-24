@@ -53,11 +53,18 @@ jobs:
         options: >-
           --health-cmd "curl -s -o /dev/null http://localhost:8333" --health-interval 10s --health-timeout 5s
           --health-retries 5
+      # For the queue worker in the container build's end-to-end test. Its image has nothing to check its health with, so
+      # the test waits for it.
+      elasticmq:
+        image: softwaremill/elasticmq-native:1.6.14
+        ports:
+          - 9324:9324
     env:
       # The database package's tests run against a real server; it creates this database and a copy per worker.
       TEST_DATABASE_URL: postgres://postgres@localhost/ballast_test
       # The throwaway server above
       S3_TEST_ENDPOINT: http://127.0.0.1:8333
+      SQS_TEST_ENDPOINT: http://127.0.0.1:9324
       AWS_ACCESS_KEY_ID: ballast
       AWS_SECRET_ACCESS_KEY: ballast-secret
     steps:

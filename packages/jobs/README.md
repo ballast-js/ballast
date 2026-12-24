@@ -6,6 +6,7 @@ Background work: `defineJob` with pluggable queue backends and an SQS consumer L
 | --- | --- |
 | `@ballast-js/jobs` | `createJobQueue`, `asyncProducer`, `testProducer`, and the `JobProducer` and `JobBackend` interfaces |
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
+| `@ballast-js/jobs/sqs-worker` | `createSqsWorker`, an SQS consumer for a long-running process, as in [a container](../app/README.md#running-in-a-container) |
 | `@ballast-js/jobs/sqs` | `sqsProducer`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
@@ -230,10 +231,14 @@ const app = await appInfra({
 
 A deploy role with less than full access needs [these permissions](../app/README.md#deploy-role-permissions).
 
-`jobs()` also takes `name`, `consumerTimeoutMinutes` and `maximumConcurrency`, as `jobsQueueInfra` does.
+`jobs()` also takes `timeoutMinutes` (how long a job may run before it's considered failed, 1 by default) and
+`concurrency` (the most jobs each consumer runs at once, 10 by default, and no more on Lambda). They apply to Lambda and
+to [a container](../app/README.md#running-in-a-container) alike. The queue's name and the most consumer Lambdas are
+AWS's alone, so they go in `appInfra`'s `pluginOptions: { jobs: { name, maximumConsumers } }`. **Changing `name` replaces
+the queue**, along with whatever is waiting in it.
 
 A backlog can scale the consumer out until its Lambdas use up your database's connections, as each holds a pool of its
-own. `jobs({ queue: "./app/jobs", maximumConcurrency: 5 })` stops it at 5 (AWS takes 2 to 1000).
+own. `pluginOptions: { jobs: { maximumConsumers: 5 } }` stops it at 5 (AWS takes 2 to 1000).
 
 The `sweeps()` plugin takes the schedules and the directory of [sweep handlers](#scheduled-sweeps). `appInfra` creates
 a cron for each, with a generated handler around your file, so Sentry's `lambda` setup wraps it without your file doing

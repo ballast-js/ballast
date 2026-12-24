@@ -35,7 +35,18 @@
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
+    },
+    "./container": {
+      "types": "./dist/container/build.d.ts",
+      "default": "./dist/container/build.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
     }
+  },
+  "bin": {
+    "ballast-container": "./dist/container/cli.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

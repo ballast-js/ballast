@@ -418,6 +418,8 @@ __metadata:
       optional: true
     vite:
       optional: true
+  bin:
+    ballast-container: ./dist/container/cli.js
   languageName: unknown
   linkType: soft
 

@@ -19,6 +19,8 @@ this package, not a separate one.
 | `@ballast-js/database/plugin` | `database()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
 
+`@ballast-js/database/node` is what a [container build](../app/README.md#running-in-a-container) uses: the migrator, and the lock that stops two workers running a sweep at once.
+
 ## Connection pool
 
 ```ts

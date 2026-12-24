@@ -35,12 +35,18 @@ export type Provided = {
   create?: (app: ProvidingApp) => unknown;
 };
 
-type DeployOptions = { function?: Record<string, unknown>; alarmTopicArn?: unknown };
+type DeployOptions = {
+  function?: Record<string, unknown>;
+  alarmTopicArn?: unknown;
+  /** For a queue consumer */
+  name?: string;
+  maximumConsumers?: number;
+};
 
 /** `deploy` is what the app passed in `pluginOptions` for the plugin that has the need */
 export function provide(
   plugin: string,
-  need: Exclude<Need, { kind: "nativePackage" }>,
+  need: Exclude<Need, { kind: "nativePackage" | "lock" }>,
   deploy: DeployOptions | undefined,
   opts: unknown,
 ): Provided {
@@ -60,9 +66,11 @@ export function provide(
       };
 
     case "queueConsumer": {
-      const jobs = jobsQueueInfra(need.queue, {
+      // Changing the default would replace every deployed queue
+      const jobs = jobsQueueInfra(deploy?.name ?? "Jobs", {
         consumerTimeoutMinutes: need.timeoutMinutes,
-        maximumConcurrency: need.maximumConcurrency,
+        batchSize: need.concurrency,
+        maximumConcurrency: deploy?.maximumConsumers,
         alarmTopicArn: deploy?.alarmTopicArn as JobsQueueInfraOptions["alarmTopicArn"],
         opts: opts as JobsQueueInfraOptions["opts"],
       });
@@ -71,7 +79,7 @@ export function provide(
         // Lets every function put jobs on the queue
         permissions: [{ actions: ["sqs:SendMessage"], resources: [jobs.queue.arn] }],
         runsJobs: true,
-        maxLambdas: need.maximumConcurrency ?? Infinity,
+        maxLambdas: deploy?.maximumConsumers ?? Infinity,
         create: ({ functionArgs, dependsOn, handler, jobModules }) => ({
           ...jobs,
           consumer: jobs.subscribe(
