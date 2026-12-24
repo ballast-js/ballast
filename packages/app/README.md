@@ -52,7 +52,7 @@ Much of what an app tells Ballast is in `sst.config.ts`, so have your type-check
 
 `tsc` also checks the parts of SST that `sst.config.ts` imports, which are TypeScript source. A provider version newer than the one your `sst` release ships with can make those fail: SST 4.17.2 ships `@pulumi/cloudflare` 6.15.0, and doesn't type-check against 6.18.0. If you see errors under `.sst/platform`, compare the versions in your `providers` with the ones SST ships.
 
-The types don't catch everything. A value in `values` isn't checked against its setting's schema (a string outside a `z.enum` gets through), and nothing checks the variables you set by hand in a [container](#running-in-a-container).
+The types don't catch everything. A value in `values` that's an SST output is only checked when the app runs, and nothing checks the variables you set by hand in a [container](#running-in-a-container).
 
 ## Running in a container
 

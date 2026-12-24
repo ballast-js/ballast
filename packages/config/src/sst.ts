@@ -9,14 +9,21 @@
  * const { manifest } = await import("./app/config/manifest");
  * ```
  */
+import type { z } from "zod";
 import type { Manifest } from "./index";
 
 /**
  * The settings `sst.config.ts` may give values for. A secret given one takes its value from there (an SSM parameter,
  * say) instead of from `sst secret set`.
+ *
+ * A value written out in `sst.config.ts` has to be one its setting's schema accepts, such as a member of a `z.enum`.
+ * An SST output isn't known until deploy time, so any string output is taken, and checked when the app runs.
  */
 export type DeployValues<M extends Manifest> = {
-  [Name in keyof M]?: $util.Input<string>;
+  [Name in keyof M]?:
+    | $util.Input<string & z.input<M[Name]["schema"]>>
+    | $util.Output<string>
+    | Promise<string>;
 };
 
 /** A secret as it's linked: either SST's own, or a value from elsewhere that the app reads the same way */

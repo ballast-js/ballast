@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { defineConfig, deployed, secret } from "@ballast-js/config";
 import { images } from "@ballast-js/attachments/plugin";
 import { database } from "@ballast-js/database/plugin";
@@ -535,6 +536,28 @@ describe("appInfra with a Ballast config", () => {
     // @ts-expect-error
     await appInfra({ ...options, values: { NOT_A_SETTING: "x" } });
     expect(find("Secret")).toHaveLength(1);
+  });
+
+  it("checks each of the `values` against its setting's schema", async () => {
+    const settings = defineConfig({
+      MODE: deployed(z.enum(["async", "sqs"])),
+      REGION: deployed(z.enum(["east", "west"])).optional(),
+      NAME: deployed(),
+    });
+    const typed = { ...options, config: defineBallast({ manifest: settings, plugins: [] }) };
+    const output = Promise.resolve("known at deploy");
+    const stage: string = "production";
+    // Written out, computed, or an SST output
+    await appInfra({ ...typed, values: { MODE: "sqs", REGION: undefined, NAME: stage } });
+    await appInfra({ ...typed, values: { MODE: stage === "production" ? "sqs" : "async", NAME: output } });
+    await appInfra({ ...typed, values: { MODE: output, NAME: "name" } });
+    expect(find("React")).toHaveLength(3);
+    // @ts-expect-error: not one of the enum's values
+    await appInfra({ ...typed, values: { MODE: "sqss", NAME: "name" } });
+    // @ts-expect-error: not one of the enum's values, on an optional setting
+    await appInfra({ ...typed, values: { MODE: "sqs", REGION: "north", NAME: "name" } });
+    // @ts-expect-error: any string could be anything
+    await appInfra({ ...typed, values: { MODE: stage, NAME: "name" } });
   });
 });
 
