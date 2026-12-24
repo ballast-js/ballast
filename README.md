@@ -76,7 +76,7 @@ There isn't a starter template yet, so for now you'll need an existing React Rou
    Each package's own requirements, such as `drizzle-orm` and `pg`, are peer dependencies, so install those too.
 
 2. [Declare your settings](packages/config/README.md#declare) in a manifest.
-3. Write `ballast.config.ts`, and [use it](packages/app/README.md#the-ballast-config) in `vite.config.ts`, `sst.config.ts` and React Router's two entry files.
+3. Write `ballast.config.ts`, and [use it](packages/app/README.md#the-ballast-config) in `vite.config.ts`, `sst.config.ts` and React Router's two entry files. Then [type-check `sst.config.ts`](packages/app/README.md#type-checking-sstconfigts) with the rest of the app.
 4. Set up each plugin, following its package's README.
 
 If the role that deploys your app has limited access, check [which permissions it needs](packages/app/README.md#deploy-role-permissions) before the first deploy.
