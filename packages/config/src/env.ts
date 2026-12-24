@@ -11,9 +11,16 @@ export type SecretsAdapter = {
   onMissing?: (names: string[], source: Record<string, string | undefined>) => void;
 };
 
-/** Secrets read from the environment, under their own names */
+/**
+ * Secrets read from the environment, under their own names. With `NODE_ENV=production`, as in a container, the ones a
+ * deploy requires have to be there, including those marked `optionalLocally`.
+ */
 export const envSecrets: SecretsAdapter = {
   read: (name, source) => source[name],
+  onMissing: (names, source) => {
+    if (source["NODE_ENV"] !== "production") return;
+    throw new Error(`No value for ${names.join(", ")}, which a production app requires. Set it in the environment`);
+  },
 };
 
 export type LoadEnvOptions = {

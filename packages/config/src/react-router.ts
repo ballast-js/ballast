@@ -20,6 +20,8 @@ export function loadEnv<M extends Manifest>(
 
   const withStandIns: SecretsAdapter = {
     ...secrets,
+    // The build runs as production, without what a production app requires
+    onMissing: undefined,
     read: (name, from) =>
       secrets.read(name, from) || (manifest[name]?.schema.safeParse(undefined).success ? undefined : STAND_IN),
   };

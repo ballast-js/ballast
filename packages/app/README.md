@@ -90,7 +90,7 @@ CMD ["node_modules/.bin/react-router-serve", "build/server/index.js"]
 
 What you provide, which `appInfra` would otherwise create:
 
-- **Settings in the environment**, secrets included. Load them with `envSecrets`, from `@ballast-js/config/env`, and don't import `sst`.
+- **Settings in the environment**, secrets included. Load them with `envSecrets`, from `@ballast-js/config/env`, and don't import `sst`. Set `NODE_ENV=production`, as the Dockerfile above does: a process then fails to start without a secret that a deploy requires. A secret your host can do without has to be `.optional()`.
 - **The queue**, if the app has jobs: an SQS queue with a redrive policy to a dead-letter queue, its URL as `JOBS_QUEUE_URL` in the web and worker processes, and credentials that may send to and receive from it. Nothing else stops a failing job from being retried forever.
 - **The release step**: have your host run it, and stop the deploy if it fails.
 - **Time to stop**: on `SIGTERM` the worker finishes what's running. A job cut off is run again.

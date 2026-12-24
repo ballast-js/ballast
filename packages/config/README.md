@@ -52,14 +52,15 @@ everything comes from `process.env`, so `.env` files work without `sst dev`. Cod
 `process.env` won't find it once deployed: read `env` instead.
 
 In Lambda, `sstSecrets` also makes `loadEnv` fail if a secret that a deploy requires has no value, which means the
-function wasn't given `links`. Otherwise one marked `.optionalLocally()` would be silently `undefined`.
+function wasn't given `links`. Otherwise one marked `.optionalLocally()` would be silently `undefined`. Outside Lambda it does the same when `NODE_ENV` is `production`, as `envSecrets` does.
 
 ### Without SST
 
 `secrets` says where the app's secrets come from, and is required, so that an app can't leave it out by mistake. Neither
 of these needs `sst`:
 
-- `envSecrets`, from `@ballast-js/config/env`, reads them from `process.env`.
+- `envSecrets`, from `@ballast-js/config/env`, reads them from `process.env`. With `NODE_ENV=production`, the ones a
+  deploy requires have to be set, `.optionalLocally()` ones included, or `loadEnv` fails.
 - `null` is for an app with no secrets. Any the manifest does declare are left unset.
 
 To get secrets from somewhere else, write an adapter. Its `read` takes a secret's name and returns its value, or

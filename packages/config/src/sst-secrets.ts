@@ -15,9 +15,10 @@ export const sstSecrets: SecretsAdapter = {
     const linked = linkedSecret.safeParse(name in Resource ? Reflect.get(Resource, name) : undefined);
     return linked.success ? linked.data.value : envSecrets.read(name, source);
   },
-  // In Lambda, a secret that a deploy requires is only missing if the function wasn't given it
+  // In Lambda, a secret that a deploy requires is only missing if the function wasn't given it. Anywhere else, such as
+  // an app that also runs in a container, it's as for `envSecrets`.
   onMissing: (names, source) => {
-    if (!source.AWS_LAMBDA_FUNCTION_NAME) return;
+    if (!source.AWS_LAMBDA_FUNCTION_NAME) return envSecrets.onMissing?.(names, source);
     throw new Error(
       `${source.AWS_LAMBDA_FUNCTION_NAME} has no value for ${names.join(", ")}. Link the manifest's secrets to it in sst.config.ts`,
     );
