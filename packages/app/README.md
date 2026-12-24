@@ -60,13 +60,13 @@ The same Ballast config can also run as plain Node processes, on any host that r
 
 | Process | Command |
 | --- | --- |
-| Release, before new code goes live | `node build/container/release.js` runs the migrator |
+| Release, before new code goes live | `node build/container/release.js` runs the migrator, and creates a pg-boss queue |
 | Web | `react-router-serve build/server/index.js` |
 | Worker | `node build/container/worker.js` consumes jobs and runs sweeps |
 
 The final image gets production dependencies alone, so anything the app imports when it runs has to be in `dependencies`.
 
-`ballast-container build` writes `release.js` and `worker.js` from what the plugins need, so run it after `react-router build`. It bundles your own code and leaves packages to load from `node_modules`, so `@ballast-js/app` is one of the app's `dependencies`, not a development one. There's no `release.js` without a migrator, and no `worker.js` without jobs or sweeps.
+`ballast-container build` writes `release.js` and `worker.js` from what the plugins need, so run it after `react-router build`. It bundles your own code and leaves packages to load from `node_modules`, so `@ballast-js/app` is one of the app's `dependencies`, not a development one. There's no `release.js` without a migrator or a pg-boss queue, and no `worker.js` without jobs or sweeps.
 
 ```dockerfile
 # An example to start from
@@ -91,7 +91,7 @@ CMD ["node_modules/.bin/react-router-serve", "build/server/index.js"]
 What you provide, which `appInfra` would otherwise create:
 
 - **Settings in the environment**, secrets included. Load them with `envSecrets`, from `@ballast-js/config/env`, and don't import `sst`. Set `NODE_ENV=production`, as the Dockerfile above does: a process then fails to start without a secret that a deploy requires. A secret your host can do without has to be `.optional()`.
-- **The queue**, if the app has jobs: an SQS queue with a redrive policy to a dead-letter queue, its URL as `JOBS_QUEUE_URL` in the web and worker processes, and credentials that may send to and receive from it. Nothing else stops a failing job from being retried forever.
+- **The queue**, if the app has jobs and lists `jobs()` (with [`pgBossJobs()`](../jobs/README.md#a-pg-boss-queue), the release step creates it in your database, and there's nothing to provide): an SQS queue with a redrive policy to a dead-letter queue, its URL as `JOBS_QUEUE_URL` in the web and worker processes, and credentials that may send to and receive from it. Nothing else stops a failing job from being retried forever.
 - **The release step**: have your host run it, and stop the deploy if it fails.
 - **Time to stop**: on `SIGTERM` the worker finishes what's running. A job cut off is run again.
 - **A pool sized for one process**: [`createPool`](../database/README.md#connection-pool) defaults to `max: 3`, which suits Lambda, where each instance has its own. One web process serves every request through its pool, so pass a larger `max`, within what your database allows. A pool you make yourself also needs `allowExitOnIdle`, or its idle connections can keep the web process from exiting on `SIGTERM`.

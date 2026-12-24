@@ -66,6 +66,12 @@ export function provide(
       };
 
     case "queueConsumer": {
+      const { lambda, urlSetting } = need;
+      if (!lambda || !urlSetting) {
+        throw new Error(
+          `${plugin}()'s queue only runs in a container, as Lambda can't run a worker: use jobs() to deploy with SST`,
+        );
+      }
       // Changing the default would replace every deployed queue
       const jobs = jobsQueueInfra(deploy?.name ?? "Jobs", {
         consumerTimeoutMinutes: need.timeoutMinutes,
@@ -75,7 +81,7 @@ export function provide(
         opts: opts as JobsQueueInfraOptions["opts"],
       });
       return {
-        settings: { [need.urlSetting]: jobs.queue.url },
+        settings: { [urlSetting]: jobs.queue.url },
         // Lets every function put jobs on the queue
         permissions: [{ actions: ["sqs:SendMessage"], resources: [jobs.queue.arn] }],
         runsJobs: true,
@@ -85,8 +91,8 @@ export function provide(
           consumer: jobs.subscribe(
             {
               handler: handler(need.handlerFile, {
-                ...need.lambda,
-                imports: [...need.lambda.imports, ...jobModules.map((from) => ({ from }))],
+                ...lambda,
+                imports: [...lambda.imports, ...jobModules.map((from) => ({ from }))],
               }),
               ...(functionArgs("jobsConsumer", deploy?.function) as object),
             },

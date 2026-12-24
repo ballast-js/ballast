@@ -50,11 +50,13 @@ export type QueueConsumerNeed = {
   kind: "queueConsumer";
   /** The name of its handler's file */
   handlerFile: string;
-  /** The plugin's setting that's given the queue's URL */
-  urlSetting: string;
+  /** The plugin's setting that's given the queue's URL, if the target makes a queue that has one */
+  urlSetting?: string;
   /** The app's `jobModules` are imported as well as these */
-  /** For a target that gives a Lambda its messages: the Lambda's handler */
-  lambda: HandlerSource;
+  /** For a target that gives a Lambda its messages: the Lambda's handler. A queue without one can't run on Lambda. */
+  lambda?: HandlerSource;
+  /** For a long-running process: what has to run before new code goes live, such as creating the queue */
+  release?: HandlerSource;
   /** For a long-running process: a `JobWorker`, from `@ballast-js/jobs` */
   node: HandlerSource;
   /** How long a job may run before it's considered failed. 1 by default. */

@@ -1,6 +1,6 @@
 # @ballast-js/jobs
 
-Background work: `defineJob` with pluggable queue backends and an SQS consumer Lambda, and scheduled sweeps.
+Background work: `defineJob` with pluggable queue backends, on SQS or in Postgres, and scheduled sweeps.
 
 | Import | What it is |
 | --- | --- |
@@ -8,6 +8,7 @@ Background work: `defineJob` with pluggable queue backends and an SQS consumer L
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
 | `@ballast-js/jobs/sqs-worker` | `createSqsWorker`, an SQS consumer for a long-running process, as in [a container](../app/README.md#running-in-a-container) |
 | `@ballast-js/jobs/sqs` | `sqsProducer`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
+| `@ballast-js/jobs/pg-boss` | `pgBossProducer`, `createPgBossWorker`, `installPgBossQueue` and `pgBossBackend`, for [a pg-boss queue](#a-pg-boss-queue). Needs `pg` and `pg-boss` |
 
 ## Set up the queue
 
@@ -31,6 +32,7 @@ A queue's producer is what `perform()` hands a job to. In a [Ballast app](#in-a-
 | Where the code runs | What `perform()` does |
 | --- | --- |
 | Deployed with the `jobs()` plugin | Sends the job to its SQS queue |
+| In a container with the [`pgBossJobs()`](#a-pg-boss-queue) plugin | Puts the job in the pg-boss queue |
 | Locally | Runs it in-process, without making the caller wait (`asyncProducer()`) |
 | In tests (`NODE_ENV=test`) | Nothing (`testProducer()`) |
 
@@ -253,6 +255,41 @@ export default defineBallast({ manifest, plugins: [sweeps({ schedules: SWEEPS, h
 ```
 
 What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { function: { ... } } }`.
+
+## A pg-boss queue
+
+An app that runs [in a container](../app/README.md#running-in-a-container) can keep its jobs in its own database instead
+of in SQS, using [pg-boss](https://pgboss.io/). List `pgBossJobs()` in place of `jobs()`, and add `pg` and `pg-boss` to
+the app's `dependencies`:
+
+```ts
+// ballast.config.ts
+import { pgBossJobs } from "@ballast-js/jobs/plugin";
+
+export default defineBallast({ manifest, plugins: [pgBossJobs({ queue: "./app/jobs" })] });
+```
+
+- **It connects to `DATABASE_URL`.** For TLS settings and the like, `poolConfig` names a module whose default export
+  takes the URL and returns the pool's settings, as [`database()`](../database/README.md#deploying-the-migrator) takes.
+- **The release step creates the queue**, and upgrades pg-boss's tables, in a schema of their own called `pgboss`. They
+  aren't part of your Drizzle migrations. The first time, the database user needs permission to create a schema.
+- **The web server uses it when `NODE_ENV=production`.** In development, jobs run in-process as usual.
+- **The worker checks for jobs every 2 seconds**, so a database that sleeps when idle stays awake.
+- **It can't deploy with SST**, as Lambda can't run the worker. `appInfra` refuses it.
+
+A failed job is tried again after a minute, three times in all, and then moved to the `ballast_jobs_dead` queue. Nothing
+raises an alarm when that happens: the queue's `onError` hears of each failure. A job waits there for 14 days, after
+which pg-boss deletes it. To send them all again, call pg-boss's
+[`redrive`](https://pgboss.io/api/queues):
+
+```ts
+await boss.redrive("ballast_jobs_dead");
+```
+
+`timeoutMinutes` and `concurrency` work as they do for `jobs()`. A job whose worker dies is given to another after about
+a minute or two.
+
+A job is queued on its own connection, not in your transaction, so queue it after the transaction commits.
 
 ## Deploying with SST
 

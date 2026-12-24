@@ -3,7 +3,7 @@ import pg from "pg";
 
 export const jobs = createJobQueue({ context: () => ({}) });
 
-jobs.defineJob({
+const greet = jobs.defineJob({
   name: "greet",
   handler: async ({ name }: { name: string }) => {
   const client = new pg.Client({ connectionString: process.env["DATABASE_URL"] });
@@ -15,3 +15,6 @@ jobs.defineJob({
   }
   },
 });
+
+// Queues another job from inside the worker
+jobs.defineJob({ name: "relay", handler: (payload: { name: string }) => greet.perform(payload) });

@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { pgBossProducer } from "@ballast-js/jobs/pg-boss";
 import { buildContainer } from "../src/container/build.js";
 
 const root = fileURLToPath(new URL("./fixtures/container-app", import.meta.url));
@@ -81,6 +82,66 @@ describe.skipIf(!postgres || !sqs)("a container build", () => {
         { timeout: 30_000, interval: 200 },
       );
       expect(output).toContain("1 queue consumer(s) and 1 sweep(s)");
+
+      worker.kill("SIGTERM");
+      expect(await exited).toBe(0);
+    } catch (error) {
+      console.error(output);
+      throw error;
+    } finally {
+      worker.kill("SIGKILL");
+    }
+  }, 90_000);
+});
+
+describe.skipIf(!postgres)("a container build with the pg-boss queue", () => {
+  const urlOf = (database: string) =>
+    Object.assign(new URL(postgres ?? "postgres://unused"), { pathname: `/${database}` }).toString();
+  const database = "ballast_container_pg_test";
+  const databaseUrl = urlOf(database);
+  const env = { ...process.env, NODE_ENV: "production", DATABASE_URL: databaseUrl };
+  const outDir = "build/container-pg-boss";
+
+  async function query(connectionString: string, text: string) {
+    const client = new pg.Client({ connectionString });
+    await client.connect();
+    try {
+      return await client.query(text);
+    } finally {
+      await client.end();
+    }
+  }
+
+  beforeAll(async () => {
+    await query(urlOf("postgres"), `drop database if exists ${database} with (force)`);
+    await query(urlOf("postgres"), `create database ${database}`);
+    await buildContainer({ root, configFile: "ballast.pg-boss.config.ts", outDir });
+  }, 60_000);
+
+  afterAll(async () => {
+    for (const generated of ["build", ".ballast"]) rmSync(path.join(root, generated), { recursive: true, force: true });
+    await query(urlOf("postgres"), `drop database if exists ${database} with (force)`);
+  });
+
+  it("creates the queue on release, then runs jobs, including ones its jobs queue, and stops when told to", async () => {
+    await promisify(execFile)("node", [`${outDir}/release.js`], { cwd: root, env });
+
+    const worker = spawn("node", [`${outDir}/worker.js`], { cwd: root, env });
+    let output = "";
+    for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (data) => (output += data));
+    const exited = new Promise<number | null>((resolve) => worker.on("exit", resolve));
+    try {
+      await pgBossProducer({ connectionString: databaseUrl }).perform({
+        jobName: "relay",
+        payload: { name: "Ada" },
+        delaySeconds: undefined,
+        run: async () => {},
+        reportError: () => {},
+      });
+      await vi.waitFor(
+        async () => expect((await query(databaseUrl, "select name from greetings")).rows).toEqual([{ name: "Ada" }]),
+        { timeout: 30_000, interval: 200 },
+      );
 
       worker.kill("SIGTERM");
       expect(await exited).toBe(0);
