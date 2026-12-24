@@ -65,6 +65,33 @@ await sendWelcomeJob.perform({ userId });
 
 Delivery is at-least-once, so a handler must tolerate running twice. Payloads travel as JSON and are not validated.
 
+## Queue a job with your writes
+
+A job that `perform()` queues inside a transaction can run before the transaction commits, or for writes that are then
+rolled back. Use `queueAfterCommit` instead, which runs a Drizzle transaction on your database and queues what you pass
+to `enqueue` only if it commits:
+
+```ts
+await jobs.queueAfterCommit(db, async (tx, enqueue) => {
+  const [user] = await tx.insert(users).values(data).returning();
+  await enqueue(sendWelcomeJob, { userId: user.id });
+});
+```
+
+It resolves to what your function returns. How strong the guarantee is depends on the queue:
+
+| | [pg-boss](#a-pg-boss-queue) | SQS, and in development |
+| --- | --- | --- |
+| The transaction rolls back | No job | No job |
+| When the job is queued | With your writes, atomically | Right after the commit |
+| The process dies, or sending fails, after the commit | Can't lose the job | The writes are saved and the job is lost |
+
+A failure to send after the commit rejects, saying that the transaction committed, so don't retry the whole call. If a
+job must never be lost on SQS, have a [sweep](#scheduled-sweeps) find the work that's due from your own tables.
+
+- Pass the database, not a transaction: a transaction is refused, as the commit that counts would be the outer one.
+- Don't `enqueue` inside a nested `tx.transaction()` that you might roll back on its own: only pg-boss drops that job.
+
 ## The consumer
 
 ```ts
@@ -146,7 +173,8 @@ A backend is a producer and a consumer that go together: a `JobBackend` has a `p
 A `JobProducer` is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
 sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
 returned. A producer for a queue sends `jobName` and `payload` as JSON, holds the message back for `delaySeconds`, and
-rejects if it couldn't send. A producer that only runs jobs in-process, as `asyncProducer()` does, needs no consumer.
+rejects if it couldn't send. A queue kept in the app's database can also have `performInTransaction(dispatch,
+transaction)`, which `queueAfterCommit` calls in place of `perform`. A producer that only runs jobs in-process, as `asyncProducer()` does, needs no consumer.
 
 ### The consumer
 
@@ -289,7 +317,7 @@ await boss.redrive("ballast_jobs_dead");
 `timeoutMinutes` and `concurrency` work as they do for `jobs()`. A job whose worker dies is given to another after about
 a minute or two.
 
-A job is queued on its own connection, not in your transaction, so queue it after the transaction commits.
+[`queueAfterCommit`](#queue-a-job-with-your-writes) queues a job in the same transaction as your writes.
 
 ## Deploying with SST
 

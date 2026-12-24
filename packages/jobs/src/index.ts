@@ -13,7 +13,22 @@ export type JobProducer = {
    * handed off; report failures that happen afterwards with `dispatch.reportError`.
    */
   perform: (dispatch: JobDispatch) => Promise<void>;
+  /**
+   * For a queue kept in the app's own database: put the job on it as part of `transaction`, so that it's queued if and
+   * only if that commits. Without it, `queueAfterCommit` calls `perform` once the transaction has committed.
+   */
+  performInTransaction?: (dispatch: JobDispatch, transaction: JobTransaction) => Promise<void>;
 };
+
+/** A Drizzle transaction, as far as queuing in one is concerned */
+export type JobTransaction = {
+  // A method, so that Drizzle's narrower parameter is accepted. What it resolves to depends on the driver.
+  execute(query: unknown): Promise<any>;
+  rollback(): never;
+};
+
+/** What `queueAfterCommit` queues a job with */
+export type Enqueue<TContext> = <TPayload>(job: Job<TPayload, TContext>, payload: TPayload) => Promise<void>;
 
 /** One call to `perform()`, as a producer sees it. */
 export type JobDispatch = JobMessage & {
@@ -143,6 +158,24 @@ export type JobQueue<TContext> = {
    * builds one context for the batch, runs the job, and reports and rethrows any failure, including `read`'s.
    */
   startBatch: () => (read: () => JobMessage, options?: RunOptions) => Promise<void>;
+  /**
+   * Runs `fn` in a transaction on `db`, queuing what it passes to `enqueue` only if that commits. A queue in the same
+   * database (pg-boss) queues the jobs as part of the transaction. Any other is sent them right after the commit, so a
+   * process that dies in between loses them, and a failure to send rejects although the writes are saved.
+   *
+   * `db` is a Drizzle database, not a transaction. Resolves to what `fn` returns.
+   *
+   * ```ts
+   * await jobs.queueAfterCommit(db, async (tx, enqueue) => {
+   *   const [user] = await tx.insert(users).values(data).returning();
+   *   await enqueue(welcomeJob, { userId: user.id });
+   * });
+   * ```
+   */
+  queueAfterCommit: <TTx extends JobTransaction, TResult>(
+    db: { transaction: <R>(callback: (tx: TTx) => Promise<R>) => Promise<R> },
+    fn: (tx: TTx, enqueue: Enqueue<TContext>) => Promise<TResult>,
+  ) => Promise<TResult>;
   /** For a consumer to call at startup, after every job module is imported: throws if two jobs share a name. */
   assertUniqueNames: () => void;
 };
@@ -174,6 +207,9 @@ export function createJobQueue<TContext>(
   type Registered = (payload: unknown, ctx: TContext) => Promise<void>;
   const registry = new Map<string, Registered>();
   const duplicates = new Set<string>();
+  /** How each of this queue's jobs is sent */
+  const dispatches = new WeakMap<object, (payload: unknown) => JobDispatch>();
+  const currentProducer = () => options.producer?.() ?? defaultProducer();
 
   const {
     onError = (error, { jobName, source }) =>
@@ -213,20 +249,57 @@ export function createJobQueue<TContext>(
     // The one place the payload type is erased: a message is only matched to a job by name at run time.
     registry.set(name, (payload, ctx) => handler(payload as TPayload, ctx));
 
+    const dispatch = (payload: TPayload): JobDispatch => ({
+      jobName: name,
+      payload,
+      delaySeconds,
+      // The context is built in here, so a failure to build it is the job's failure, not the caller's.
+      run: async () => handler(payload, await options.context()),
+      reportError: (error) => report(error, { jobName: name, source: "perform" }),
+    });
+
     async function perform(payload: TPayload) {
-      const producer = options.producer?.() ?? defaultProducer();
-      await producer.perform({
-        jobName: name,
-        payload,
-        delaySeconds,
-        // The context is built in here, so a failure to build it is the job's failure, not the caller's.
-        run: async () => handler(payload, await options.context()),
-        reportError: (error) =>
-          report(error, { jobName: name, source: "perform" }),
-      });
+      await currentProducer().perform(dispatch(payload));
     }
 
-    return { name, handler, perform };
+    const job = { name, handler, perform };
+    dispatches.set(job, dispatch as (payload: unknown) => JobDispatch);
+    return job;
+  }
+
+  async function queueAfterCommit<TTx extends JobTransaction, TResult>(
+    db: { transaction: <R>(callback: (tx: TTx) => Promise<R>) => Promise<R> },
+    fn: (tx: TTx, enqueue: Enqueue<TContext>) => Promise<TResult>,
+  ): Promise<TResult> {
+    // Nested, "after the commit" would be before the outer transaction's
+    if ("rollback" in db) throw new Error("queueAfterCommit() takes the database, not a transaction");
+    const waiting: (() => Promise<void>)[] = [];
+
+    const result = await db.transaction(async (tx) => {
+      let open = true;
+      const enqueue: Enqueue<TContext> = async (job, payload) => {
+        if (!open) throw new Error(`"${job.name}" was enqueued after its transaction had finished`);
+        const dispatch = dispatches.get(job);
+        if (!dispatch) throw new Error(`"${job.name}" isn't a job of this queue`);
+        const producer = currentProducer();
+        if (producer.performInTransaction) await producer.performInTransaction(dispatch(payload), tx);
+        // Through the job, so that it's whatever performs jobs by then
+        else waiting.push(() => job.perform(payload));
+      };
+      try {
+        return await fn(tx, enqueue);
+      } finally {
+        open = false;
+      }
+    });
+
+    // One that can't be sent doesn't keep the others back
+    const failures: unknown[] = [];
+    for (const send of waiting) await send().catch((error: unknown) => failures.push(error));
+    if (failures.length > 0) {
+      throw new AggregateError(failures, `The transaction committed, but ${failures.length} job(s) couldn't be queued`);
+    }
+    return result;
   }
 
   function startBatch() {
@@ -256,7 +329,7 @@ export function createJobQueue<TContext>(
     }
   }
 
-  return { defineJob, dispatchJob, startBatch, assertUniqueNames };
+  return { defineJob, dispatchJob, startBatch, queueAfterCommit, assertUniqueNames };
 }
 
 export { processTracked, type WorkTracker } from "./tracking.js";

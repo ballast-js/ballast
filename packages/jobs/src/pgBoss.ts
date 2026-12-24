@@ -6,8 +6,8 @@
 import { secret } from "@ballast-js/config";
 import { envSecrets, loadEnv } from "@ballast-js/config/env";
 import { Pool, type PoolConfig } from "pg";
-import { PgBoss, type Clock, type ConstructorOptions } from "pg-boss";
-import type { JobBackend, JobMessage, JobProducer, JobQueue, JobWorker } from "./index.js";
+import { fromDrizzle, PgBoss, type Clock, type ConstructorOptions, type Db } from "pg-boss";
+import type { JobBackend, JobDispatch, JobMessage, JobProducer, JobQueue, JobWorker } from "./index.js";
 
 const QUEUE = "ballast_jobs";
 /** Where a job goes once it has used up its attempts */
@@ -98,16 +98,24 @@ export function pgBossProducer(options: PgBossOptions = {}): JobProducer {
     }
     return client;
   };
+  /** `db` is the connection to send on, if not the producer's own */
+  async function send({ jobName, payload, delaySeconds }: JobDispatch, db?: Db) {
+    // Tried again by the next job if it fails
+    started ??= start().catch((error: unknown) => {
+      started = undefined;
+      throw error;
+    });
+    const { boss } = await started;
+    const message: JobMessage = { jobName, payload };
+    await boss.send(QUEUE, message, { ...(delaySeconds === undefined ? {} : { startAfter: delaySeconds }), db });
+  }
+
   return {
-    async perform({ jobName, payload, delaySeconds }) {
-      // Tried again by the next job if it fails
-      started ??= start().catch((error: unknown) => {
-        started = undefined;
-        throw error;
-      });
-      const { boss } = await started;
-      const message: JobMessage = { jobName, payload };
-      await boss.send(QUEUE, message, delaySeconds === undefined ? {} : { startAfter: delaySeconds });
+    perform: (dispatch) => send(dispatch),
+    async performInTransaction(dispatch, transaction) {
+      // Only here, so that drizzle-orm is needed only by an app that queues in a transaction, which has it
+      const { sql } = await import("drizzle-orm");
+      await send(dispatch, fromDrizzle(transaction, sql));
     },
   };
 }
