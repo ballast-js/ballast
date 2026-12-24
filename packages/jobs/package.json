@@ -64,7 +64,8 @@
   "dependencies": {
     "@ballast-js/config": "workspace:^",
     "@ballast-js/core": "workspace:^",
-    "@types/aws-lambda": "^8.10.0"
+    "@types/aws-lambda": "^8.10.0",
+    "cron-parser": "^5.11.0"
   },
   "peerDependencies": {
     "@aws-lambda-powertools/batch": "^2.36.0",

@@ -13,6 +13,7 @@
  * `sst.config.ts`: adopting it replaces nothing.
  */
 
+import { awsSchedule } from "./schedules.js";
 import { sweepResourceName, type SweepSchedules } from "./sweeps.js";
 
 export type JobsQueueInfraOptions = {
@@ -139,7 +140,9 @@ export function sweepsInfra(
   schedules: SweepSchedules,
   { handlerDir, handler, function: functionArgs, opts }: SweepsInfraOptions,
 ) {
-  return Object.entries(schedules).map(
+  // Translated before anything is created, so that a schedule AWS can't express stops the deploy
+  const translated = Object.entries(schedules).map(([name, schedule]) => [name, awsSchedule(name, schedule)] as const);
+  return translated.map(
     ([name, schedule]) =>
       new sst.aws.CronV2(
         sweepResourceName(name),

@@ -74,7 +74,7 @@ const withJobsAndSweeps = {
     plugins: [
       database({ migrator: true }),
       jobs({ queue: "./app/jobs" }),
-      sweeps({ schedules: { cleanup: "rate(1 day)" }, handlerDir: "handlers" }),
+      sweeps({ schedules: { cleanup: { every: "1 day" } }, handlerDir: "handlers" }),
     ],
   }),
 };
@@ -219,7 +219,7 @@ describe("appInfra", () => {
       manifest,
       plugins: [
         jobs({ queue: "./app/jobs", maximumConcurrency: 4 }),
-        sweeps({ schedules: { cleanup: "rate(1 day)", prune: "rate(1 day)" }, handlerDir: "handlers" }),
+        sweeps({ schedules: { cleanup: { every: "1 day" }, prune: { every: "1 day" } }, handlerDir: "handlers" }),
       ],
     });
     const web = { name: "Web", concurrency: { databaseConnections: 60, poolSize: 3 } };

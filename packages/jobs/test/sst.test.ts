@@ -90,10 +90,17 @@ describe("jobsQueueInfra", () => {
 });
 
 describe("sweepsInfra", () => {
+  it("creates nothing when one schedule can't be translated", () => {
+    expect(() =>
+      sweepsInfra({ fine: { every: "1 day" }, broken: { cron: "0 0 1 * 1" } }, { handlerDir: "app/handlers" }),
+    ).toThrow('Sweep "broken"');
+    expect(created).toEqual([]);
+  });
+
   it("creates a cron per sweep, with its handler and the shared settings", () => {
     const opts = { dependsOn: [] };
     sweepsInfra(
-      { "expire-checkout-holds": "rate(5 minutes)", "prune-claims": "rate(1 day)" },
+      { "expire-checkout-holds": { every: "5 minutes" }, "prune-claims": { cron: "0 14 * * 1" } },
       { handlerDir: "app/handlers", function: { memory: "256 MB" }, opts },
     );
     expect(created.map((c) => [c.name, c.args, c.opts])).toEqual([
@@ -104,7 +111,7 @@ describe("sweepsInfra", () => {
       ],
       [
         "PruneClaims",
-        { schedule: "rate(1 day)", function: { memory: "256 MB", handler: "app/handlers/prune-claims.handler" } },
+        { schedule: "cron(0 14 ? * MON *)", function: { memory: "256 MB", handler: "app/handlers/prune-claims.handler" } },
         opts,
       ],
     ]);

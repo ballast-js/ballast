@@ -86,8 +86,21 @@ from current state rather than from when it last ran.
 // app/handlers/sweeps.ts: imports nothing but types, because sst.config.ts loads it
 import type { SweepSchedules } from "@ballast-js/jobs/sweeps";
 
-export const SWEEPS = { "expire-holds": "rate(5 minutes)" } as const satisfies SweepSchedules;
+export const SWEEPS = {
+  "expire-holds": { every: "5 minutes" },
+  "send-digest": { cron: "0 14 * * 1" }, // Mondays at 14:00 UTC
+} as const satisfies SweepSchedules;
 ```
+
+A schedule is one of:
+
+- `{ every: "5 minutes" }`, a whole number of minutes, hours or days. It counts from when the schedule was deployed, not
+  from the hour or midnight.
+- `{ cron: "0 14 * * 1" }`, the usual five fields (minute, hour, day of the month, month, day of the week from 0 for
+  Sunday), in UTC. Numbers, names, `*`, `,`, `-` and `/` work. AWS can't restrict both the day of the month and the day of
+  the week, so one of those has to be `*`.
+
+A schedule that can't be used stops the deploy, naming its sweep.
 
 ```ts
 // app/handlers/defineSweep.ts
