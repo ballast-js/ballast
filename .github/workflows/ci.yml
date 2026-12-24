@@ -43,6 +43,10 @@ jobs:
     env:
       # The database package's tests run against a real server; it creates this database and a copy per worker.
       TEST_DATABASE_URL: postgres://postgres@localhost/ballast_test
+      # A throwaway server, started below
+      S3_TEST_ENDPOINT: http://127.0.0.1:8333
+      AWS_ACCESS_KEY_ID: ballast
+      AWS_SECRET_ACCESS_KEY: ballast-secret
     steps:
       - uses: actions/checkout@v6
       - run: corepack enable
@@ -52,4 +56,12 @@ jobs:
           cache: yarn
       - run: yarn install --immutable
       - run: yarn build
+      # For s3Store's tests against a service that isn't AWS. A step, as a service container can't be given a command.
+      - name: Start SeaweedFS
+        run: |
+          docker run -d -p 127.0.0.1:8333:8333 -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+            chrislusf/seaweedfs:4.59 mini -dir=/data
+          timeout 60 sh -c 'until curl -s -o /dev/null "$S3_TEST_ENDPOINT"; do sleep 1; done'
+          # It answers a little before it's ready to make buckets
+          sleep 5
       - run: yarn test
