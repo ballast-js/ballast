@@ -9,7 +9,12 @@ import {
   type SQSClientConfig,
 } from "@aws-sdk/client-sqs";
 import type { SQSBatchResponse, SQSHandler, SQSRecord } from "aws-lambda";
-import type { JobAdapter, JobMessage, JobQueue } from "./index.js";
+import type {
+  JobAdapter,
+  JobBackend,
+  JobMessage,
+  JobQueue,
+} from "./index.js";
 
 export type SqsAdapterOptions = {
   /** The queue's URL, read on each send. */
@@ -64,4 +69,12 @@ export function createSqsConsumer<TContext>(
       { context },
     );
   };
+}
+
+/**
+ * SQS as a `JobBackend`: `sqsAdapter` and `createSqsConsumer`. The queue gives the consumer Lambda its messages. Setting
+ * aside a message that keeps failing is the job of the queue's dead-letter queue, which `jobsQueueInfra` creates.
+ */
+export function sqsBackend(options: SqsAdapterOptions): JobBackend<SQSHandler> {
+  return { adapter: sqsAdapter(options), createConsumer: createSqsConsumer };
 }

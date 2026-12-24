@@ -3,7 +3,7 @@ export { asyncAdapter, testAdapter } from "./adapters.js";
 /**
  * How `perform()` runs a job: the queue backend. An app picks one per environment, as with Rails'
  * `config.active_job.queue_adapter`. `asyncAdapter()` and `testAdapter()` are here; `sqsAdapter()` is in
- * `@ballast-js/jobs/sqs`. Implement this to add another.
+ * `@ballast-js/jobs/sqs`. A queue's sender is one half of a `JobBackend`.
  */
 export type JobAdapter = {
   /**
@@ -20,6 +20,53 @@ export type JobDispatch = JobMessage & {
   run: () => Promise<void>;
   /** For a failure after `perform()` has returned, which the caller can no longer be told about. */
   reportError: (error: unknown) => void;
+};
+
+/**
+ * A queue backend: the sender and the consumer of one kind of queue, which only work together. `sqsBackend()` from
+ * `@ballast-js/jobs/sqs` is one.
+ *
+ * `TConsumer` is whatever runs the jobs. A consumer that's given its messages is the function its platform calls with
+ * them, as a Lambda's handler is. One that fetches them, in a long-running process, is a `JobWorker`.
+ */
+export type JobBackend<TConsumer> = {
+  /** Sends jobs where the consumer will find them, holding each one back for its `delaySeconds`. */
+  adapter: JobAdapter;
+  createConsumer: JobConsumerFactory<TConsumer>;
+};
+
+/**
+ * Makes the consumer of a queue's jobs. Every job module has to be imported before this is called.
+ *
+ * A consumer is responsible for:
+ *
+ * - **Checking the job names** before it takes any message: call `queue.assertUniqueNames()` here, so that a mistake
+ *   stops startup.
+ * - **Running messages** through `queue.startBatch()`, called once for each batch it receives or fetches. That builds
+ *   the context, finds the job and reports failures.
+ * - **Retrying a failed message alone.** The other messages of its batch have succeeded and mustn't run again.
+ * - **Giving up eventually.** A message that keeps failing has to be set aside after a limited number of attempts, where
+ *   someone can inspect and resend it (a dead-letter queue). It mustn't be retried forever, or silently dropped.
+ *
+ * A message is only removed from the queue once its job has succeeded, or once it's been set aside, so a consumer that
+ * dies partway through leaves it to be run again.
+ */
+export type JobConsumerFactory<TConsumer> = <TContext>(
+  queue: JobQueue<TContext>,
+) => TConsumer;
+
+/** A consumer that fetches its own messages. */
+export type JobWorker = {
+  /**
+   * Starts fetching, and resolves once it has: it doesn't wait for the worker to stop. A later failure to fetch is for
+   * the worker to report and retry.
+   */
+  start: () => Promise<void>;
+  /**
+   * Stops fetching, and resolves once the jobs already running have finished, so that the process can exit. Messages
+   * not yet run stay on the queue. Safe to call when the worker isn't running.
+   */
+  stop: () => Promise<void>;
 };
 
 /** What travels through a queue. */

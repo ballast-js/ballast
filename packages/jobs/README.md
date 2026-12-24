@@ -4,10 +4,10 @@ Background work: `defineJob` with pluggable queue adapters and an SQS consumer L
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/jobs` | `createJobQueue`, `asyncAdapter`, `testAdapter` and the `JobAdapter` interface |
+| `@ballast-js/jobs` | `createJobQueue`, `asyncAdapter`, `testAdapter`, and the `JobAdapter` and `JobBackend` interfaces |
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
 | `@ballast-js/jobs/sst` | For `sst.config.ts`: `jobsQueueInfra` (queue, dead-letter queue, alarm, consumer) and `sweepsInfra` |
-| `@ballast-js/jobs/sqs` | `sqsAdapter` and `createSqsConsumer`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
+| `@ballast-js/jobs/sqs` | `sqsAdapter`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
 
@@ -104,11 +104,55 @@ sweepsInfra(SWEEPS, {
 Adding a sweep is then a handler file and a line in `SWEEPS`. Nothing here stops two runs doing the same work: that is
 the handler's job.
 
-## Writing an adapter
+## Writing a backend
 
-An adapter is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
+A backend is a sender and a consumer that go together: a `JobBackend` has an `adapter` and a `createConsumer(queue)`.
+`sqsBackend({ queueUrl })` is the SQS one, whose halves are also exported alone, as `sqsAdapter` and
+`createSqsConsumer`.
+
+### The sender
+
+A `JobAdapter` is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
 sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
-returned. A queue's consumer calls `jobs.assertUniqueNames()` once, then `jobs.startBatch()` for each batch.
+returned. A sender for a queue sends `jobName` and `payload` as JSON, holds the message back for `delaySeconds`, and
+rejects if it couldn't send. An adapter that only runs jobs in-process, as `asyncAdapter()` does, needs no consumer.
+
+### The consumer
+
+`createConsumer(queue)` returns whatever runs the jobs, which depends on how messages arrive:
+
+- A consumer that's **given** messages returns the function its platform calls with them, as `createSqsConsumer` returns
+  a Lambda handler.
+- A consumer that **fetches** them in a long-running process returns a `JobWorker`, with `start()` and `stop()`.
+  `stop()` resolves once the jobs already running have finished.
+
+Either way, it has to:
+
+1. Call `queue.assertUniqueNames()` before taking any message.
+2. Call `queue.startBatch()` once for each batch, and pass each message to the function it returns. That builds the
+   batch's context, finds the job, and reports and rethrows any failure.
+3. Retry a failed message on its own, without running the rest of its batch again.
+4. Set aside a message that keeps failing, after a limited number of attempts, somewhere it can be inspected and resent.
+5. Remove a message only once its job has succeeded or it's been set aside, so that one in progress when the process
+   dies is run again.
+
+A worker's loop, for a queue with `receive`, `delete` and `retry`, is mostly this:
+
+```ts
+const runMessage = queue.startBatch();
+await Promise.all(
+  (await receive()).map(async (message) => {
+    try {
+      await runMessage(() => JSON.parse(message.body) as JobMessage);
+      await remove(message);
+    } catch {
+      await retry(message); // already reported; `retry` sets it aside after too many attempts
+    }
+  }),
+);
+```
+
+[`test/memoryBackend.ts`](test/memoryBackend.ts) is a whole backend of this kind, keeping its queue in memory.
 
 ## In a Ballast app
 

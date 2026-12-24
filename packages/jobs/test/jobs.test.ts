@@ -2,7 +2,7 @@ import { SendMessageCommand } from "@aws-sdk/client-sqs";
 import type { Context, SQSBatchResponse, SQSEvent, SQSHandler } from "aws-lambda";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { asyncAdapter, createJobQueue, testAdapter, type JobAdapter, type JobDispatch, type JobQueueOptions } from "../src/index.js";
-import { createSqsConsumer, sqsAdapter } from "../src/sqs.js";
+import { createSqsConsumer, sqsAdapter, sqsBackend } from "../src/sqs.js";
 
 type Ctx = { greeting: string };
 
@@ -173,6 +173,16 @@ describe("createSqsConsumer", () => {
     q.defineJob({ name: "a", handler: async () => {} });
     expect(() => q.defineJob({ name: "a", handler: async () => {} })).not.toThrow();
     expect(() => createSqsConsumer(q.queue)).toThrow(/"a"/);
+  });
+
+  it("is half of the SQS backend, with the adapter that sends to it", async () => {
+    const send = vi.fn<(command: SendMessageCommand) => Promise<object>>(async () => ({}));
+    const backend = sqsBackend({ queueUrl: () => "https://sqs.test/queue", client: { send: send as never } });
+    const q = setup({ adapter: () => backend.adapter });
+    const seen: number[] = [];
+    await q.defineJob<number>({ name: "a", handler: async (p) => void seen.push(p) }).perform(1);
+    await invoke(backend.createConsumer(q.queue), event(send.mock.calls[0]![0].input.MessageBody!));
+    expect(seen).toEqual([1]);
   });
 
   it("keeps queues' jobs apart", async () => {
