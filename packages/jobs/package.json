@@ -43,6 +43,10 @@
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
+    },
+    "./sqs-worker": {
+      "types": "./dist/sqsWorker.d.ts",
+      "default": "./dist/sqsWorker.js"
     }
   },
   "scripts": {
