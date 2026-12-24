@@ -12,7 +12,7 @@ export type ImagesPluginOptions = {
 export function images({ attachments }: ImagesPluginOptions = {}): BallastPlugin {
   return {
     name: "images",
-    infra: { module: "@ballast-js/attachments/sst" },
+    needs: [{ kind: "nativePackage", package: "sharp", usedBy: "jobs" }],
     ...(attachments ? { jobModules: [attachments] } : {}),
   };
 }

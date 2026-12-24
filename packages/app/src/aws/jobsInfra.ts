@@ -6,15 +6,16 @@
  * the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
  *
  * ```ts
- * const { jobsQueueInfra } = await import("@ballast-js/jobs/sst");
+ * const { jobsQueueInfra } = await import("@ballast-js/app/sst");
  * ```
  *
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
  * `sst.config.ts`: adopting it replaces nothing.
  */
 
-import { awsSchedule } from "./schedules.js";
-import { sweepResourceName, type SweepSchedules } from "./sweeps.js";
+import type { SweepSchedules } from "@ballast-js/core/needs";
+
+import { awsSchedule } from "./scheduleExpression.js";
 
 export type JobsQueueInfraOptions = {
   /**
@@ -156,4 +157,15 @@ export function sweepsInfra(
         opts,
       ),
   );
+}
+
+/**
+ * The name of a sweep's cron in the infrastructure, e.g. "expire-holds" becomes "ExpireHolds". Changing how it's derived
+ * would replace every deployed sweep.
+ */
+export function sweepResourceName(name: string): string {
+  return name
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
 }

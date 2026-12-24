@@ -1,3 +1,4 @@
+import type { QueueConsumerNeed } from "@ballast-js/core/needs";
 import type { BallastPlugin } from "@ballast-js/core/plugin";
 import { jobsSettings } from "./settings.js";
 import type { SweepSchedules } from "./sweeps.js";
@@ -8,7 +9,7 @@ export type JobsPluginOptions = {
    * the app's root.
    */
   queue: string;
-  /** The queue's SST name, which its dead-letter queue and alarm are named from. Keep it short: see `jobsQueueInfra`. */
+  /** The queue's SST name, which its dead-letter queue and alarm are named from. Keep it short: see `jobsQueueInfra` in `@ballast-js/app/sst`. */
   name?: string;
   consumerTimeoutMinutes?: number;
   /** The most consumer Lambdas that can run at once, from 2 to 1000. There's no limit without it. */
@@ -39,9 +40,29 @@ export function jobs(
     settings: jobsSettings,
     server: { module: "@ballast-js/jobs/runtime" },
     lambda: { module: "@ballast-js/jobs/runtime" },
-    resources: {
-      load: () => import("@ballast-js/jobs/resources"),
-      options,
+    needs: [queueConsumer(options)],
+  };
+}
+
+function queueConsumer({
+  queue,
+  name = "Jobs",
+  consumerTimeoutMinutes,
+  maximumConcurrency,
+}: JobsPluginOptions): QueueConsumerNeed {
+  return {
+    kind: "queueConsumer",
+    queue: name,
+    handlerFile: "jobs",
+    urlSetting: "JOBS_QUEUE_URL",
+    timeoutMinutes: consumerTimeoutMinutes,
+    maximumConcurrency,
+    lambda: {
+      imports: [
+        { names: "{ createSqsConsumer }", from: "@ballast-js/jobs/sqs" },
+        { names: "{ jobs }", from: queue },
+      ],
+      expression: "createSqsConsumer(jobs)",
     },
   };
 }
@@ -75,9 +96,6 @@ export function sweeps(
 ): BallastPlugin<"sweeps", SweepsDeployOptions> {
   return {
     name: "sweeps",
-    resources: {
-      load: () => import("@ballast-js/jobs/sweeps-resources"),
-      options,
-    },
+    needs: [{ kind: "schedules", ...options }],
   };
 }

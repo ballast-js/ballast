@@ -3,7 +3,7 @@
  * year), wants a `?` for whichever day field it should ignore, and numbers the days of the week from 1 (Sunday).
  */
 import { CronExpressionParser } from "cron-parser";
-import type { SweepSchedule } from "./sweeps.js";
+import type { SweepSchedule } from "@ballast-js/core/needs";
 
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const NAMES = /jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|sun|mon|tue|wed|thu|fri|sat/gi;

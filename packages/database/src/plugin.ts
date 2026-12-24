@@ -1,3 +1,4 @@
+import type { ReleaseTaskNeed } from "@ballast-js/core/needs";
 import type { BallastPlugin } from "@ballast-js/core/plugin";
 
 export type DatabaseMigratorOptions = {
@@ -40,13 +41,29 @@ export function database({
   return {
     name: "database",
     vite: { module: "@ballast-js/database/vite" },
-    ...(migrator
-      ? {
-          resources: {
-            load: () => import("@ballast-js/database/resources"),
-            options: migrator === true ? {} : migrator,
-          },
-        }
-      : {}),
+    ...(migrator ? { needs: [migration(migrator === true ? {} : migrator)] } : {}),
+  };
+}
+
+function migration({ poolConfig, backfills, migrationsFolder }: DatabaseMigratorOptions): ReleaseTaskNeed {
+  const modules = Object.entries({ poolConfig, backfills }).filter((entry): entry is [string, string] => !!entry[1]);
+  const properties = [
+    ...modules.map(([name]) => name),
+    ...(migrationsFolder ? [`migrationsFolder: ${JSON.stringify(migrationsFolder)}`] : []),
+    "errors: ballastErrors",
+  ];
+  return {
+    kind: "releaseTask",
+    name: "Migrator",
+    handlerFile: "migrate",
+    directory: migrationsFolder ?? "drizzle",
+    lambda: {
+      imports: [
+        { names: "{ createDeployedMigrator }", from: "@ballast-js/database/lambda" },
+        ...modules.map(([names, from]) => ({ names, from })),
+      ],
+      expression: `createDeployedMigrator({ ${properties.join(", ")} })`,
+      usesErrors: true,
+    },
   };
 }

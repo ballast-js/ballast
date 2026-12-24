@@ -13,8 +13,7 @@
   "bugs": "https://github.com/ballast-js/ballast/issues",
   "files": [
     "dist",
-    "src",
-    "resources.d.ts"
+    "src"
   ],
   "exports": {
     ".": {
@@ -33,7 +32,6 @@
       "types": "./dist/runtime.d.ts",
       "default": "./dist/runtime.js"
     },
-    "./sst": "./src/sst.ts",
     "./sweeps": {
       "types": "./dist/sweeps.d.ts",
       "default": "./dist/sweeps.js"
@@ -45,14 +43,6 @@
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
-    },
-    "./resources": {
-      "types": "./resources.d.ts",
-      "default": "./src/resources.ts"
-    },
-    "./sweeps-resources": {
-      "types": "./resources.d.ts",
-      "default": "./src/sweeps-resources.ts"
     }
   },
   "scripts": {
@@ -64,8 +54,7 @@
   "dependencies": {
     "@ballast-js/config": "workspace:^",
     "@ballast-js/core": "workspace:^",
-    "@types/aws-lambda": "^8.10.0",
-    "cron-parser": "^5.11.0"
+    "@types/aws-lambda": "^8.10.0"
   },
   "peerDependencies": {
     "@aws-lambda-powertools/batch": "^2.36.0",

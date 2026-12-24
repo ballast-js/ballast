@@ -51,6 +51,10 @@
     "./lambda": {
       "types": "./dist/lambda.d.ts",
       "default": "./dist/lambda.js"
+    },
+    "./needs": {
+      "types": "./dist/needs.d.ts",
+      "default": "./dist/needs.js"
     }
   },
   "devDependencies": {

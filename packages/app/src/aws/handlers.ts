@@ -1,6 +1,6 @@
-/** Writes the Lambda handlers that plugins' resources ask for, in the app, where SST can bundle them */
+/** Writes the Lambda handlers that plugins need, in the app, where SST can bundle them */
 import type { BallastPlugin } from "@ballast-js/core/plugin";
-import type { InfraHandlerSource } from "@ballast-js/core/sst";
+import type { HandlerSource } from "@ballast-js/core/needs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -9,7 +9,7 @@ const DIRECTORY = ".ballast";
 export function writeHandler(
   root: string,
   name: string,
-  { imports, expression, usesErrors }: InfraHandlerSource,
+  { imports, expression, usesErrors }: HandlerSource,
   plugins: readonly BallastPlugin[],
 ) {
   const directory = path.join(root, DIRECTORY);

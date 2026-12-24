@@ -16,7 +16,7 @@
     "src"
   ],
   "exports": {
-    "./sst": "./src/sst.ts",
+    "./sst": "./src/aws/appInfra.ts",
     "./server": {
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
@@ -44,7 +44,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ballast-js/core": "workspace:^"
+    "@ballast-js/core": "workspace:^",
+    "cron-parser": "^5.11.0"
   },
   "peerDependencies": {
     "@ballast-js/config": "workspace:^",

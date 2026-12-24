@@ -5,7 +5,7 @@
  * the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
  *
  * ```ts
- * const { databaseMigratorInfra } = await import("@ballast-js/database/sst");
+ * const { databaseMigratorInfra } = await import("@ballast-js/app/sst");
  * ```
  *
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
@@ -21,6 +21,8 @@ export type DatabaseMigratorArgs = Omit<
 };
 
 export type DatabaseMigratorInfraOptions = {
+  /** What the function and its run are named from: `<name>Fn` and `<name>Invocation`. */
+  name?: string;
   /** The Drizzle migrations folder, which must match `createMigratorHandler`'s `migrationsFolder`. */
   migrationsFolder?: string;
   /** Resource options for everything created here, such as a region's provider. */
@@ -39,12 +41,12 @@ export type DatabaseMigratorInfraOptions = {
  */
 export function databaseMigratorInfra(
   { copyFiles = [], ...args }: DatabaseMigratorArgs,
-  { migrationsFolder = "drizzle", opts }: DatabaseMigratorInfraOptions = {},
+  { name = "Migrator", migrationsFolder = "drizzle", opts }: DatabaseMigratorInfraOptions = {},
 ) {
   // The handler looks for the folder at the same relative path inside the bundle.
   const target = `./${migrationsFolder.replace(/^\.\//, "")}`;
   const migrator = new sst.aws.Function(
-    "MigratorFn",
+    `${name}Fn`,
     {
       ...args,
       // Long enough for a slow index build or backfill.
@@ -58,7 +60,7 @@ export function databaseMigratorInfra(
   );
 
   const invocation = new aws.lambda.Invocation(
-    "MigratorInvocation",
+    `${name}Invocation`,
     {
       functionName: migrator.name,
       // Changes on every deploy, which is what makes the function run again.
