@@ -64,6 +64,8 @@ The same Ballast config can also run as plain Node processes, on any host that r
 | Web | `react-router-serve build/server/index.js` |
 | Worker | `node build/container/worker.js` consumes jobs and runs sweeps |
 
+The final image gets production dependencies alone, so anything the app imports when it runs has to be in `dependencies`.
+
 `ballast-container build` writes `release.js` and `worker.js` from what the plugins need, so run it after `react-router build`. It bundles your own code and leaves packages to load from `node_modules`, so `@ballast-js/app` is one of the app's `dependencies`, not a development one. There's no `release.js` without a migrator, and no `worker.js` without jobs or sweeps.
 
 ```dockerfile
@@ -73,6 +75,8 @@ WORKDIR /app
 COPY . .
 RUN corepack enable && yarn install --immutable
 RUN yarn react-router build && yarn ballast-container build
+# Leaves only the app's `dependencies` in node_modules
+RUN yarn workspaces focus --all --production
 
 FROM node:24-slim
 WORKDIR /app
