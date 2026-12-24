@@ -6,7 +6,6 @@ Background work: `defineJob` with pluggable queue backends and an SQS consumer L
 | --- | --- |
 | `@ballast-js/jobs` | `createJobQueue`, `asyncProducer`, `testProducer`, and the `JobProducer` and `JobBackend` interfaces |
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
-| `@ballast-js/jobs/sst` | For `sst.config.ts`: `jobsQueueInfra` (queue, dead-letter queue, alarm, consumer) and `sweepsInfra` |
 | `@ballast-js/jobs/sqs` | `sqsProducer`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
@@ -121,7 +120,7 @@ export const handler = defineSweep("expire-holds", async (now) => ({ expired: aw
 
 ```ts
 // inside run() in sst.config.ts
-const { sweepsInfra } = await import("@ballast-js/jobs/sst");
+const { sweepsInfra } = await import("@ballast-js/app/sst");
 const { SWEEPS } = await import("./app/handlers/sweeps");
 sweepsInfra(SWEEPS, {
   handlerDir: "app/handlers",
@@ -252,9 +251,12 @@ What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { func
 
 ## Deploying with SST
 
+`appInfra` does this for you, as above. An app that declares its own infrastructure can use what it's made of, from
+[`@ballast-js/app`](../app/README.md):
+
 ```ts
 // inside run() in sst.config.ts
-const { jobsQueueInfra } = await import("@ballast-js/jobs/sst");
+const { jobsQueueInfra } = await import("@ballast-js/app/sst");
 const jobs = jobsQueueInfra("Jobs", { alarmTopicArn: alerts.arn });
 
 const environment = { ...shared, JOBS_QUEUE_URL: jobs.queue.url }; // your queue needs a `producer`, as above

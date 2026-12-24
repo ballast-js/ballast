@@ -7,11 +7,11 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 - secrets are linked to the web app's server function alone
 - [dot-paths are answered 404 at CloudFront](#dot-paths)
 - [a deploy warns you when the web function has no concurrency limit](#web-concurrency)
-- each package says what it needs, through its plugin: `jobs()`, say, adds the queue URL and permission to send to it
+- each package says what it needs, through its plugin: `jobs()`, say, needs a queue consumed, so `appInfra` creates one and gives every function its URL and permission to send to it
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/app/sst` | For `sst.config.ts`: `appInfra` |
+| `@ballast-js/app/sst` | For `sst.config.ts`: `appInfra`, and what it creates things with: `jobsQueueInfra`, `sweepsInfra` and `databaseMigratorInfra` |
 | `@ballast-js/app/server` | For `entry.server.tsx`: `appServer` |
 | `@ballast-js/app/client` | For `entry.client.tsx`: `appClient` |
 | `@ballast-js/app/vite` | For `vite.config.ts`: `ballast` |
@@ -142,7 +142,7 @@ Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript k
 
 ## Writing a plugin
 
-A plugin names a module for each place it adds to (`client`, `server`, `middleware`, `infra`, `vite` and `lambda`, all optional). It can also create resources of its own, as `jobs()` does, and name app modules that define background jobs (`jobModules`), for the consumer to import. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
+A plugin names a module for each place it adds to (`client`, `server`, `middleware`, `infra`, `vite` and `lambda`, all optional). Ballast's own plugins also say what they need from the deploy, such as a queue consumed or something run on a schedule, which `appInfra` provides. That contract is internal for now, and will change. A plugin can name app modules that define background jobs (`jobModules`), for the consumer to import. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
 
 ```ts
 // app/plugins/logLevel.ts

@@ -51,10 +51,6 @@
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
-    },
-    "./sst": {
-      "types": "./dist/sst.d.ts",
-      "default": "./dist/sst.js"
     }
   },
   "scripts": {

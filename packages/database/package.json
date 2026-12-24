@@ -13,8 +13,7 @@
   "bugs": "https://github.com/ballast-js/ballast/issues",
   "files": [
     "dist",
-    "src",
-    "resources.d.ts"
+    "src"
   ],
   "exports": {
     ".": {
@@ -45,15 +44,10 @@
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
     },
-    "./resources": {
-      "types": "./resources.d.ts",
-      "default": "./src/resources.ts"
-    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
-    },
-    "./sst": "./src/sst.ts"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

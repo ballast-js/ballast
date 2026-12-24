@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { databaseMigratorInfra } from "../src/sst.js";
+import { databaseMigratorInfra } from "../src/aws/migrator.js";
 
 type Call = { type: string; name: string; args: any; opts: unknown };
 let created: Call[];

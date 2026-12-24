@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { writeHandler } from "../src/handlers.js";
+import { writeHandler } from "../src/aws/handlers.js";
 
 const source = {
   imports: [

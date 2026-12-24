@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineConfig, deployed, secret } from "@ballast-js/config";
+import { images } from "@ballast-js/attachments/plugin";
 import { database } from "@ballast-js/database/plugin";
 import { jobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
-import { appInfra } from "../src/sst.js";
+import { appInfra } from "../src/aws/appInfra.js";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -567,5 +568,25 @@ describe("appInfra with the images plugin", () => {
     find("React")[0]!.args.transform.server(server);
     expect(server.nodejs.install).toEqual(["sharp"]);
     expect(find("Function", "MigratorFn")[0]!.args.nodejs.install).toBeUndefined();
+  });
+
+  it("installs it in the jobs consumer when there are jobs", async () => {
+    await appInfra({
+      ...base,
+      config: defineBallast({ manifest, plugins: [database({ migrator: true }), jobs({ queue: "./app/jobs" }), images()] }),
+    });
+    expect(subscriptions[0]!.args.nodejs.install).toEqual(["sharp"]);
+    const server: any = {};
+    find("React")[0]!.args.transform.server(server);
+    expect(server.nodejs.install).toBeUndefined();
+  });
+});
+
+describe("appInfra with a need it doesn't know", () => {
+  it("says which plugin has it", async () => {
+    const odd = { name: "odd", needs: [{ kind: "teleporter" } as never] };
+    await expect(appInfra({ ...base, config: defineBallast({ manifest, plugins: [odd] }) })).rejects.toThrow(
+      'odd() needs "teleporter"',
+    );
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDefineSweep, sweepResourceName } from "../src/sweeps.js";
+import { createDefineSweep } from "../src/sweeps.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -38,13 +38,5 @@ describe("defineSweep", () => {
       throw new Error("boom");
     });
     await expect(handler()).rejects.toThrow("boom");
-  });
-});
-
-describe("sweepResourceName", () => {
-  // Deployed crons are identified by this name.
-  it("matches the names apps already use", () => {
-    expect(sweepResourceName("expire-checkout-holds")).toBe("ExpireCheckoutHolds");
-    expect(sweepResourceName("purge-unattached-blobs")).toBe("PurgeUnattachedBlobs");
   });
 });

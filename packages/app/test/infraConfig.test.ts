@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { loadInfraTransforms } from "../src/infraConfig.js";
+import { loadInfraTransforms } from "../src/aws/infraConfig.js";
 
 let root: string;
 beforeEach(async () => (root = await mkdtemp(path.join(tmpdir(), "ballast-infra-"))));

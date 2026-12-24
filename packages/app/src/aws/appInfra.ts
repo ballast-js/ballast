@@ -56,13 +56,17 @@ import type {
 import type {
   AppInfraTransforms,
   InfraFunctionArgs,
-  InfraHandlerSource,
   InfraInstallContext,
-  InfraResource,
 } from "@ballast-js/core/sst";
+import type { HandlerSource, NativePackageNeed } from "@ballast-js/core/needs";
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
 import { writeHandler } from "./handlers.js";
 import { loadInfraTransforms } from "./infraConfig.js";
+import { provide, type Provided, type ProvidingApp } from "./provide.js";
+
+// For an app that declares these itself rather than through its plugins
+export * from "./jobsInfra.js";
+export * from "./migrator.js";
 
 type FunctionArgs = sst.aws.FunctionArgs;
 type ResourceOpts = ConstructorParameters<typeof sst.aws.Function>[2];
@@ -266,7 +270,7 @@ export async function appInfra<
   const plugins: readonly BallastPlugin[] = options.config?.plugins ?? [];
   const pluginOptions: Record<string, unknown> = options.pluginOptions ?? {};
   for (const name of Object.keys(pluginOptions)) {
-    if (!plugins.some((plugin) => plugin.name === name && plugin.resources)) {
+    if (!plugins.some((plugin) => plugin.name === name && plugin.needs?.some((need) => need.kind !== "nativePackage"))) {
       throw new Error(
         `pluginOptions.${name} is for a plugin that the config doesn't list, or that takes no options`,
       );
@@ -282,28 +286,24 @@ export async function appInfra<
   ]);
   const { configInfra } = await import("@ballast-js/config/sst");
 
-  // Plugins' resources come first: what they create can be one of the app's settings, such as a queue's URL
-  type Resource = InfraResource<
-    unknown,
-    unknown,
-    $util.Input<string>,
-    object,
-    unknown
-  >;
-  const resources: (ReturnType<Resource> & { name: string })[] = [];
+  // What plugins need comes first: what's created for it can be one of the app's settings, such as a queue's URL
+  const resources: (Provided & { name: string })[] = [];
+  const nativePackages: NativePackageNeed[] = [];
   for (const plugin of plugins) {
-    if (!plugin.resources) continue;
-    // What the module exports can't be checked here, only trusted
-    const { default: resource } = (await plugin.resources.load()) as {
-      default: Resource;
-    };
-    resources.push({
-      name: plugin.name,
-      ...resource(plugin.resources.options, pluginOptions[plugin.name], {
-        opts,
-      }),
-    });
+    for (const need of plugin.needs ?? []) {
+      if (need.kind === "nativePackage") {
+        nativePackages.push(need);
+        continue;
+      }
+      // Each is returned under its plugin's name
+      if (resources.some((resource) => resource.name === plugin.name)) {
+        throw new Error(`${plugin.name}() needs more than one piece of infrastructure, which appInfra can't provide yet`);
+      }
+      const deploy = pluginOptions[plugin.name] as Parameters<typeof provide>[2];
+      resources.push({ name: plugin.name, ...provide(plugin.name, need, deploy, opts) });
+    }
   }
+  const hasQueue = resources.some((resource) => resource.runsJobs);
 
   const reserved = reservedConcurrency(
     options.web.concurrency,
@@ -336,9 +336,10 @@ export async function appInfra<
 
   const installFor = (role: InfraInstallContext["role"]) =>
     applyTransformList<string[], [InfraInstallContext]>(
-      [],
+      // Jobs run in the queue's consumer, or without one in the web function
+      role === (hasQueue ? "jobsConsumer" : "web") ? nativePackages.map((need) => need.package) : [],
       transforms.install,
-      { stage: $app.stage, role, jobs: resources.some((resource) => resource.runsJobs) },
+      { stage: $app.stage, role, jobs: hasQueue },
     );
 
   // What every function that runs app code is given
@@ -370,12 +371,12 @@ export async function appInfra<
 
   const jobModules = plugins.flatMap((plugin) => plugin.jobModules ?? []);
   // Without a consumer, the jobs they define would never run
-  if (jobModules.length > 0 && !resources.some((resource) => resource.runsJobs)) {
+  if (jobModules.length > 0 && !hasQueue) {
     const names = plugins.filter((plugin) => plugin.jobModules?.length).map((plugin) => `${plugin.name}()`);
     throw new Error(`${names.join(", ")} defines background jobs: list the jobs() plugin in ballast.config.ts`);
   }
-  const generate = (name: string, source: InfraHandlerSource) => writeHandler($cli.paths.root, name, source, plugins);
-  const appWith = (dependsOn: unknown[]) => ({
+  const generate = (name: string, source: HandlerSource) => writeHandler($cli.paths.root, name, source, plugins);
+  const appWith = (dependsOn: unknown[]): ProvidingApp => ({
     functionArgs: (role: InfraInstallContext["role"], extras?: object) =>
       shared(role, extras as FunctionExtras | undefined),
     dependsOn,

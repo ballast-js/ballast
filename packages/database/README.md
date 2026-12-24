@@ -17,7 +17,6 @@ this package, not a separate one.
 | `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
 | `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
 | `@ballast-js/database/plugin` | `database()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
-| `@ballast-js/database/sst` | `databaseMigratorInfra`, for `sst.config.ts`: the migrator function and its run on each deploy |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
 
 ## Connection pool
@@ -119,11 +118,11 @@ export takes that URL and returns the pool's settings, and `backfills` one whose
 problems are logged, and reported to the error tracker when a plugin such as `sentry()` provides one. What the migrator
 needs beyond other functions goes in `appInfra`'s `pluginOptions: { database: { function: { ... } } }`.
 
-Without the plugin:
+Without the plugin, with `databaseMigratorInfra` from [`@ballast-js/app`](../app/README.md):
 
 ```ts
 // inside run() in sst.config.ts
-const { databaseMigratorInfra } = await import("@ballast-js/database/sst");
+const { databaseMigratorInfra } = await import("@ballast-js/app/sst");
 const migrator = databaseMigratorInfra({
   handler: "app/handlers/migrate.handler",
   runtime: "nodejs22.x",

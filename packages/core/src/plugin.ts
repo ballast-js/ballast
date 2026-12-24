@@ -8,6 +8,7 @@
 import type { AppClientTransforms } from "./client.js";
 import type { LambdaTransforms } from "./lambda.js";
 import type { MiddlewareTransforms } from "./middleware.js";
+import type { Need } from "./needs.js";
 import type { AppServerTransforms } from "./server.js";
 import type { AppInfraTransforms } from "./sst.js";
 import type { ViteTransforms } from "./vite.js";
@@ -59,16 +60,8 @@ export type BallastPlugin<
    * the manifest's, so the app needn't declare them. One that the app does declare is the app's way.
    */
   settings?: Record<string, unknown>;
-  /** Infrastructure the plugin creates in `appInfra`, on top of what `infra` adjusts */
-  resources?: {
-    /**
-     * Imports a module whose default export is an `InfraResource`. It's a function, not a module name, so that SST
-     * bundles the module with `sst.config.ts`, which gives it SST's globals.
-     */
-    load: () => Promise<unknown>;
-    /** Passed to the resource, as written here */
-    options?: unknown;
-  };
+  /** What the plugin needs from wherever the app is deployed. Internal: see `./needs`. */
+  needs?: readonly Need[];
   /** Never set: it only carries the type of what `appInfra` takes for this plugin in `pluginOptions` */
   deployOptions?: DeployOptions;
 };
