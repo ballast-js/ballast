@@ -1,5 +1,18 @@
 # @ballast-js/app
 
+## 0.10.4
+
+### Patch Changes
+
+- [#104](https://github.com/ballast-js/ballast/pull/104) [`27511db`](https://github.com/ballast-js/ballast/commit/27511dbc66a654a4251637d66b58e603a8b06c02) - Jobs can be kept in Postgres, by pg-boss, for an app that runs in a container: list `pgBossJobs()` in place of `jobs()`, and no SQS queue is needed. The container's release step creates the queue, and its worker runs the jobs. `appInfra` refuses it, as Lambda can't run the worker.
+
+  `jobs.queueAfterCommit(db, fn)` runs a transaction and queues jobs only if it commits: as part of the transaction with pg-boss, and right after it otherwise.
+
+- Updated dependencies [[`27511db`](https://github.com/ballast-js/ballast/commit/27511dbc66a654a4251637d66b58e603a8b06c02)]:
+  - @ballast-js/core@0.10.4
+  - @ballast-js/config@0.10.4
+  - @ballast-js/errors@0.10.4
+
 ## 0.10.3
 
 ### Patch Changes
