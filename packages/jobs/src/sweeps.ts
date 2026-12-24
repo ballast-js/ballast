@@ -17,6 +17,7 @@
 import type { SweepSchedule, SweepSchedules } from "@ballast-js/core/needs";
 
 export type { SweepSchedule, SweepSchedules };
+export { sweepResourceName } from "@ballast-js/core/sweeps";
 
 export type DefineSweepOptions = {
   /**
