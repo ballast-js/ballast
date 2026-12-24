@@ -1,5 +1,13 @@
 # @ballast-js/jobs
 
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies [[`fc80f42`](https://github.com/ballast-js/ballast/commit/fc80f42f5485674176eb2cdcea85294b0ca0afdd)]:
+  - @ballast-js/config@0.10.1
+  - @ballast-js/core@0.10.1
+
 ## 0.10.0
 
 ### Minor Changes

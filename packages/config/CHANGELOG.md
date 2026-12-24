@@ -1,5 +1,11 @@
 # @ballast-js/config
 
+## 0.10.1
+
+### Patch Changes
+
+- [#91](https://github.com/ballast-js/ballast/pull/91) [`fc80f42`](https://github.com/ballast-js/ballast/commit/fc80f42f5485674176eb2cdcea85294b0ca0afdd) - `sst.config.ts` type-checks each of `appInfra`'s and `configInfra`'s `values` against its setting's schema, so a value outside a `z.enum` fails `tsc`. SST outputs are accepted as before. A plain `string` is no longer accepted for a setting with a narrower type, even if it always holds a valid value: narrow the variable's type if `tsc` reports one.
+
 ## 0.10.0
 
 ### Minor Changes
