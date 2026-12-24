@@ -1,5 +1,14 @@
 # @ballast-js/database
 
+## 0.10.2
+
+### Patch Changes
+
+- [#95](https://github.com/ballast-js/ballast/pull/95) [`c86a01f`](https://github.com/ballast-js/ballast/commit/c86a01f4ebd51d43f4420e1b1c974c1d436e2ebf) - `createPool` now sets `allowExitOnIdle`, so idle connections no longer keep a process running, such as a web server in a container after `SIGTERM`. Pass `allowExitOnIdle: false` for the old behavior. The container docs also say to size the pool for a single process.
+- Updated dependencies [[`58f2ffa`](https://github.com/ballast-js/ballast/commit/58f2ffade949ce929a72ac1f4cfeaa00607885ca)]:
+  - @ballast-js/config@0.10.2
+  - @ballast-js/core@0.10.2
+
 ## 0.10.1
 
 ### Patch Changes

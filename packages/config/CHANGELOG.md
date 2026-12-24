@@ -1,5 +1,11 @@
 # @ballast-js/config
 
+## 0.10.2
+
+### Patch Changes
+
+- [#99](https://github.com/ballast-js/ballast/pull/99) [`58f2ffa`](https://github.com/ballast-js/ballast/commit/58f2ffade949ce929a72ac1f4cfeaa00607885ca) - With `NODE_ENV=production`, `envSecrets` now fails at startup without a secret that a deploy requires, including one marked `optionalLocally()`, as `sstSecrets` does in Lambda. `sstSecrets` now does the same outside Lambda, for an app that also runs in a container. Mark a secret `optional()` if a production app can run without it.
+
 ## 0.10.1
 
 ### Patch Changes

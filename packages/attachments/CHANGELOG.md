@@ -1,5 +1,14 @@
 # @ballast-js/attachments
 
+## 0.10.2
+
+### Patch Changes
+
+- [#97](https://github.com/ballast-js/ballast/pull/97) [`fe3b20c`](https://github.com/ballast-js/ballast/commit/fe3b20cad16c5605d06e76bba2b6ad6edc2cae8b) - Presigned uploads no longer carry a checksum of an empty body when the S3 endpoint comes from `AWS_ENDPOINT_URL_S3` rather than `s3Store`'s `endpoint`, which made some services answer `BadDigest`.
+- Updated dependencies [[`c86a01f`](https://github.com/ballast-js/ballast/commit/c86a01f4ebd51d43f4420e1b1c974c1d436e2ebf)]:
+  - @ballast-js/database@0.10.2
+  - @ballast-js/core@0.10.2
+
 ## 0.10.1
 
 ### Patch Changes
