@@ -110,12 +110,13 @@ export function containerSources(root: string, plugins: readonly BallastPlugin[]
 
   const sources: { release?: string; worker?: string } = {};
 
-  if (releases.length > 0) {
+  const tasks = [...releases.map((need) => need.node), ...queues.flatMap((need) => need.release ?? [])];
+  if (tasks.length > 0) {
     sources.release = entry(
       root,
       plugins,
-      releases.map((need) => need.node),
-      releases.map((need) => `await run(${need.node.expression});`),
+      tasks,
+      tasks.map((task) => `await run(${task.expression});`),
     );
   }
 

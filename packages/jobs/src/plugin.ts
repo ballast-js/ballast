@@ -64,14 +64,77 @@ const MOVED = {
   consumerTimeoutMinutes: "jobs({ timeoutMinutes })",
 };
 
+export type PostgresJobsPluginOptions = JobsPluginOptions & {
+  /**
+   * A module whose default export takes the database's URL and returns the settings for the queue's pools (a
+   * `PoolConfig` from `pg`), for TLS settings and the like. Without it, `DATABASE_URL` is used as it is. A path starting
+   * with `.` is from the app's root.
+   */
+  poolConfig?: string;
+};
+
+/**
+ * For `ballast.config.ts`, in place of `jobs()`: background jobs kept in the app's Postgres database, by pg-boss. Only
+ * for an app that runs in a container, whose release step creates the queue and whose worker runs the jobs.
+ *
+ * ```ts
+ * postgresJobs({ queue: "./app/jobs" })
+ * ```
+ */
+export function postgresJobs({ poolConfig, ...options }: PostgresJobsPluginOptions): BallastPlugin<"jobs", JobsDeployOptions> {
+  const { queue, timeoutMinutes, concurrency } = checked(options);
+  const runtime = { module: "@ballast-js/jobs/postgres-runtime", ...(poolConfig ? { options: poolConfig } : {}) };
+  const poolImports = poolConfig ? [{ names: "poolConfig", from: poolConfig }] : [];
+  /** `factory(...)`, passing it what's been given */
+  const call = (factory: string, properties: Record<string, number | undefined>, first = "") => {
+    const given = [
+      ...(poolConfig ? ["poolConfig"] : []),
+      ...Object.entries(properties).flatMap(([name, value]) => (value === undefined ? [] : [`${name}: ${value}`])),
+    ];
+    const all = [first, given.length ? `{ ${given.join(", ")} }` : ""].filter(Boolean);
+    return `${factory}(${all.join(", ")})`;
+  };
+  return {
+    name: "jobs",
+    server: runtime,
+    lambda: runtime,
+    needs: [
+      {
+        kind: "queueConsumer",
+        handlerFile: "jobs",
+        timeoutMinutes,
+        concurrency,
+        release: {
+          imports: [{ names: "{ postgresQueueRelease }", from: "@ballast-js/jobs/postgres-runtime" }, ...poolImports],
+          expression: call("postgresQueueRelease", { timeoutMinutes }),
+        },
+        node: {
+          imports: [
+            { names: "{ createPostgresWorker }", from: "@ballast-js/jobs/postgres" },
+            { names: "{ jobs }", from: queue },
+            ...poolImports,
+          ],
+          expression: call("createPostgresWorker", { concurrency, timeoutMinutes }, "jobs"),
+        },
+      },
+    ],
+  };
+}
+
+/** Refuses what can't be used, naming the option */
+function checked(options: JobsPluginOptions): JobsPluginOptions {
+  const { concurrency } = options;
+  if (concurrency !== undefined && !(Number.isInteger(concurrency) && concurrency >= 1)) {
+    throw new Error(`jobs() needs concurrency to be a whole number of at least 1, not ${concurrency}`);
+  }
+  return options;
+}
+
 function queueConsumer(options: JobsPluginOptions): QueueConsumerNeed {
   for (const [option, replacement] of Object.entries(MOVED)) {
     if (option in options) throw new Error(`jobs() no longer takes ${option}: move it to ${replacement}`);
   }
-  const { queue, timeoutMinutes, concurrency } = options;
-  if (concurrency !== undefined && !(Number.isInteger(concurrency) && concurrency >= 1)) {
-    throw new Error(`jobs() needs concurrency to be a whole number of at least 1, not ${concurrency}`);
-  }
+  const { queue, timeoutMinutes, concurrency } = checked(options);
   const settings = Object.entries({ concurrency, timeoutMinutes }).filter(([, value]) => value !== undefined);
   const workerOptions = settings.length
     ? `, { ${settings.map(([name, value]) => `${name}: ${value}`).join(", ")} }`

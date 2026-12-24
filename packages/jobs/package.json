@@ -47,6 +47,14 @@
     "./sqs-worker": {
       "types": "./dist/sqsWorker.d.ts",
       "default": "./dist/sqsWorker.js"
+    },
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "default": "./dist/postgres.js"
+    },
+    "./postgres-runtime": {
+      "types": "./dist/postgresRuntime.d.ts",
+      "default": "./dist/postgresRuntime.js"
     }
   },
   "scripts": {
@@ -64,6 +72,8 @@
     "@aws-lambda-powertools/batch": "^2.36.0",
     "@aws-sdk/client-sqs": "^3.1161.0",
     "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.43.0",
     "vitest": "^5.0.0",
     "zod": "^4.0.0"
   },
@@ -75,6 +85,7 @@
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
+    "pg-boss": "^12.43.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
@@ -88,6 +99,12 @@
       "optional": true
     },
     "drizzle-orm": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    },
+    "pg-boss": {
       "optional": true
     },
     "vitest": {
