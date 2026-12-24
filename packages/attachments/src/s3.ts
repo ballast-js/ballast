@@ -6,6 +6,7 @@ import {
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
+  type S3ClientConfig,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { FileStore } from "./store.js";
@@ -37,18 +38,19 @@ export function s3Store({ bucket, region, endpoint, forcePathStyle, publicBaseUr
   // Checked here too, as these often come from settings that aren't typed
   if (endpoint && !publicBaseUrl) throw new Error("s3Store needs a publicBaseUrl when it has an endpoint");
 
-  const client = () =>
+  const client = (config?: S3ClientConfig) =>
     new S3Client({
       region,
       ...(endpoint
         ? {
             endpoint,
             forcePathStyle,
-            // The SDK's default checksums aren't something every service takes, and a presigned upload can't have one
+            // The SDK's default checksums aren't something every service takes
             requestChecksumCalculation: "WHEN_REQUIRED" as const,
             responseChecksumValidation: "WHEN_REQUIRED" as const,
           }
         : {}),
+      ...config,
     });
   const prefix = `${(publicBaseUrl ?? `https://${bucket}.s3.${region}.amazonaws.com`).replace(/\/+$/, "")}/`;
 
@@ -63,7 +65,9 @@ export function s3Store({ bucket, region, endpoint, forcePathStyle, publicBaseUr
       const headers: Record<string, string> = { "Content-Type": contentType };
       if (contentDisposition) headers["Content-Disposition"] = contentDisposition;
       const url = await getSignedUrl(
-        client(),
+        // The file isn't known yet, so the SDK's default checksum would be of an empty body, which a service that checks
+        // it refuses. Said here for every endpoint, since the SDK also takes one from AWS_ENDPOINT_URL_S3.
+        client({ requestChecksumCalculation: "WHEN_REQUIRED" }),
         new PutObjectCommand({
           Bucket: bucket,
           Key: key,
