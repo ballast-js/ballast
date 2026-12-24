@@ -1,5 +1,14 @@
 # @ballast-js/auth
 
+## 0.10.0
+
+### Patch Changes
+
+- [#64](https://github.com/ballast-js/ballast/pull/64) [`138c1bc`](https://github.com/ballast-js/ballast/commit/138c1bc58b3e9bfb06a7d450cff74f33fab01806) - Show `betterAuthRoute` with `loader` and `action` exported separately. The destructured form in the README fails React
+  Router's production build with `Cannot remove destructured export "loader"`.
+- Updated dependencies [[`6a695c5`](https://github.com/ballast-js/ballast/commit/6a695c50de30aa6d129640ee6efddc68046a9510), [`cf20e1d`](https://github.com/ballast-js/ballast/commit/cf20e1d20bb055677a8e4afaae5fff954e5a874a), [`f3ef364`](https://github.com/ballast-js/ballast/commit/f3ef3642db7e8338a08d0037d578879350ff8eae)]:
+  - @ballast-js/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

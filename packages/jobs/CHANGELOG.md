@@ -1,5 +1,62 @@
 # @ballast-js/jobs
 
+## 0.10.0
+
+### Minor Changes
+
+- [#84](https://github.com/ballast-js/ballast/pull/84) [`6a695c5`](https://github.com/ballast-js/ballast/commit/6a695c50de30aa6d129640ee6efddc68046a9510) - An app can now run as plain Node processes in a container. `ballast-container build` writes a release entry, which runs
+  the migrator, and a worker entry, which consumes jobs from SQS and runs sweeps, from the same Ballast config as
+  `appInfra` uses. See `@ballast-js/app`'s README.
+
+  - `createSqsWorker`, from `@ballast-js/jobs/sqs-worker`, is an SQS consumer that fetches its own messages.
+  - `@ballast-js/database/node` has the migrator and a lock for a Node process, with secrets from the environment.
+
+  **Breaking:** `jobs()`'s options are now ones that mean the same wherever it's deployed. It refuses the old ones, so that
+  a queue isn't replaced by leaving its name behind:
+
+  | Before                             | Now                                                          |
+  | ---------------------------------- | ------------------------------------------------------------ |
+  | `jobs({ consumerTimeoutMinutes })` | `jobs({ timeoutMinutes })`                                   |
+  | `jobs({ name })`                   | `appInfra`'s `pluginOptions: { jobs: { name } }`             |
+  | `jobs({ maximumConcurrency })`     | `appInfra`'s `pluginOptions: { jobs: { maximumConsumers } }` |
+
+  `jobs({ concurrency })` is new: the most jobs each consumer runs at once.
+
+- [#83](https://github.com/ballast-js/ballast/pull/83) [`cf20e1d`](https://github.com/ballast-js/ballast/commit/cf20e1d20bb055677a8e4afaae5fff954e5a874a) - Plugins now say what they need as plain data, and `appInfra` decides how to provide it. What's deployed is unchanged, so
+  an app that uses `appInfra` with Ballast's plugins has nothing to do.
+
+  **Breaking:**
+
+  - `jobsQueueInfra`, `sweepsInfra` and `databaseMigratorInfra` are now imported from `@ballast-js/app/sst`, not
+    `@ballast-js/jobs/sst` or `@ballast-js/database/sst`, which are gone.
+  - A plugin's `resources`, and the `InfraResource` types in `@ballast-js/core/sst`, are replaced by `needs`, which is
+    internal for now.
+  - The plugins' own modules `jobs/resources`, `jobs/sweeps-resources`, `database/resources` and `attachments/sst` are gone.
+
+- [#78](https://github.com/ballast-js/ballast/pull/78) [`f3ef364`](https://github.com/ballast-js/ballast/commit/f3ef3642db7e8338a08d0037d578879350ff8eae) - **Breaking:** the sending side of a queue is now called a producer, to pair with its consumer. Rename `JobAdapter` to
+  `JobProducer`, `asyncAdapter`, `testAdapter` and `sqsAdapter` to `asyncProducer`, `testProducer` and `sqsProducer`,
+  `SqsAdapterOptions` to `SqsProducerOptions`, and `createJobQueue`'s `adapter` option to `producer`.
+
+  **Breaking:** the `jobs()` plugin now provides the producer, and no longer sets `JOB_ADAPTER`. Remove `JOB_ADAPTER` from
+  your manifest, `.env` files and test setup, and leave `producer` out of `createJobQueue`. Then import `virtual:ballast/server` in `entry.server.tsx`. Without the plugin, or in functions and scripts of
+  your own, keep passing `producer`.
+
+  A queue backend is now defined: `JobBackend`, a `JobProducer` and a consumer that runs what it sent, which can be given
+  its messages or be a `JobWorker` that fetches them. `sqsBackend` in `@ballast-js/jobs/sqs` is the SQS one.
+
+  A plugin can now declare settings, so `JOBS_QUEUE_URL` can come out of your manifest too, unless your own code reads it.
+
+- [#79](https://github.com/ballast-js/ballast/pull/79) [`8a5b46a`](https://github.com/ballast-js/ballast/commit/8a5b46a74b66b2b44c9c82088f5361a37ee4fbda) - **Breaking:** sweep schedules are no longer AWS's `rate(...)` and `cron(...)` strings. Write `{ every: "5 minutes" }` for a
+  rate, or `{ cron: "0 14 * * 1" }` for a standard five-field cron expression in UTC. In AWS's cron, drop the year, write
+  `?` as `*`, and take 1 from numbered days of the week, so that Sunday is 0.
+
+### Patch Changes
+
+- [#86](https://github.com/ballast-js/ballast/pull/86) [`46adab0`](https://github.com/ballast-js/ballast/commit/46adab01a4cd640d7a7510b612390799d18212e1) - `withJobProducer`, from `@ballast-js/jobs/testing`, runs a piece of a test with a producer of your choosing.
+- Updated dependencies [[`472cd45`](https://github.com/ballast-js/ballast/commit/472cd452c4569e70d6b0a200d9696fb1c080b446), [`6a695c5`](https://github.com/ballast-js/ballast/commit/6a695c50de30aa6d129640ee6efddc68046a9510), [`cf20e1d`](https://github.com/ballast-js/ballast/commit/cf20e1d20bb055677a8e4afaae5fff954e5a874a), [`f3ef364`](https://github.com/ballast-js/ballast/commit/f3ef3642db7e8338a08d0037d578879350ff8eae)]:
+  - @ballast-js/config@0.10.0
+  - @ballast-js/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

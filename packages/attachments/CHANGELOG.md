@@ -1,5 +1,29 @@
 # @ballast-js/attachments
 
+## 0.10.0
+
+### Minor Changes
+
+- [#83](https://github.com/ballast-js/ballast/pull/83) [`cf20e1d`](https://github.com/ballast-js/ballast/commit/cf20e1d20bb055677a8e4afaae5fff954e5a874a) - Plugins now say what they need as plain data, and `appInfra` decides how to provide it. What's deployed is unchanged, so
+  an app that uses `appInfra` with Ballast's plugins has nothing to do.
+
+  **Breaking:**
+
+  - `jobsQueueInfra`, `sweepsInfra` and `databaseMigratorInfra` are now imported from `@ballast-js/app/sst`, not
+    `@ballast-js/jobs/sst` or `@ballast-js/database/sst`, which are gone.
+  - A plugin's `resources`, and the `InfraResource` types in `@ballast-js/core/sst`, are replaced by `needs`, which is
+    internal for now.
+  - The plugins' own modules `jobs/resources`, `jobs/sweeps-resources`, `database/resources` and `attachments/sst` are gone.
+
+### Patch Changes
+
+- [#80](https://github.com/ballast-js/ballast/pull/80) [`4bac388`](https://github.com/ballast-js/ballast/commit/4bac388f1b555d825b63548dbc459e93391ee1cc) - `s3Store` works with S3-compatible services such as Cloudflare R2: it takes an `endpoint`, `forcePathStyle` and
+  `acls: false`. It also takes a `publicBaseUrl`, to serve files through a CDN or your own domain. Without these, nothing
+  changes.
+- Updated dependencies [[`472cd45`](https://github.com/ballast-js/ballast/commit/472cd452c4569e70d6b0a200d9696fb1c080b446), [`6a695c5`](https://github.com/ballast-js/ballast/commit/6a695c50de30aa6d129640ee6efddc68046a9510), [`cf20e1d`](https://github.com/ballast-js/ballast/commit/cf20e1d20bb055677a8e4afaae5fff954e5a874a), [`f3ef364`](https://github.com/ballast-js/ballast/commit/f3ef3642db7e8338a08d0037d578879350ff8eae)]:
+  - @ballast-js/database@0.10.0
+  - @ballast-js/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

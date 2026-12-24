@@ -1,5 +1,59 @@
 # @ballast-js/database
 
+## 0.10.0
+
+### Minor Changes
+
+- [#84](https://github.com/ballast-js/ballast/pull/84) [`6a695c5`](https://github.com/ballast-js/ballast/commit/6a695c50de30aa6d129640ee6efddc68046a9510) - An app can now run as plain Node processes in a container. `ballast-container build` writes a release entry, which runs
+  the migrator, and a worker entry, which consumes jobs from SQS and runs sweeps, from the same Ballast config as
+  `appInfra` uses. See `@ballast-js/app`'s README.
+
+  - `createSqsWorker`, from `@ballast-js/jobs/sqs-worker`, is an SQS consumer that fetches its own messages.
+  - `@ballast-js/database/node` has the migrator and a lock for a Node process, with secrets from the environment.
+
+  **Breaking:** `jobs()`'s options are now ones that mean the same wherever it's deployed. It refuses the old ones, so that
+  a queue isn't replaced by leaving its name behind:
+
+  | Before                             | Now                                                          |
+  | ---------------------------------- | ------------------------------------------------------------ |
+  | `jobs({ consumerTimeoutMinutes })` | `jobs({ timeoutMinutes })`                                   |
+  | `jobs({ name })`                   | `appInfra`'s `pluginOptions: { jobs: { name } }`             |
+  | `jobs({ maximumConcurrency })`     | `appInfra`'s `pluginOptions: { jobs: { maximumConsumers } }` |
+
+  `jobs({ concurrency })` is new: the most jobs each consumer runs at once.
+
+- [#83](https://github.com/ballast-js/ballast/pull/83) [`cf20e1d`](https://github.com/ballast-js/ballast/commit/cf20e1d20bb055677a8e4afaae5fff954e5a874a) - Plugins now say what they need as plain data, and `appInfra` decides how to provide it. What's deployed is unchanged, so
+  an app that uses `appInfra` with Ballast's plugins has nothing to do.
+
+  **Breaking:**
+
+  - `jobsQueueInfra`, `sweepsInfra` and `databaseMigratorInfra` are now imported from `@ballast-js/app/sst`, not
+    `@ballast-js/jobs/sst` or `@ballast-js/database/sst`, which are gone.
+  - A plugin's `resources`, and the `InfraResource` types in `@ballast-js/core/sst`, are replaced by `needs`, which is
+    internal for now.
+  - The plugins' own modules `jobs/resources`, `jobs/sweeps-resources`, `database/resources` and `attachments/sst` are gone.
+
+### Patch Changes
+
+- [#77](https://github.com/ballast-js/ballast/pull/77) [`472cd45`](https://github.com/ballast-js/ballast/commit/472cd452c4569e70d6b0a200d9696fb1c080b446) - `loadEnv` no longer needs `sst`: where secrets come from is an adapter, and SST's is in `@ballast-js/config/sst-secrets`.
+
+  **Breaking:** `loadEnv`, from both `/env` and `/react-router`, now requires `secrets`. If you deploy with SST, pass its
+  adapter:
+
+  ```ts
+  import { sstSecrets } from "@ballast-js/config/sst-secrets";
+
+  export const env = loadEnv(manifest, { secrets: sstSecrets });
+  ```
+
+  To read secrets from `process.env` alone, pass `envSecrets`, from `@ballast-js/config/env`. `null` is for an app with no
+  secrets: any the manifest declares are left unset. The second argument is now this options object, so if
+  you passed an environment to read, pass it as `source` in it.
+
+- Updated dependencies [[`472cd45`](https://github.com/ballast-js/ballast/commit/472cd452c4569e70d6b0a200d9696fb1c080b446), [`6a695c5`](https://github.com/ballast-js/ballast/commit/6a695c50de30aa6d129640ee6efddc68046a9510), [`cf20e1d`](https://github.com/ballast-js/ballast/commit/cf20e1d20bb055677a8e4afaae5fff954e5a874a), [`f3ef364`](https://github.com/ballast-js/ballast/commit/f3ef3642db7e8338a08d0037d578879350ff8eae)]:
+  - @ballast-js/config@0.10.0
+  - @ballast-js/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes
