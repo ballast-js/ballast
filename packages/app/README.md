@@ -36,6 +36,24 @@ Every part is optional, and an app only needs the Ballast packages for the parts
 
 What stays in the app: the bucket, domains, and anything specific to it, passed as `links`, `environment`, `copyFiles`, `web.args` and each function's `function` extras.
 
+## Type-checking `sst.config.ts`
+
+Much of what an app tells Ballast is in `sst.config.ts`, so have your type-check cover it: an upgrade that changes or removes an option of `appInfra` then fails `tsc`, rather than the deploy.
+
+1. Add `sst.config.ts` to `include` in the app's `tsconfig.json`, and take it out of `exclude` if it's there. It can share the app's own `tsconfig.json`.
+2. Run `sst install` before `tsc`. It generates SST's types in `.sst/platform`, which `sst.config.ts` refers to:
+
+   ```sh
+   yarn sst install --stage ci
+   yarn tsc
+   ```
+
+   It needs no cloud credentials. Do this in CI, and locally after a fresh clone or a change to the `sst` version or a provider's.
+
+`tsc` also checks the parts of SST that `sst.config.ts` imports, which are TypeScript source. A provider version newer than the one your `sst` release ships with can make those fail: SST 4.17.2 ships `@pulumi/cloudflare` 6.15.0, and doesn't type-check against 6.18.0. If you see errors under `.sst/platform`, compare the versions in your `providers` with the ones SST ships.
+
+The types don't catch everything. A value in `values` isn't checked against its setting's schema (a string outside a `z.enum` gets through), and nothing checks the variables you set by hand in a [container](#running-in-a-container).
+
 ## Running in a container
 
 The same Ballast config can also run as plain Node processes, on any host that runs containers. An app then has:
