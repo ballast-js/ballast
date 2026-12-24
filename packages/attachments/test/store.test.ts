@@ -1,3 +1,4 @@
+import type { S3Client } from "@aws-sdk/client-s3";
 import { describe, expect, it, vi } from "vitest";
 
 const getSignedUrl = vi.hoisted(() => vi.fn<(client: unknown, command: { input: unknown }, options: unknown) => Promise<string>>());
@@ -55,5 +56,66 @@ describe("s3Store.presignUpload", () => {
     const [, command, options] = getSignedUrl.mock.calls.at(-1)!;
     expect(command.input).toMatchObject({ ContentDisposition: contentDisposition, ACL: "public-read" });
     expect(options).toMatchObject({ signableHeaders: new Set(["content-type", "content-disposition"]) });
+  });
+});
+
+describe("s3Store URLs", () => {
+  it("are the bucket's own on AWS", () => {
+    const store = s3Store({ bucket: "files", region: "us-east-1" });
+    expect(store.url("uploads/a.pdf")).toBe("https://files.s3.us-east-1.amazonaws.com/uploads/a.pdf");
+    expect(store.keyFromUrl("https://files.s3.us-east-1.amazonaws.com/uploads/a.pdf")).toBe("uploads/a.pdf");
+  });
+
+  it.each(["https://cdn.example.com/media", "https://cdn.example.com/media/"])(
+    "are under the public base URL %s when there is one",
+    (publicBaseUrl) => {
+      const store = s3Store({ bucket: "files", region: "us-east-1", publicBaseUrl });
+      expect(store.url("uploads/a.pdf")).toBe("https://cdn.example.com/media/uploads/a.pdf");
+      expect(store.keyFromUrl("https://cdn.example.com/media/uploads/a.pdf")).toBe("uploads/a.pdf");
+      expect(store.keyFromUrl("https://files.s3.us-east-1.amazonaws.com/uploads/a.pdf")).toBeNull();
+      expect(store.keyFromUrl("https://cdn.example.com/mediauploads/a.pdf")).toBeNull();
+    },
+  );
+
+  it("need a public base URL with an endpoint", () => {
+    const options = { bucket: "files", region: "auto", endpoint: "https://s3.example.com" };
+    expect(() => s3Store(options as Parameters<typeof s3Store>[0])).toThrow("publicBaseUrl");
+  });
+});
+
+describe("s3Store on another service", () => {
+  const options = {
+    bucket: "files",
+    region: "auto",
+    endpoint: "https://s3.example.com",
+    publicBaseUrl: "https://files.example.com",
+  };
+  const file = { key: "uploads/a.pdf", contentType: "application/pdf", byteSize: 10 };
+
+  it.each([
+    [true, "s3.example.com", "/files"],
+    [false, "files.s3.example.com", ""],
+  ])("presigns uploads to its endpoint, with path style %s", async (forcePathStyle, hostname, path) => {
+    getSignedUrl.mockResolvedValue("https://signed.example/put");
+    await s3Store({ ...options, forcePathStyle }).presignUpload(file);
+
+    const [client] = getSignedUrl.mock.calls.at(-1)! as unknown as [S3Client];
+    const { url } = client.config.endpointProvider({
+      Bucket: "files",
+      Region: "auto",
+      Endpoint: "https://s3.example.com",
+      ForcePathStyle: forcePathStyle,
+    });
+    expect(url.hostname).toBe(hostname);
+    expect(url.pathname.replace(/\/$/, "")).toBe(path);
+    expect(await client.config.forcePathStyle).toBe(forcePathStyle);
+    expect((await client.config.endpoint!()).hostname).toBe("s3.example.com");
+  });
+
+  it("refuses a publicRead upload when it has no ACLs, and takes any other", async () => {
+    getSignedUrl.mockResolvedValue("https://signed.example/put");
+    const store = s3Store({ ...options, acls: false });
+    await expect(store.presignUpload({ ...file, publicRead: true })).rejects.toThrow("no ACLs");
+    await expect(store.presignUpload(file)).resolves.toMatchObject({ url: "https://signed.example/put" });
   });
 });
