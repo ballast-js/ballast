@@ -1,5 +1,5 @@
 /** `loadEnv` for a React Router app that prerenders pages */
-import { loadEnv as loadRuntimeEnv } from "./env.js";
+import { loadEnv as loadRuntimeEnv, type LoadEnvOptions, type SecretsAdapter } from "./env.js";
 import type { Env, Manifest } from "./index.js";
 
 const STAND_IN = "not-given-to-the-build";
@@ -13,17 +13,15 @@ const STAND_IN = "not-given-to-the-build";
  */
 export function loadEnv<M extends Manifest>(
   manifest: M,
-  source: Record<string, string | undefined> = process.env,
+  { secrets, source = process.env }: LoadEnvOptions,
 ): Env<M> {
   // Set by React Router while it prerenders, and only then
-  if (source.IS_RR_BUILD_REQUEST !== "yes") return loadRuntimeEnv(manifest, source);
+  if (source.IS_RR_BUILD_REQUEST !== "yes" || !secrets) return loadRuntimeEnv(manifest, { secrets, source });
 
-  const standIns = Object.fromEntries(
-    Object.entries(manifest)
-      .filter(
-        ([name, { kind, schema }]) => kind === "secret" && !source[name] && !schema.safeParse(undefined).success,
-      )
-      .map(([name]) => [name, STAND_IN]),
-  );
-  return loadRuntimeEnv(manifest, { ...source, ...standIns });
+  const withStandIns: SecretsAdapter = {
+    ...secrets,
+    read: (name, from) =>
+      secrets.read(name, from) || (manifest[name]?.schema.safeParse(undefined).success ? undefined : STAND_IN),
+  };
+  return loadRuntimeEnv(manifest, { secrets: withStandIns, source });
 }

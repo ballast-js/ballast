@@ -63,8 +63,6 @@ If you're not deploying to AWS with SST, Ballast probably isn't a good fit yet. 
 
 Most of these also work as plain libraries, without `@ballast-js/app` or a Ballast config. That can be a good way to start in an existing app: pick one package, and add the rest if they turn out to be useful.
 
-One exception for now: `loadEnv` in `@ballast-js/config` needs `sst` installed, even if you don't deploy with it ([#67](https://github.com/ballast-js/ballast/issues/67)).
-
 ## Getting started
 
 There isn't a starter template yet, so for now you'll need an existing React Router app that deploys with SST.

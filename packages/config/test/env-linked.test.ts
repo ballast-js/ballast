@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { loadEnv } from "../src/env";
 import { defineConfig, secret, variable } from "../src/index";
+import { sstSecrets } from "../src/sst-secrets";
 
 vi.mock("sst", () => ({
   Resource: {
@@ -10,7 +11,7 @@ vi.mock("sst", () => ({
   },
 }));
 
-describe("loadEnv with links", () => {
+describe("loadEnv with sstSecrets and links", () => {
   test("prefers a linked secret, but never a link for another kind or an empty placeholder", () => {
     const manifest = defineConfig({
       LINKED: secret(),
@@ -20,6 +21,6 @@ describe("loadEnv with links", () => {
     });
     const source = { LINKED: "from-env", LOCAL: "from-env", PLAIN: "from-env" };
 
-    expect(loadEnv(manifest, source)).toEqual({ ...source, LINKED: "from-link" });
+    expect(loadEnv(manifest, { secrets: sstSecrets, source })).toEqual({ ...source, LINKED: "from-link" });
   });
 });
