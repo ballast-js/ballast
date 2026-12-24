@@ -1,5 +1,13 @@
 # @ballast-js/attachments
 
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ballast-js/core@0.10.1
+  - @ballast-js/database@0.10.1
+
 ## 0.10.0
 
 ### Minor Changes
