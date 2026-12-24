@@ -90,6 +90,7 @@ What you provide, which `appInfra` would otherwise create:
 - **The queue**, if the app has jobs: an SQS queue with a redrive policy to a dead-letter queue, its URL as `JOBS_QUEUE_URL` in the web and worker processes, and credentials that may send to and receive from it. Nothing else stops a failing job from being retried forever.
 - **The release step**: have your host run it, and stop the deploy if it fails.
 - **Time to stop**: on `SIGTERM` the worker finishes what's running. A job cut off is run again.
+- **A pool sized for one process**: [`createPool`](../database/README.md#connection-pool) defaults to `max: 3`, which suits Lambda, where each instance has its own. One web process serves every request through its pool, so pass a larger `max`, within what your database allows. A pool you make yourself also needs `allowExitOnIdle`, or its idle connections can keep the web process from exiting on `SIGTERM`.
 
 `jobs()`'s `timeoutMinutes` and `concurrency` apply to the worker as they do to Lambda, except that a job past its timeout can't be stopped: it's reported and left for the queue to give out again, while its code may carry on. `pluginOptions` and `infra` transforms don't apply. The `lambda` transforms do apply to the release and worker entries, so with `sentry()`, the SDK in its `lambda` file should be `@sentry/node` rather than `@sentry/aws-serverless`.
 
