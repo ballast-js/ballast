@@ -19,7 +19,11 @@ const sqs = process.env["SQS_TEST_ENDPOINT"];
 const DATABASE = "ballast_container_test";
 
 describe.skipIf(!postgres || !sqs)("a container build", () => {
-  const databaseUrl = Object.assign(new URL(postgres ?? "postgres://unused"), { pathname: `/${DATABASE}` }).toString();
+  const urlOf = (database: string) =>
+    Object.assign(new URL(postgres ?? "postgres://unused"), { pathname: `/${database}` }).toString();
+  const databaseUrl = urlOf(DATABASE);
+  // The database TEST_DATABASE_URL names may not exist yet
+  const adminUrl = urlOf("postgres");
   const env = {
     ...process.env,
     DATABASE_URL: databaseUrl,
@@ -40,14 +44,14 @@ describe.skipIf(!postgres || !sqs)("a container build", () => {
   }
 
   beforeAll(async () => {
-    await query(postgres!, `drop database if exists ${DATABASE} with (force)`);
-    await query(postgres!, `create database ${DATABASE}`);
+    await query(adminUrl, `drop database if exists ${DATABASE} with (force)`);
+    await query(adminUrl, `create database ${DATABASE}`);
     await buildContainer({ root });
   }, 60_000);
 
   afterAll(async () => {
     for (const generated of ["build", ".ballast"]) rmSync(path.join(root, generated), { recursive: true, force: true });
-    await query(postgres!, `drop database if exists ${DATABASE} with (force)`);
+    await query(adminUrl, `drop database if exists ${DATABASE} with (force)`);
   });
 
   it("migrates, then runs a queued job and stops when told to", async () => {
