@@ -1,6 +1,11 @@
 ---
-"@ballast-js/jobs": patch
+"@ballast-js/jobs": minor
 ---
 
-Define what a queue backend is: `JobBackend`, a `JobAdapter` that sends and a consumer that runs what was sent, which can be
-given its messages or be a `JobWorker` that fetches them. `sqsBackend` in `@ballast-js/jobs/sqs` is the SQS one.
+**Breaking:** the sending side of a queue is now called a producer, to pair with its consumer. Rename `JobAdapter` to
+`JobProducer`, `asyncAdapter`, `testAdapter` and `sqsAdapter` to `asyncProducer`, `testProducer` and `sqsProducer`,
+`SqsAdapterOptions` to `SqsProducerOptions`, and `createJobQueue`'s `adapter` option to `producer`. The `JOB_ADAPTER`
+setting keeps its name.
+
+A queue backend is now defined: `JobBackend`, a `JobProducer` and a consumer that runs what it sent, which can be given
+its messages or be a `JobWorker` that fetches them. `sqsBackend` in `@ballast-js/jobs/sqs` is the SQS one.

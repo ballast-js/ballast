@@ -1,11 +1,11 @@
-export { asyncAdapter, testAdapter } from "./adapters.js";
+export { asyncProducer, testProducer } from "./producers.js";
 
 /**
- * How `perform()` runs a job: the queue backend. An app picks one per environment, as with Rails'
- * `config.active_job.queue_adapter`. `asyncAdapter()` and `testAdapter()` are here; `sqsAdapter()` is in
- * `@ballast-js/jobs/sqs`. A queue's sender is one half of a `JobBackend`.
+ * How `perform()` runs a job: what sends it to the queue, or runs it in-process. An app picks one per environment, as with Rails'
+ * `config.active_job.queue_adapter`. `asyncProducer()` and `testProducer()` are here; `sqsProducer()` is in
+ * `@ballast-js/jobs/sqs`. A queue's producer is one half of a `JobBackend`.
  */
-export type JobAdapter = {
+export type JobProducer = {
   /**
    * Arrange for the job to run. Must not make the caller wait for the job itself. Reject if the job couldn't be
    * handed off; report failures that happen afterwards with `dispatch.reportError`.
@@ -13,7 +13,7 @@ export type JobAdapter = {
   perform: (dispatch: JobDispatch) => Promise<void>;
 };
 
-/** One call to `perform()`, as an adapter sees it. */
+/** One call to `perform()`, as a producer sees it. */
 export type JobDispatch = JobMessage & {
   delaySeconds: number | undefined;
   /** Runs the job's handler here and now, building its context first. */
@@ -23,16 +23,16 @@ export type JobDispatch = JobMessage & {
 };
 
 /**
- * A queue backend: the sender and the consumer of one kind of queue, which only work together. `sqsBackend()` from
+ * A queue backend: the producer and the consumer of one kind of queue, which only work together. `sqsBackend()` from
  * `@ballast-js/jobs/sqs` is one.
  *
  * `TConsumer` is whatever runs the jobs. A consumer that's given its messages is the function its platform calls with
  * them, as a Lambda's handler is. One that fetches them, in a long-running process, is a `JobWorker`.
  */
 export type JobBackend<TConsumer> = {
-  /** Sends jobs where the consumer will find them, holding each one back for its `delaySeconds`. */
-  adapter: JobAdapter;
-  createConsumer: JobConsumerFactory<TConsumer>;
+  /** Puts jobs where the consumer will find them, holding each one back for its `delaySeconds`. */
+  producer: JobProducer;
+  createConsumer: JobConsumer<TConsumer>;
 };
 
 /**
@@ -51,7 +51,7 @@ export type JobBackend<TConsumer> = {
  * A message is only removed from the queue once its job has succeeded, or once it's been set aside, so a consumer that
  * dies partway through leaves it to be run again.
  */
-export type JobConsumerFactory<TConsumer> = <TContext>(
+export type JobConsumer<TConsumer> = <TContext>(
   queue: JobQueue<TContext>,
 ) => TConsumer;
 
@@ -81,10 +81,10 @@ export type JobErrorInfo = {
 
 export type JobQueueOptions<TContext> = {
   /** Read on every `perform()`, so tests can swap it. */
-  adapter: () => JobAdapter | undefined;
+  producer: () => JobProducer | undefined;
   /**
    * Builds what handlers depend on (database, mail, API clients). Called once per consumer batch, and once per job
-   * an adapter runs in-process. Memoize inside it if building is expensive.
+   * a producer runs in-process. Memoize inside it if building is expensive.
    */
   context: () => TContext | Promise<TContext>;
   /**
@@ -98,7 +98,7 @@ export type JobDefinition<TPayload, TContext> = {
   /** Unique across the queue's jobs: it's how a queued message finds its job. */
   name: string;
   handler: (payload: TPayload, ctx: TContext) => Promise<void>;
-  /** How long a queue should hold the job back. Adapters that run jobs in-process don't wait. */
+  /** How long a queue should hold the job back. Producers that run jobs in-process don't wait. */
   delaySeconds?: number;
 };
 
@@ -106,7 +106,7 @@ export type Job<TPayload, TContext> = {
   name: string;
   /** The job's logic, so tests can call it directly with their own context. */
   handler: (payload: TPayload, ctx: TContext) => Promise<void>;
-  /** The call site everywhere in the app: does whatever the adapter does. */
+  /** The call site everywhere in the app: does whatever the producer does. */
   perform: (payload: TPayload) => Promise<void>;
 };
 
@@ -137,7 +137,7 @@ export type JobQueue<TContext> = {
  * A set of background jobs. Call it once per app:
  *
  * ```ts
- * export const jobs = createJobQueue({ adapter: () => adapter, context });
+ * export const jobs = createJobQueue({ producer: () => producer, context });
  * export const { defineJob } = jobs;
  * ```
  */
@@ -187,11 +187,11 @@ export function createJobQueue<TContext>(
     registry.set(name, (payload, ctx) => handler(payload as TPayload, ctx));
 
     async function perform(payload: TPayload) {
-      const adapter = options.adapter();
-      if (!adapter) {
-        throw new Error(`No job adapter is configured; can't perform "${name}"`);
+      const producer = options.producer();
+      if (!producer) {
+        throw new Error(`No job producer is configured; can't perform "${name}"`);
       }
-      await adapter.perform({
+      await producer.perform({
         jobName: name,
         payload,
         delaySeconds,

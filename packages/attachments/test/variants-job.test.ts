@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { createJobQueue, type JobAdapter } from "@ballast-js/jobs";
+import { createJobQueue, type JobProducer } from "@ballast-js/jobs";
 import { createWorkClaims } from "@ballast-js/jobs/claims";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineAttachments } from "../src/index.js";
@@ -17,9 +17,9 @@ const definitions = defineAttachments({
 const store = memoryStore();
 
 const claims = createWorkClaims({ db, table: tables.workClaims });
-const performed = vi.fn<JobAdapter["perform"]>(async () => {});
-const adapter: JobAdapter = { perform: performed };
-const queue = createJobQueue({ adapter: () => adapter, context: () => ({}) });
+const performed = vi.fn<JobProducer["perform"]>(async () => {});
+const producer: JobProducer = { perform: performed };
+const queue = createJobQueue({ producer: () => producer, context: () => ({}) });
 const files = createAttachments<string>({ db, tables, definitions, store, variants: { queue, claims } });
 
 beforeEach(async () => {

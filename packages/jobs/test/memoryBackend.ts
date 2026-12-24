@@ -1,4 +1,4 @@
-import type { JobBackend, JobConsumerFactory, JobMessage, JobWorker } from "../src/index.js";
+import type { JobBackend, JobConsumer, JobMessage, JobWorker } from "../src/index.js";
 
 type Message = { body: string; availableAt: number; attempts: number };
 
@@ -41,7 +41,7 @@ export function memoryBackend({ batchSize = 10, maxAttempts = 3 }: MemoryBackend
     idle.delete(resume);
   }
 
-  const createConsumer: JobConsumerFactory<JobWorker> = (queue) => {
+  const createConsumer: JobConsumer<JobWorker> = (queue) => {
     queue.assertUniqueNames();
     let stopping = false;
     let running: Promise<void> | undefined;
@@ -85,7 +85,7 @@ export function memoryBackend({ batchSize = 10, maxAttempts = 3 }: MemoryBackend
   };
 
   return {
-    adapter: {
+    producer: {
       async perform({ jobName, payload, delaySeconds = 0 }) {
         const message: JobMessage = { jobName, payload };
         waiting.push({ body: JSON.stringify(message), availableAt: Date.now() + delaySeconds * 1000, attempts: 0 });
@@ -93,7 +93,7 @@ export function memoryBackend({ batchSize = 10, maxAttempts = 3 }: MemoryBackend
       },
     },
     createConsumer,
-    /** Puts a raw message on the queue, as something other than the sender might. */
+    /** Puts a raw message on the queue, as something other than the producer might. */
     push(body: string) {
       waiting.push({ body, availableAt: Date.now(), attempts: 0 });
       wake();

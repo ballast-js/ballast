@@ -1,5 +1,5 @@
 /**
- * The SST infrastructure for background work: `jobsQueueInfra` for jobs sent by `sqsAdapter` (the queue, its dead-letter
+ * The SST infrastructure for background work: `jobsQueueInfra` for jobs sent by `sqsProducer` (the queue, its dead-letter
  * queue and alarm, and the consumer subscription) and `sweepsInfra` for scheduled sweeps.
  *
  * Published as TypeScript source, not compiled: `sst` and `aws` are globals that SST generates inside each app, so only

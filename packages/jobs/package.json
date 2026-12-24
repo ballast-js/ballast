@@ -1,7 +1,7 @@
 {
   "name": "@ballast-js/jobs",
   "version": "0.9.0",
-  "description": "Background work for Ballast apps: defineJob with pluggable queue adapters, scheduled sweeps, work claims, and their SST infrastructure.",
+  "description": "Background work for Ballast apps: defineJob with pluggable queue backends, scheduled sweeps, work claims, and their SST infrastructure.",
   "type": "module",
   "license": "MIT",
   "repository": {

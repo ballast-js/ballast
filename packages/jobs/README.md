@@ -1,31 +1,31 @@
 # @ballast-js/jobs
 
-Background work: `defineJob` with pluggable queue adapters and an SQS consumer Lambda, and scheduled sweeps.
+Background work: `defineJob` with pluggable queue backends and an SQS consumer Lambda, and scheduled sweeps.
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/jobs` | `createJobQueue`, `asyncAdapter`, `testAdapter`, and the `JobAdapter` and `JobBackend` interfaces |
+| `@ballast-js/jobs` | `createJobQueue`, `asyncProducer`, `testProducer`, and the `JobProducer` and `JobBackend` interfaces |
 | `@ballast-js/jobs/sweeps` | `createDefineSweep` and the `SweepSchedules` type |
 | `@ballast-js/jobs/sst` | For `sst.config.ts`: `jobsQueueInfra` (queue, dead-letter queue, alarm, consumer) and `sweepsInfra` |
-| `@ballast-js/jobs/sqs` | `sqsAdapter`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
+| `@ballast-js/jobs/sqs` | `sqsProducer`, `createSqsConsumer` and `sqsBackend`. Needs `@aws-sdk/client-sqs` and `@aws-lambda-powertools/batch` |
 
 ## Set up the queue
 
 ```ts
 // app/jobs/queue.ts
-import { asyncAdapter, createJobQueue, testAdapter } from "@ballast-js/jobs";
-import { sqsAdapter } from "@ballast-js/jobs/sqs";
+import { asyncProducer, createJobQueue, testProducer } from "@ballast-js/jobs";
+import { sqsProducer } from "@ballast-js/jobs/sqs";
 
 export type JobContext = { db: Db; mailTransport: Mailer };
 
-const adapters = {
-  async: asyncAdapter(), // local development
-  test: testAdapter(),
-  sqs: sqsAdapter({ queueUrl: () => env.JOBS_QUEUE_URL }), // deployed
+const producers = {
+  async: asyncProducer(), // local development
+  test: testProducer(),
+  sqs: sqsProducer({ queueUrl: () => env.JOBS_QUEUE_URL }), // deployed
 };
 
 export const jobs = createJobQueue<JobContext>({
-  adapter: () => adapters[env.JOB_ADAPTER],
+  producer: () => producers[env.JOB_ADAPTER],
   context: () => ({ db, mailTransport }),
   onError: (error, { jobName }) => Sentry.captureException(error, { tags: { job: jobName } }),
 });
@@ -106,16 +106,16 @@ the handler's job.
 
 ## Writing a backend
 
-A backend is a sender and a consumer that go together: a `JobBackend` has an `adapter` and a `createConsumer(queue)`.
-`sqsBackend({ queueUrl })` is the SQS one, whose halves are also exported alone, as `sqsAdapter` and
+A backend is a producer and a consumer that go together: a `JobBackend` has a `producer` and a `createConsumer(queue)`.
+`sqsBackend({ queueUrl })` is the SQS one, whose halves are also exported alone, as `sqsProducer` and
 `createSqsConsumer`.
 
-### The sender
+### The producer
 
-A `JobAdapter` is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
+A `JobProducer` is an object with `perform(dispatch)`. The dispatch holds `jobName`, `payload` and `delaySeconds` for
 sending to a queue, `run()` for running the job in-process, and `reportError()` for failures after `perform` has
-returned. A sender for a queue sends `jobName` and `payload` as JSON, holds the message back for `delaySeconds`, and
-rejects if it couldn't send. An adapter that only runs jobs in-process, as `asyncAdapter()` does, needs no consumer.
+returned. A producer for a queue sends `jobName` and `payload` as JSON, holds the message back for `delaySeconds`, and
+rejects if it couldn't send. A producer that only runs jobs in-process, as `asyncProducer()` does, needs no consumer.
 
 ### The consumer
 

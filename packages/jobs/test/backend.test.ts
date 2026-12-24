@@ -6,7 +6,7 @@ function setup(options?: MemoryBackendOptions) {
   const backend = memoryBackend(options);
   const onError = vi.fn<NonNullable<JobQueueOptions<object>["onError"]>>();
   const context = vi.fn<() => object>(() => ({}));
-  const queue = createJobQueue({ adapter: () => backend.adapter, context, onError });
+  const queue = createJobQueue({ producer: () => backend.producer, context, onError });
   return { backend, queue, onError, context };
 }
 

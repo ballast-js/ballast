@@ -113,7 +113,7 @@ export function describeWorkTrackerContract<T>(
 }
 
 /**
- * Makes `job.perform()` run the job's handler immediately and wait for it, as the async adapter does but awaitable: for
+ * Makes `job.perform()` run the job's handler immediately and wait for it, as the async producer does but awaitable: for
  * testing code that queues a job, and asserting on what the job then did. Returns the spy.
  */
 export function runJobInline<TPayload, TContext>(job: Job<TPayload, TContext>, context: () => TContext | Promise<TContext>) {
