@@ -1,5 +1,13 @@
 # @ballast-js/jobs
 
+## 0.10.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ballast-js/config@0.10.3
+  - @ballast-js/core@0.10.3
+
 ## 0.10.2
 
 ### Patch Changes
