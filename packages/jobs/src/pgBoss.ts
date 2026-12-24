@@ -6,8 +6,8 @@
 import { secret } from "@ballast-js/config";
 import { envSecrets, loadEnv } from "@ballast-js/config/env";
 import { Pool, type PoolConfig } from "pg";
-import { fromDrizzle, PgBoss, type Clock, type ConstructorOptions, type Db } from "pg-boss";
-import type { JobBackend, JobDispatch, JobMessage, JobProducer, JobQueue, JobWorker } from "./index.js";
+import { fromDrizzle, PgBoss, type Clock, type ConstructorOptions, type Db, type DrizzleTransactionLike } from "pg-boss";
+import type { JobBackend, JobDispatch, JobMessage, JobProducer, JobQueue, JobTransaction, JobWorker } from "./index.js";
 
 const QUEUE = "ballast_jobs";
 /** Where a job goes once it has used up its attempts */
@@ -37,6 +37,11 @@ export type PgBossOptions = {
   /** The settings for the pool, from the database's URL, for TLS settings and the like */
   poolConfig?: (connectionString: string) => PoolConfig;
 };
+
+/** A Drizzle transaction on Postgres, which can run a statement, as SQLite's can't */
+function canExecute(transaction: JobTransaction): transaction is JobTransaction & DrizzleTransactionLike {
+  return typeof transaction.execute === "function";
+}
 
 /** A pg-boss on a pool of our own, so that `poolConfig` applies and idle connections don't hold the process open */
 function pgBossClient({ connectionString, poolConfig }: PgBossOptions, max: number, options: ConstructorOptions) {
@@ -113,6 +118,7 @@ export function pgBossProducer(options: PgBossOptions = {}): JobProducer {
   return {
     perform: (dispatch) => send(dispatch),
     async performInTransaction(dispatch, transaction) {
+      if (!canExecute(transaction)) throw new Error("The pg-boss queue needs a transaction on its Postgres database");
       // Only here, so that drizzle-orm is needed only by an app that queues in a transaction, which has it
       const { sql } = await import("drizzle-orm");
       await send(dispatch, fromDrizzle(transaction, sql));

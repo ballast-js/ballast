@@ -22,9 +22,10 @@ export type JobProducer = {
 
 /** A Drizzle transaction, as far as queuing in one is concerned */
 export type JobTransaction = {
-  // A method, so that Drizzle's narrower parameter is accepted. What it resolves to depends on the driver.
-  execute(query: unknown): Promise<any>;
   rollback(): never;
+  // Postgres's alone, which a queue in the database sends through. A method, so that Drizzle's narrower parameter is
+  // accepted. What it resolves to depends on the driver.
+  execute?(query: unknown): Promise<any>;
 };
 
 /** What `queueAfterCommit` queues a job with */
