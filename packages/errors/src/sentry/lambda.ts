@@ -12,7 +12,7 @@ export type SentryLambdaOptions = {
   errors: ErrorReporter;
 };
 
-/** The `sentry()` plugin's transforms for the Lambda handlers `appInfra` generates */
+/** The `sentry()` plugin's transforms for the Lambda handlers `sstAppInfra` generates */
 const sentryLambdaPlugin: LambdaPluginFactory<SentryLambdaOptions> = ({
   sdk,
   init,

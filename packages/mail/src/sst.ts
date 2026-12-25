@@ -1,7 +1,7 @@
-import type { InfraPluginFactory } from "@ballast-js/core/plugin";
+import type { SstInfraPluginFactory } from "@ballast-js/core/plugin";
 
-/** The `mail()` plugin's transforms for `appInfra` */
-const mailInfraPlugin: InfraPluginFactory = () => ({
+/** The `sesMail()` plugin's transforms for `sstAppInfra` */
+const mailInfraPlugin: SstInfraPluginFactory = () => ({
   permissions: [
     (permissions) => [
       ...permissions,

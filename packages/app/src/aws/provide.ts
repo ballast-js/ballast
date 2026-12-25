@@ -1,14 +1,14 @@
-/** How SST on AWS provides what plugins need. `appInfra` calls what's returned here at the point it says. */
+/** How SST on AWS provides what plugins need. `sstAppInfra` calls what's returned here at the point it says. */
 import type { HandlerSource, Need } from "@ballast-js/core/needs";
-import type { InfraInstallContext, InfraPermission } from "@ballast-js/core/sst";
+import type { SstInfraInstallContext, SstInfraPermission } from "@ballast-js/core/sst";
 
-import { jobsQueueInfra, sweepsInfra, type JobsQueueInfraOptions, type SweepsInfraOptions } from "./jobsInfra.js";
-import { databaseMigratorInfra, type DatabaseMigratorArgs, type DatabaseMigratorInfraOptions } from "./migrator.js";
+import { sstSqsQueueInfra, sstSweepsInfra, type SstSqsQueueInfraOptions, type SstSweepsInfraOptions } from "./jobsInfra.js";
+import { sstMigratorInfra, type SstMigratorArgs, type SstMigratorInfraOptions } from "./migrator.js";
 
 /** What a need's infrastructure is given to create whatever runs app code */
 export type ProvidingApp = {
   /** The args every function gets (environment, links, permissions and so on), with `extras` added */
-  functionArgs: (role: InfraInstallContext["role"], extras?: object) => object;
+  functionArgs: (role: SstInfraInstallContext["role"], extras?: object) => object;
   /** What whatever runs app code has to wait for. Empty in `prepare`, which is where it comes from. */
   dependsOn: unknown[];
   /** Every plugin's `jobModules`, for the queue's consumer to import */
@@ -21,7 +21,7 @@ export type Provided = {
   /** Values for the app's settings */
   settings?: Record<string, $util.Input<string>>;
   /** Added to every function's permissions */
-  permissions?: InfraPermission<$util.Input<string>>[];
+  permissions?: SstInfraPermission<$util.Input<string>>[];
   /** It creates a function that runs the app's background jobs */
   runsJobs?: boolean;
   /**
@@ -54,12 +54,12 @@ export function provide(
     case "releaseTask":
       return {
         prepare: ({ functionArgs, handler }) => {
-          const migrator = databaseMigratorInfra(
+          const migrator = sstMigratorInfra(
             {
               handler: handler(need.handlerFile, need.lambda),
-              ...(functionArgs("migrator", deploy?.function) as Omit<DatabaseMigratorArgs, "handler">),
+              ...(functionArgs("migrator", deploy?.function) as Omit<SstMigratorArgs, "handler">),
             },
-            { name: need.name, migrationsFolder: need.directory, opts: opts as DatabaseMigratorInfraOptions["opts"] },
+            { name: need.name, migrationsFolder: need.directory, opts: opts as SstMigratorInfraOptions["opts"] },
           );
           return { waitFor: [migrator.invocation], created: migrator };
         },
@@ -69,16 +69,16 @@ export function provide(
       const { lambda, urlSetting } = need;
       if (!lambda || !urlSetting) {
         throw new Error(
-          `${plugin}()'s queue only runs in a container, as Lambda can't run a worker: use jobs() to deploy with SST`,
+          `The ${plugin} plugin's queue only runs in a container, as Lambda can't run a worker: use sqsJobs() to deploy with SST`,
         );
       }
       // Changing the default would replace every deployed queue
-      const jobs = jobsQueueInfra(deploy?.name ?? "Jobs", {
+      const jobs = sstSqsQueueInfra(deploy?.name ?? "Jobs", {
         consumerTimeoutMinutes: need.timeoutMinutes,
         batchSize: need.concurrency,
         maximumConcurrency: deploy?.maximumConsumers,
-        alarmTopicArn: deploy?.alarmTopicArn as JobsQueueInfraOptions["alarmTopicArn"],
-        opts: opts as JobsQueueInfraOptions["opts"],
+        alarmTopicArn: deploy?.alarmTopicArn as SstSqsQueueInfraOptions["alarmTopicArn"],
+        opts: opts as SstSqsQueueInfraOptions["opts"],
       });
       return {
         settings: { [urlSetting]: jobs.queue.url },
@@ -108,7 +108,7 @@ export function provide(
         maxLambdas: Object.keys(need.schedules).length,
         create: ({ functionArgs, dependsOn, handler }) => {
           const directory = need.handlerDir.replace(/^\.\//, "");
-          return sweepsInfra(need.schedules, {
+          return sstSweepsInfra(need.schedules, {
             handlerDir: need.handlerDir,
             // Each file is wrapped in a generated one, so that plugins' `lambda` transforms apply to it
             handler: (name) =>
@@ -116,8 +116,8 @@ export function provide(
                 imports: [{ names: "{ handler as sweep }", from: `./${directory}/${name}` }],
                 expression: "sweep",
               }),
-            function: functionArgs("sweep", deploy?.function) as SweepsInfraOptions["function"],
-            opts: { ...(opts as object), dependsOn } as SweepsInfraOptions["opts"],
+            function: functionArgs("sweep", deploy?.function) as SstSweepsInfraOptions["function"],
+            opts: { ...(opts as object), dependsOn } as SstSweepsInfraOptions["opts"],
           });
         },
       };
@@ -125,7 +125,7 @@ export function provide(
     default: {
       // A plugin from another version, perhaps, as SST doesn't type-check the config
       const { kind } = need as { kind: string };
-      throw new Error(`${plugin}() needs "${kind}", which appInfra can't provide`);
+      throw new Error(`The ${plugin} plugin needs "${kind}", which sstAppInfra can't provide`);
     }
   }
 }

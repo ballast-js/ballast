@@ -105,7 +105,7 @@ export function containerSources(root: string, plugins: readonly BallastPlugin[]
   const jobModules = plugins.flatMap((plugin) => plugin.jobModules ?? []);
   if (jobModules.length > 0 && queues.length === 0) {
     const names = plugins.filter((plugin) => plugin.jobModules?.length).map((plugin) => `${plugin.name}()`);
-    throw new Error(`${names.join(" and ")} defines background jobs: list the jobs() plugin in ballast.config.ts`);
+    throw new Error(`${names.join(" and ")} defines background jobs: list the sqsJobs() plugin in ballast.config.ts`);
   }
 
   const sources: { release?: string; worker?: string } = {};

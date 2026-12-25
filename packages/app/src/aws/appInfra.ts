@@ -6,10 +6,10 @@
  * app, so only the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
  *
  * ```ts
- * const { appInfra } = await import("@ballast-js/app/sst");
+ * const { sstAppInfra } = await import("@ballast-js/app/sst");
  * const { manifest } = await import("./app/config/manifest");
  *
- * const app = await appInfra({
+ * const app = await sstAppInfra({
  *   manifest,
  *   values: { SENTRY_DSN: "..." },
  *   web: { name: "MyApp", args: { domain: ... } },
@@ -30,7 +30,7 @@
  *   that scanners don't reach the web function. `web.blockDotPaths: false` turns it off.
  * - **You're told when the web function has no concurrency limit**, as a burst of requests can then use up a
  *   database's connections. `web.concurrency` sets one, or says that none is meant.
- * - **What each package needs**: they come from plugins, such as `pgDatabase()`, which creates the migrator, `jobs()`,
+ * - **What each package needs**: they come from plugins, such as `pgDatabase()`, which creates the migrator, `sqsJobs()`,
  *   which creates a queue and its consumer, and `sweeps()`. What depends on the stage goes in `pluginOptions`.
  *
  * `transforms` adjust the environment, permissions, installed packages and functions' args. An app with a
@@ -38,7 +38,7 @@
  *
  * ```ts
  * const { default: config } = await import("./ballast.config");
- * const app = await appInfra({ config, ... });
+ * const app = await sstAppInfra({ config, ... });
  * ```
  *
  * To report to Sentry, list `sentry()` from `@ballast-js/errors/sentry/plugin` in the config.
@@ -47,16 +47,16 @@
  * `sst.config.ts`: adopting it replaces nothing.
  */
 import type { Manifest } from "@ballast-js/config";
-import type { DeployValues } from "@ballast-js/config/sst";
+import type { SstDeployValues } from "@ballast-js/config/sst";
 import type {
   BallastConfig,
   BallastPlugin,
   PluginDeployOptions,
 } from "@ballast-js/core/plugin";
 import type {
-  AppInfraTransforms,
-  InfraFunctionArgs,
-  InfraInstallContext,
+  SstAppInfraTransforms,
+  SstInfraFunctionArgs,
+  SstInfraInstallContext,
 } from "@ballast-js/core/sst";
 import type { HandlerSource, NativePackageNeed } from "@ballast-js/core/needs";
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
@@ -167,12 +167,12 @@ type ManifestSource<
       pluginOptions?: never;
     };
 
-export type AppInfraOptions<
+export type SstAppInfraOptions<
   M extends Manifest,
   Plugins extends readonly BallastPlugin[] = readonly BallastPlugin[],
 > = ManifestSource<M, Plugins> & {
   /** Values for the manifest's settings. Plugins fill in their own. A secret given one isn't read from `sst secret set`. */
-  values: DeployValues<M>;
+  values: SstDeployValues<M>;
   /** Added to every function's environment, after the manifest's: things that aren't settings, such as `NODE_EXTRA_CA_CERTS`. */
   environment?: Record<string, $util.Input<string>>;
   /** Resources every function is given access to (a bucket, say). Secrets are linked as described above, and need not be listed. */
@@ -210,7 +210,7 @@ export type AppInfraOptions<
     /** Last word on the server function's args, after everything here has been applied */
     transformServer?: (args: FunctionArgs) => void;
   };
-  transforms?: AppInfraTransforms<$util.Input<string>>;
+  transforms?: SstAppInfraTransforms<$util.Input<string>>;
 };
 
 /** `extras` on top of `base`, in order: what's a list or a record is added to, anything else replaces. */
@@ -244,25 +244,25 @@ function withExtras<
   }, base);
 }
 
-export async function appInfra<
+export async function sstAppInfra<
   M extends Manifest,
   const Plugins extends readonly BallastPlugin[] = readonly BallastPlugin[],
->(options: AppInfraOptions<M, Plugins>) {
+>(options: SstAppInfraOptions<M, Plugins>) {
   const { values, links = [], copyFiles = [], opts } = options;
   // Checked here too, as SST doesn't type-check `sst.config.ts`
   if (!options.config === !options.manifest) {
-    throw new Error("appInfra takes either the Ballast config or a manifest");
+    throw new Error("sstAppInfra takes either the Ballast config or a manifest");
   }
   // Without this, an app that still passes one of these would deploy without what it asked for
   if ("migrator" in options && (options as Record<string, unknown>)["migrator"]) {
     throw new Error(
-      "appInfra no longer takes `migrator`: pass `migrator` to the pgDatabase() plugin in ballast.config.ts, and appInfra the config",
+      "sstAppInfra no longer takes `migrator`: pass `migrator` to the pgDatabase() plugin in ballast.config.ts, and sstAppInfra the config",
     );
   }
-  for (const name of ["mail", "images", "jobs", "sweeps"] as const) {
+  for (const [name, factory] of [["mail", "sesMail"], ["images", "images"], ["jobs", "sqsJobs"], ["sweeps", "sweeps"]] as const) {
     if (name in options && (options as Record<string, unknown>)[name]) {
       throw new Error(
-        `appInfra no longer takes \`${name}\`: list the ${name}() plugin in ballast.config.ts and pass appInfra the config`,
+        `sstAppInfra no longer takes \`${name}\`: list the ${factory}() plugin in ballast.config.ts and pass sstAppInfra the config`,
       );
     }
   }
@@ -279,12 +279,12 @@ export async function appInfra<
   const pluginTransforms = options.config
     ? await loadInfraTransforms($cli.paths.root, plugins)
     : [];
-  const transforms = joinTransforms<AppInfraTransforms<$util.Input<string>>>([
+  const transforms = joinTransforms<SstAppInfraTransforms<$util.Input<string>>>([
     // What a plugin's module gives can't be checked here, only trusted
-    ...(pluginTransforms as AppInfraTransforms<$util.Input<string>>[]),
+    ...(pluginTransforms as SstAppInfraTransforms<$util.Input<string>>[]),
     options.transforms ?? {},
   ]);
-  const { configInfra } = await import("@ballast-js/config/sst");
+  const { sstConfigInfra } = await import("@ballast-js/config/sst");
 
   // What plugins need comes first: what's created for it can be one of the app's settings, such as a queue's URL
   const resources: (Provided & { name: string })[] = [];
@@ -299,7 +299,7 @@ export async function appInfra<
       if (need.kind === "lock") continue;
       // Each is returned under its plugin's name
       if (resources.some((resource) => resource.name === plugin.name)) {
-        throw new Error(`${plugin.name}() needs more than one piece of infrastructure, which appInfra can't provide yet`);
+        throw new Error(`The ${plugin.name} plugin needs more than one piece of infrastructure, which sstAppInfra can't provide yet`);
       }
       const deploy = pluginOptions[plugin.name] as Parameters<typeof provide>[2];
       resources.push({ name: plugin.name, ...provide(plugin.name, need, deploy, opts) });
@@ -314,7 +314,7 @@ export async function appInfra<
 
   // The app's own declaration of a setting wins over a plugin's
   const settings = Object.assign({}, ...plugins.map((plugin) => plugin.settings), manifest) as M;
-  const config = configInfra(settings, {
+  const config = sstConfigInfra(settings, {
     ...Object.assign({}, ...resources.map((resource) => resource.settings)),
     ...values,
   });
@@ -336,8 +336,8 @@ export async function appInfra<
     transforms.permissions,
   );
 
-  const installFor = (role: InfraInstallContext["role"]) =>
-    applyTransformList<string[], [InfraInstallContext]>(
+  const installFor = (role: SstInfraInstallContext["role"]) =>
+    applyTransformList<string[], [SstInfraInstallContext]>(
       // Jobs run in the queue's consumer, or without one in the web function
       role === (hasQueue ? "jobsConsumer" : "web") ? nativePackages.map((need) => need.package) : [],
       transforms.install,
@@ -346,7 +346,7 @@ export async function appInfra<
 
   // What every function that runs app code is given
   const shared = (
-    role: InfraInstallContext["role"],
+    role: SstInfraInstallContext["role"],
     ...extras: (FunctionExtras | undefined)[]
   ) => {
     const install = installFor(role);
@@ -364,22 +364,22 @@ export async function appInfra<
       runtime: "nodejs22.x" as const,
       permissions,
     };
-    const fn: typeof base & InfraFunctionArgs = base;
+    const fn: typeof base & SstInfraFunctionArgs = base;
     return {
       ...fn,
-      ...applyTransformList<InfraFunctionArgs>(fn, transforms.function),
+      ...applyTransformList<SstInfraFunctionArgs>(fn, transforms.function),
     };
   };
 
   const jobModules = plugins.flatMap((plugin) => plugin.jobModules ?? []);
   // Without a consumer, the jobs they define would never run
   if (jobModules.length > 0 && !hasQueue) {
-    const names = plugins.filter((plugin) => plugin.jobModules?.length).map((plugin) => `${plugin.name}()`);
-    throw new Error(`${names.join(", ")} defines background jobs: list the jobs() plugin in ballast.config.ts`);
+    const names = plugins.filter((plugin) => plugin.jobModules?.length).map((plugin) => `the ${plugin.name} plugin`);
+    throw new Error(`${names.join(", ")} defines background jobs: list the sqsJobs() plugin in ballast.config.ts`);
   }
   const generate = (name: string, source: HandlerSource) => writeHandler($cli.paths.root, name, source, plugins);
   const appWith = (dependsOn: unknown[]): ProvidingApp => ({
-    functionArgs: (role: InfraInstallContext["role"], extras?: object) =>
+    functionArgs: (role: SstInfraInstallContext["role"], extras?: object) =>
       shared(role, extras as FunctionExtras | undefined),
     dependsOn,
     jobModules,
@@ -470,7 +470,7 @@ export async function appInfra<
           if (options.web.concurrency === undefined && !args.concurrency) {
             console.warn(
               `${options.web.name} has no concurrency limit, so a burst of requests can start enough Lambdas to use up ` +
-                "your database's connections. Set web.concurrency in appInfra, or set it to false if you mean to have none.",
+                "your database's connections. Set web.concurrency in sstAppInfra, or set it to false if you mean to have none.",
             );
           }
         },

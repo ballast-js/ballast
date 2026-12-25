@@ -29,7 +29,7 @@ export type DatabaseDeployOptions = {
 
 /**
  * For `ballast.config.ts`: sets up the server build so database queries can be traced, and with `migrator`, has
- * `appInfra` create the migrator, which the web app and everything else that runs app code waits for.
+ * `sstAppInfra` create the migrator, which the web app and everything else that runs app code waits for.
  *
  * ```ts
  * pgDatabase({ migrator: { backfills: "./app/lib/backfills" } })
@@ -110,7 +110,7 @@ function releaseTask(
     name: "Migrator",
     handlerFile: "migrate",
     directory: migrationsFolder ?? "drizzle",
-    lambda: { ...task("createDeployedMigrator", "lambda"), usesErrors: true },
+    lambda: { ...task("createSstMigrator", "sst"), usesErrors: true },
     node: { ...task("createNodeMigrator", "node"), usesErrors: true },
   };
 }

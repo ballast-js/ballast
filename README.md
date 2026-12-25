@@ -14,17 +14,17 @@ An app lists the plugins it uses in `ballast.config.ts`:
 ```ts
 import { defineBallast } from "@ballast-js/app/config";
 import { pgDatabase } from "@ballast-js/database/plugin";
-import { jobs } from "@ballast-js/jobs/plugin";
-import { mail } from "@ballast-js/mail/plugin";
+import { sqsJobs } from "@ballast-js/jobs/plugin";
+import { sesMail } from "@ballast-js/mail/plugin";
 import { manifest } from "./app/config/manifest";
 
 export default defineBallast({
   manifest, // the app's settings and secrets
-  plugins: [pgDatabase({ migrator: true }), jobs({ queue: "./app/jobs" }), mail()],
+  plugins: [pgDatabase({ migrator: true }), sqsJobs({ queue: "./app/jobs" }), sesMail()],
 });
 ```
 
-A **plugin** can add to every part of an app: the browser, the server, the Vite build, the Lambda functions and the infrastructure. For example, `jobs()` creates an SQS queue with a dead-letter queue, generates the Lambda function that runs your jobs, and gives the rest of the app the queue's URL and permission to send to it. Your part is writing the jobs.
+A **plugin** can add to every part of an app: the browser, the server, the Vite build, the Lambda functions and the infrastructure. For example, `sqsJobs()` creates an SQS queue with a dead-letter queue, generates the Lambda function that runs your jobs, and gives the rest of the app the queue's URL and permission to send to it. Your part is writing the jobs.
 
 Ballast also takes care of how the pieces fit together. For example, everything that runs your code waits for the database migrations to finish, and every function gets the same settings and permissions.
 

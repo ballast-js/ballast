@@ -3,9 +3,9 @@ import { z } from "zod";
 import { defineConfig, deployed, secret } from "@ballast-js/config";
 import { images } from "@ballast-js/attachments/plugin";
 import { pgDatabase } from "@ballast-js/database/plugin";
-import { jobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
+import { sqsJobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
-import { appInfra } from "../src/aws/appInfra.js";
+import { sstAppInfra } from "../src/aws/appInfra.js";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ let subscriptions: { args: any; opts: any }[];
 
 /** An app with a `ballast.config.ts`, and one without */
 const appWithConfig = fileURLToPath(new URL("./fixtures/ballast-app", import.meta.url));
-/** Somewhere for appInfra to write generated handlers */
+/** Somewhere for sstAppInfra to write generated handlers */
 const appWithout = mkdtempSync(path.join(tmpdir(), "ballast-"));
 
 const find = (type: string, name?: string) => created.filter((c) => c.type === type && (!name || c.name === name));
@@ -65,7 +65,7 @@ const base = {
 /** The base app, with a config listing the jobs plugin */
 const withJobs = {
   ...base,
-  config: defineBallast({ manifest, plugins: [pgDatabase({ migrator: true }), jobs({ queue: "./app/jobs" })] }),
+  config: defineBallast({ manifest, plugins: [pgDatabase({ migrator: true }), sqsJobs({ queue: "./app/jobs" })] }),
 };
 
 /** The same, with a sweep too */
@@ -75,7 +75,7 @@ const withJobsAndSweeps = {
     manifest,
     plugins: [
       pgDatabase({ migrator: true }),
-      jobs({ queue: "./app/jobs" }),
+      sqsJobs({ queue: "./app/jobs" }),
       sweeps({ schedules: { cleanup: { every: "1 day" } }, handlerDir: "handlers" }),
     ],
   }),
@@ -86,10 +86,10 @@ beforeEach(() => {
   stubSst();
 });
 
-describe("appInfra", () => {
+describe("sstAppInfra", () => {
   it("makes everything that runs app code wait for the migration", async () => {
     stubSst();
-    const app = await appInfra({
+    const app = await sstAppInfra({
       ...withJobsAndSweeps,
     });
     const invocation = (app.resources["database"] as { invocation: unknown }).invocation;
@@ -101,7 +101,7 @@ describe("appInfra", () => {
   it("gives every function the same environment, links and permissions", async () => {
     stubSst();
     const bucket = { name: "bucket" };
-    await appInfra({
+    await sstAppInfra({
       ...withJobsAndSweeps,
       links: [bucket],
       permissions: [{ actions: ["s3:GetObject"], resources: ["arn:bucket"] }],
@@ -127,7 +127,7 @@ describe("appInfra", () => {
   it("links the secrets to the web function alone, except under sst dev", async () => {
     stubSst();
     const bucket = { name: "bucket" };
-    await appInfra({ ...base, links: [bucket] });
+    await sstAppInfra({ ...base, links: [bucket] });
     const web = find("React")[0]!.args;
     expect(web.link).toEqual([bucket]);
     const server: any = { link: ["existing"] };
@@ -136,7 +136,7 @@ describe("appInfra", () => {
     expect(server.link[0]).toBe("existing");
 
     stubSst({ dev: true });
-    await appInfra({ ...base, links: [bucket] });
+    await sstAppInfra({ ...base, links: [bucket] });
     expect(find("React")[0]!.args.link).toHaveLength(2);
   });
 
@@ -149,7 +149,7 @@ describe("appInfra", () => {
   it.each(["/.env", "/.git/config", "/app/.env", "/.well-known/.env", "/.well-knownx", "/.well-known"])(
     "answers 404 at CloudFront to %s",
     async (uri) => {
-      await appInfra(base);
+      await sstAppInfra(base);
       expect(viewerRequest(uri)).toMatchObject({ statusCode: 404 });
     },
   );
@@ -157,14 +157,14 @@ describe("appInfra", () => {
   it.each(["/", "/users/1", "/assets/app.min.js", "/.well-known/security.txt", "/.well-known/acme-challenge/abc"])(
     "lets %s through",
     async (uri) => {
-      await appInfra(base);
+      await sstAppInfra(base);
       expect(viewerRequest(uri)).toBeUndefined();
     },
   );
 
   it("runs the app's own edge code after blocking dot-paths", async () => {
     const viewerResponse = { injection: "response" };
-    await appInfra({
+    await sstAppInfra({
       ...base,
       web: {
         name: "Web",
@@ -182,11 +182,11 @@ describe("appInfra", () => {
 
   it("leaves the edge alone when dot-path blocking is turned off, or the site is served through a Router", async () => {
     const edge = { viewerRequest: { injection: "own" } };
-    await appInfra({ ...base, web: { name: "Web", blockDotPaths: false, args: { edge } } });
+    await sstAppInfra({ ...base, web: { name: "Web", blockDotPaths: false, args: { edge } } });
     expect(find("React")[0]!.args.edge).toBe(edge);
 
     stubSst();
-    await appInfra({ ...base, web: { name: "Web", args: { router: { instance: {} as never } } } });
+    await sstAppInfra({ ...base, web: { name: "Web", args: { router: { instance: {} as never } } } });
     expect(find("React")[0]!.args).not.toHaveProperty("edge");
   });
 
@@ -202,7 +202,7 @@ describe("appInfra", () => {
     [{ databaseConnections: 50, poolSize: 3 }, 16],
   ])("limits the web function's concurrency, given %j", async (concurrency, reserved) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await appInfra({ ...base, web: { name: "Web", concurrency } });
+    await sstAppInfra({ ...base, web: { name: "Web", concurrency } });
     expect(serverArgs().concurrency).toEqual({ reserved });
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -211,7 +211,7 @@ describe("appInfra", () => {
   it.each([0, 1.5, { databaseConnections: 2, poolSize: 3 }, { databaseConnections: 10, poolSize: 0 }])(
     "won't take a concurrency of %j, before creating anything",
     async (concurrency) => {
-      await expect(appInfra({ ...base, web: { name: "Web", concurrency } })).rejects.toThrow("web.concurrency");
+      await expect(sstAppInfra({ ...base, web: { name: "Web", concurrency } })).rejects.toThrow("web.concurrency");
       expect(created).toEqual([]);
     },
   );
@@ -220,17 +220,17 @@ describe("appInfra", () => {
     const config = defineBallast({
       manifest,
       plugins: [
-        jobs({ queue: "./app/jobs" }),
+        sqsJobs({ queue: "./app/jobs" }),
         sweeps({ schedules: { cleanup: { every: "1 day" }, prune: { every: "1 day" } }, handlerDir: "handlers" }),
       ],
     });
     const web = { name: "Web", concurrency: { databaseConnections: 60, poolSize: 3 } };
     const pluginOptions = { jobs: { maximumConsumers: 4 } };
-    await appInfra({ ...base, config, web, pluginOptions });
+    await sstAppInfra({ ...base, config, web, pluginOptions });
     expect(serverArgs().concurrency).toEqual({ reserved: 14 }); // 20, less 4 consumers and 2 sweeps
 
     await expect(
-      appInfra({
+      sstAppInfra({
         ...base,
         config,
         pluginOptions,
@@ -241,10 +241,10 @@ describe("appInfra", () => {
 
   it("won't work out a budget while nothing limits the jobs consumer, but takes a number", async () => {
     const web = { name: "Web", concurrency: { databaseConnections: 60, poolSize: 3 } };
-    await expect(appInfra({ ...withJobs, web })).rejects.toThrow("maximumConsumers");
+    await expect(sstAppInfra({ ...withJobs, web })).rejects.toThrow("maximumConsumers");
 
     stubSst();
-    await appInfra({ ...withJobs, web: { name: "Web", concurrency: 10 } });
+    await sstAppInfra({ ...withJobs, web: { name: "Web", concurrency: 10 } });
     expect(serverArgs().concurrency).toEqual({ reserved: 10 });
   });
 
@@ -254,7 +254,7 @@ describe("appInfra", () => {
     ["doesn't warn when transformServer sets one", { transformServer: (args: any) => (args.concurrency = { reserved: 5 }) }, 0],
   ])("%s", async (_, web, warnings) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await appInfra({ ...base, web: { name: "Web", ...web } });
+    await sstAppInfra({ ...base, web: { name: "Web", ...web } });
     serverArgs();
     expect(warn).toHaveBeenCalledTimes(warnings);
     warn.mockRestore();
@@ -262,7 +262,7 @@ describe("appInfra", () => {
 
   it("leaves Sentry out when the app doesn't use it", async () => {
     stubSst();
-    await appInfra(base);
+    await sstAppInfra(base);
     const migrator = find("Function", "MigratorFn")[0]!.args;
     expect(migrator.environment).not.toHaveProperty("SENTRY_ENVIRONMENT");
     expect(migrator.hook).toBeUndefined();
@@ -275,7 +275,7 @@ describe("appInfra", () => {
     const transforms = {
       install: [(packages: string[], { role, jobs }: { role: string; jobs: boolean }) => [...packages, `${role}:${jobs}`]],
     };
-    await appInfra({
+    await sstAppInfra({
       ...withJobsAndSweeps,
       transforms,
       pluginOptions: { jobs: { function: { nodejs: { install: ["own"] } } } },
@@ -289,30 +289,30 @@ describe("appInfra", () => {
   });
 
   it("won't add packages to a web function whose install is a record of versions", async () => {
-    await appInfra({ ...base, transforms: { install: [() => ["sharp"]] } });
+    await sstAppInfra({ ...base, transforms: { install: [() => ["sharp"]] } });
     expect(() => find("React")[0]!.args.transform.server({ nodejs: { install: { other: "1" } } })).toThrow(/sharp/);
   });
 
   it.each(["mail", "images", "jobs", "sweeps", "migrator"])("says which plugin replaces the `%s` option, before creating anything", async (name) => {
     const options = { ...base, [name]: true };
-    await expect(appInfra(options)).rejects.toThrow(`${name}`);
+    await expect(sstAppInfra(options)).rejects.toThrow(`${name}`);
     expect(created).toEqual([]);
   });
 
   it("returns what each plugin created, under its name", async () => {
-    const app = await appInfra(withJobs);
+    const app = await sstAppInfra(withJobs);
     expect(app.resources["jobs"]).toMatchObject({ queue: { name: "Jobs" } });
   });
 
   it("types pluginOptions by the config's plugins, and won't take ones for a plugin that isn't there", async () => {
     // @ts-expect-error: no plugin is called "job"
-    await expect(appInfra({ ...withJobs, pluginOptions: { job: {} } })).rejects.toThrow("pluginOptions.job");
+    await expect(sstAppInfra({ ...withJobs, pluginOptions: { job: {} } })).rejects.toThrow("pluginOptions.job");
     // @ts-expect-error: the jobs plugin has no such option
-    await appInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopic: "arn" } } });
+    await sstAppInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopic: "arn" } } });
   });
 
   it("generates the migrator's handler from the database plugin's modules", async () => {
-    await appInfra({
+    await sstAppInfra({
       ...base,
       config: defineBallast({
         manifest,
@@ -328,13 +328,13 @@ describe("appInfra", () => {
     expect(code).toContain('import poolConfig from "../app/pool";');
     expect(code).toContain('import backfills from "some-package/backfills";');
     expect(code).toContain("const ballastErrors = undefined;");
-    expect(code).toContain('export const handler = createDeployedMigrator({ poolConfig, backfills, migrationsFolder: "db", errors: ballastErrors });');
+    expect(code).toContain('export const handler = createSstMigrator({ poolConfig, backfills, migrationsFolder: "db", errors: ballastErrors });');
   });
 
   it("has the jobs consumer import the modules that plugins define jobs in", async () => {
-    await appInfra({
+    await sstAppInfra({
       ...base,
-      config: defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" }), { name: "files", jobModules: ["./app/files"] }] }),
+      config: defineBallast({ manifest, plugins: [sqsJobs({ queue: "./app/jobs" }), { name: "files", jobModules: ["./app/files"] }] }),
     });
     const code = readFileSync(path.join(appWithout, ".ballast/jobs.ts"), "utf8");
     expect(code).toContain('import { jobs } from "../app/jobs";\nimport "../app/files";\n');
@@ -342,46 +342,46 @@ describe("appInfra", () => {
 
   it("won't take a plugin that defines jobs when there's no queue", async () => {
     const config = defineBallast({ manifest, plugins: [{ name: "files", jobModules: ["./app/files"] }] });
-    await expect(appInfra({ ...base, config })).rejects.toThrow("files() defines background jobs: list the jobs() plugin");
+    await expect(sstAppInfra({ ...base, config })).rejects.toThrow("the files plugin defines background jobs: list the sqsJobs() plugin");
   });
 
   it("refuses the pg-boss queue, which only runs in a container", async () => {
     const config = defineBallast({ manifest, plugins: [pgBossJobs({ queue: "./app/jobs" })] });
-    await expect(appInfra({ ...base, config })).rejects.toThrow("jobs()'s queue only runs in a container");
+    await expect(sstAppInfra({ ...base, config })).rejects.toThrow("The jobs plugin's queue only runs in a container");
   });
 
   it("creates no migrator unless the database plugin is asked to", async () => {
-    await appInfra({ ...base, config: defineBallast({ manifest, plugins: [pgDatabase()] }) });
+    await sstAppInfra({ ...base, config: defineBallast({ manifest, plugins: [pgDatabase()] }) });
     expect(find("Function")).toEqual([]);
     expect(find("React")[0]!.opts.dependsOn).toEqual([]);
   });
 
   it("generates the consumer's handler from the queue module", async () => {
-    await appInfra(withJobs);
+    await sstAppInfra(withJobs);
     expect(subscriptions[0]!.args.handler).toBe(".ballast/jobs.handler");
     const code = readFileSync(path.join(appWithout, ".ballast/jobs.ts"), "utf8");
     expect(code).toContain('import { jobs } from "../app/jobs";');
-    expect(code).toContain('import factory0 from "@ballast-js/jobs/runtime";');
+    expect(code).toContain('import factory0 from "@ballast-js/jobs/sqs-runtime";');
     expect(code).toContain(".reduce((handler, transform) => transform(handler), createSqsConsumer(jobs));");
   });
 
   it("wraps each sweep's file in a generated handler", async () => {
-    await appInfra(withJobsAndSweeps);
+    await sstAppInfra(withJobsAndSweeps);
     expect(find("CronV2", "Cleanup")[0]!.args.function.handler).toBe(".ballast/sweep-cleanup.handler");
     const code = readFileSync(path.join(appWithout, ".ballast/sweep-cleanup.ts"), "utf8");
     expect(code).toContain('import { handler as sweep } from "../handlers/cleanup";');
-    expect(code).toContain('import factory0 from "@ballast-js/jobs/runtime";');
+    expect(code).toContain('import factory0 from "@ballast-js/jobs/sqs-runtime";');
     expect(code).toContain(".reduce((handler, transform) => transform(handler), sweep);");
   });
 
   it("alarms on the topic given for the stage", async () => {
-    await appInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopicArn: "arn:alerts" } } });
+    await sstAppInfra({ ...withJobs, pluginOptions: { jobs: { alarmTopicArn: "arn:alerts" } } });
     expect(find("MetricAlarm")[0]!.args.alarmActions).toEqual(["arn:alerts"]);
   });
 
   it("keeps the resource names apps already use", async () => {
     stubSst();
-    await appInfra(withJobs);
+    await sstAppInfra(withJobs);
     expect(created.map((c) => `${c.type}:${c.name}`).sort()).toEqual(
       [
         "Function:MigratorFn",
@@ -396,7 +396,7 @@ describe("appInfra", () => {
 
   it("adds an app's extras to what every function gets", async () => {
     stubSst();
-    await appInfra({
+    await sstAppInfra({
       ...withJobs,
       copyFiles: [{ from: "ca.pem" }],
       web: { name: "Web", copyFiles: [{ from: "drizzle", to: "./drizzle" }], transformServer: (args) => (args.concurrency = { reserved: 15 }) },
@@ -410,7 +410,7 @@ describe("appInfra", () => {
   });
 
   it("applies environment transforms to every function and the web app, telling them the stage", async () => {
-    const app = await appInfra({
+    const app = await sstAppInfra({
       ...withJobsAndSweeps,
       transforms: { environment: [(env, { stage }) => ({ ...env, STAGE: stage })] },
     });
@@ -427,7 +427,7 @@ describe("appInfra", () => {
   });
 
   it("applies function transforms to every function, but not the web server", async () => {
-    await appInfra({
+    await sstAppInfra({
       ...withJobsAndSweeps,
       transforms: { function: [(fn) => ({ ...fn, hook: { postbuild: async () => {} } })] },
     });
@@ -443,7 +443,7 @@ describe("appInfra", () => {
 
   it("lets a web server transform wrap a build hook the way it wraps a function's", async () => {
     const uploaded: string[] = [];
-    await appInfra({
+    await sstAppInfra({
       ...base,
       transforms: {
         webServer: [
@@ -467,7 +467,7 @@ describe("appInfra", () => {
   });
 
   it("applies web server transforms in place, before the app's transformServer", async () => {
-    await appInfra({
+    await sstAppInfra({
       ...base,
       web: { name: "Web", transformServer: (args) => (args.memory = `${args.memory}, then the app`) },
       transforms: { webServer: [(fn) => ({ ...fn, memory: "transformed" })] },
@@ -478,7 +478,7 @@ describe("appInfra", () => {
   });
 
   it("applies web build environment transforms to the web app alone, under the app's own settings", async () => {
-    const app = await appInfra({
+    const app = await sstAppInfra({
       ...base,
       web: { name: "Web", args: { environment: { VITE_OWN: "app" } } },
       transforms: {
@@ -491,7 +491,7 @@ describe("appInfra", () => {
   });
 });
 
-describe("appInfra with a Ballast config", () => {
+describe("sstAppInfra with a Ballast config", () => {
   const { config: _, ...rest } = base;
   const options = { ...rest, values: {}, config };
   const server = () => {
@@ -503,12 +503,12 @@ describe("appInfra with a Ballast config", () => {
   beforeEach(() => stubSst({ root: appWithConfig }));
 
   it("takes the manifest from the config", async () => {
-    await appInfra(options);
+    await sstAppInfra(options);
     expect(find("Secret").map((c) => c.name)).toEqual(["FIXTURE_SECRET"]);
   });
 
   it("runs the plugins' transforms in order, then the ones passed to it", async () => {
-    const app = await appInfra({
+    const app = await sstAppInfra({
       ...options,
       transforms: { environment: [(env) => ({ ...env, ORDER: `${env["ORDER"]},passed` })] },
     });
@@ -516,7 +516,7 @@ describe("appInfra with a Ballast config", () => {
   });
 
   it("lets a plugin import something after it's been loaded, as a build hook does", async () => {
-    await appInfra({ ...options, config: { ...config, plugins: [...config.plugins, pgDatabase({ migrator: true })] } });
+    await sstAppInfra({ ...options, config: { ...config, plugins: [...config.plugins, pgDatabase({ migrator: true })] } });
     const fn = find("Function", "MigratorFn")[0]!.args;
     await expect(fn.hook.postbuild("/dir")).resolves.toBeUndefined();
     expect((globalThis as any).lastBuilt).toBe("/dir");
@@ -525,21 +525,21 @@ describe("appInfra with a Ballast config", () => {
 
   it("leaves NODE_ENV as it was", async () => {
     vi.stubEnv("NODE_ENV", undefined);
-    await appInfra(options);
+    await sstAppInfra(options);
     expect(process.env["NODE_ENV"]).toBeUndefined();
   });
 
   it("takes the config or a manifest, not both or neither", async () => {
     // @ts-expect-error
-    await expect(appInfra({ ...options, manifest })).rejects.toThrow("either");
+    await expect(sstAppInfra({ ...options, manifest })).rejects.toThrow("either");
     // @ts-expect-error
-    await expect(appInfra({ ...rest })).rejects.toThrow("either");
+    await expect(sstAppInfra({ ...rest })).rejects.toThrow("either");
   });
 
   // The annotation is the check: `yarn typecheck` fails if the config's manifest doesn't type `values`
   it("checks `values` against the config's manifest", async () => {
     // @ts-expect-error
-    await appInfra({ ...options, values: { NOT_A_SETTING: "x" } });
+    await sstAppInfra({ ...options, values: { NOT_A_SETTING: "x" } });
     expect(find("Secret")).toHaveLength(1);
   });
 
@@ -553,24 +553,24 @@ describe("appInfra with a Ballast config", () => {
     const output = Promise.resolve("known at deploy");
     const stage: string = "production";
     // Written out, computed, or an SST output
-    await appInfra({ ...typed, values: { MODE: "sqs", REGION: undefined, NAME: stage } });
-    await appInfra({ ...typed, values: { MODE: stage === "production" ? "sqs" : "async", NAME: output } });
-    await appInfra({ ...typed, values: { MODE: output, NAME: "name" } });
+    await sstAppInfra({ ...typed, values: { MODE: "sqs", REGION: undefined, NAME: stage } });
+    await sstAppInfra({ ...typed, values: { MODE: stage === "production" ? "sqs" : "async", NAME: output } });
+    await sstAppInfra({ ...typed, values: { MODE: output, NAME: "name" } });
     expect(find("React")).toHaveLength(3);
     // @ts-expect-error: not one of the enum's values
-    await appInfra({ ...typed, values: { MODE: "sqss", NAME: "name" } });
+    await sstAppInfra({ ...typed, values: { MODE: "sqss", NAME: "name" } });
     // @ts-expect-error: not one of the enum's values, on an optional setting
-    await appInfra({ ...typed, values: { MODE: "sqs", REGION: "north", NAME: "name" } });
+    await sstAppInfra({ ...typed, values: { MODE: "sqs", REGION: "north", NAME: "name" } });
     // @ts-expect-error: any string could be anything
-    await appInfra({ ...typed, values: { MODE: stage, NAME: "name" } });
+    await sstAppInfra({ ...typed, values: { MODE: stage, NAME: "name" } });
   });
 });
 
-describe("appInfra with the sentry plugin", () => {
+describe("sstAppInfra with the sentry plugin", () => {
   it("tags every function, uploads source maps and ships the browser its DSN", async () => {
     vi.stubEnv("SENTRY_RELEASE", "abc123");
     stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
-    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
+    await sstAppInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
 
     const migrator = find("Function", "MigratorFn")[0]!.args;
     expect(migrator.environment).toMatchObject({ SENTRY_ENVIRONMENT: "production", SENTRY_RELEASE: "abc123" });
@@ -583,10 +583,10 @@ describe("appInfra with the sentry plugin", () => {
   });
 });
 
-describe("appInfra with the mail plugin", () => {
+describe("sstAppInfra with the mail plugin", () => {
   it("lets every function and the web app send through SES", async () => {
     stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
-    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
+    await sstAppInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
 
     const ses = { actions: ["ses:SendEmail", "ses:SendRawEmail"], resources: ["*"] };
     expect(find("Function", "MigratorFn")[0]!.args.permissions).toContainEqual(ses);
@@ -594,10 +594,10 @@ describe("appInfra with the mail plugin", () => {
   });
 });
 
-describe("appInfra with the images plugin", () => {
+describe("sstAppInfra with the images plugin", () => {
   it("installs sharp in the web function when there are no jobs", async () => {
     stubSst({ root: fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url)) });
-    await appInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
+    await sstAppInfra({ ...base, values: { SENTRY_DSN: "dsn" }, config: pluginsConfig });
     const server: any = {};
     find("React")[0]!.args.transform.server(server);
     expect(server.nodejs.install).toEqual(["sharp"]);
@@ -605,9 +605,9 @@ describe("appInfra with the images plugin", () => {
   });
 
   it("installs it in the jobs consumer when there are jobs", async () => {
-    await appInfra({
+    await sstAppInfra({
       ...base,
-      config: defineBallast({ manifest, plugins: [pgDatabase({ migrator: true }), jobs({ queue: "./app/jobs" }), images()] }),
+      config: defineBallast({ manifest, plugins: [pgDatabase({ migrator: true }), sqsJobs({ queue: "./app/jobs" }), images()] }),
     });
     expect(subscriptions[0]!.args.nodejs.install).toEqual(["sharp"]);
     const server: any = {};
@@ -616,11 +616,11 @@ describe("appInfra with the images plugin", () => {
   });
 });
 
-describe("appInfra with a need it doesn't know", () => {
+describe("sstAppInfra with a need it doesn't know", () => {
   it("says which plugin has it", async () => {
     const odd = { name: "odd", needs: [{ kind: "teleporter" } as never] };
-    await expect(appInfra({ ...base, config: defineBallast({ manifest, plugins: [odd] }) })).rejects.toThrow(
-      'odd() needs "teleporter"',
+    await expect(sstAppInfra({ ...base, config: defineBallast({ manifest, plugins: [odd] }) })).rejects.toThrow(
+      'The odd plugin needs "teleporter"',
     );
   });
 });

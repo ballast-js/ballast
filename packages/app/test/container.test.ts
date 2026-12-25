@@ -1,5 +1,5 @@
 import { pgDatabase, libsqlDatabase } from "@ballast-js/database/plugin";
-import { jobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
+import { sqsJobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
 import { describe, expect, it, vi } from "vitest";
 
 import { containerSources } from "../src/container/build.js";
@@ -10,7 +10,7 @@ describe("containerSources", () => {
   it("writes a release entry for the migrator and a worker for jobs and sweeps", () => {
     const { release, worker } = containerSources("/app", [
       pgDatabase({ migrator: true }),
-      jobs({ queue: "./app/jobs" }),
+      sqsJobs({ queue: "./app/jobs" }),
       schedules,
     ]);
 
@@ -24,7 +24,7 @@ describe("containerSources", () => {
   });
 
   it("gives the worker the jobs settings", () => {
-    const { worker } = containerSources("/app", [jobs({ queue: "./app/jobs", concurrency: 20, timeoutMinutes: 5 })]);
+    const { worker } = containerSources("/app", [sqsJobs({ queue: "./app/jobs", concurrency: 20, timeoutMinutes: 5 })]);
     expect(worker).toContain("createSqsWorker(jobs, { concurrency: 20, timeoutMinutes: 5 })");
   });
 

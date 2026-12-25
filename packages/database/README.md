@@ -120,18 +120,18 @@ pgDatabase({ migrator: true }) // connects to the DATABASE_URL setting as it is
 pgDatabase({ migrator: { poolConfig: "./app/lib/poolConfig", backfills: "./app/lib/backfills" } })
 ```
 
-`appInfra` creates the migrator, and the web app and everything else that runs app code waits for it. The handler it
+`sstAppInfra` creates the migrator, and the web app and everything else that runs app code waits for it. The handler it
 generates reads `DATABASE_URL` from the linked secret (or the environment). `poolConfig` is a module whose default
 export takes that URL and returns the pool's settings, and `backfills` one whose default export is the list. Backfill
 problems are logged, and reported to the error tracker when a plugin such as `sentry()` provides one. What the migrator
-needs beyond other functions goes in `appInfra`'s `pluginOptions: { database: { function: { ... } } }`.
+needs beyond other functions goes in `sstAppInfra`'s `pluginOptions: { database: { function: { ... } } }`.
 
-Without the plugin, with `databaseMigratorInfra` from [`@ballast-js/app`](../app/README.md):
+Without the plugin, with `sstMigratorInfra` from [`@ballast-js/app`](../app/README.md):
 
 ```ts
 // inside run() in sst.config.ts
-const { databaseMigratorInfra } = await import("@ballast-js/app/sst");
-const migrator = databaseMigratorInfra({
+const { sstMigratorInfra } = await import("@ballast-js/app/sst");
+const migrator = sstMigratorInfra({
   handler: "app/handlers/migrate.handler",
   runtime: "nodejs22.x",
   environment,

@@ -11,7 +11,7 @@ describe("sentry", () => {
       client: { module: "@ballast-js/errors/sentry/client", options: "./c" },
       server: { module: "@ballast-js/errors/sentry/server", options: "./s" },
       lambda: { module: "@ballast-js/errors/sentry/lambda", options: "./l" },
-      infra: {
+      sstInfra: {
         module: "@ballast-js/errors/sentry/sst",
         args: { browserDsn: "SENTRY_DSN" },
       },
@@ -22,6 +22,6 @@ describe("sentry", () => {
     const plugin = sentry();
     expect(plugin.client).toBeUndefined();
     expect(plugin.server).toBeUndefined();
-    expect(plugin.infra).toBeDefined();
+    expect(plugin.sstInfra).toBeDefined();
   });
 });

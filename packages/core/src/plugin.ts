@@ -10,7 +10,7 @@ import type { LambdaTransforms } from "./lambda.js";
 import type { MiddlewareTransforms } from "./middleware.js";
 import type { Need } from "./needs.js";
 import type { AppServerTransforms } from "./server.js";
-import type { AppInfraTransforms } from "./sst.js";
+import type { SstAppInfraTransforms } from "./sst.js";
 import type { ViteTransforms } from "./vite.js";
 
 export type Json =
@@ -42,31 +42,31 @@ export type BallastPlugin<
   client?: ModuleRef;
   /** For `appServer` */
   server?: ModuleRef;
-  /** For `appInfra`, in `sst.config.ts` */
-  infra?: ModuleRef;
+  /** For `sstAppInfra`, in `sst.config.ts` */
+  sstInfra?: ModuleRef;
   /** For `virtual:ballast/middleware`, which the app's root route exports */
   middleware?: ModuleRef;
   /** For `ballast`, in `vite.config.ts` */
   vite?: ModuleRef;
-  /** For the handlers `appInfra` generates, in the Lambda function */
+  /** For the handlers `sstAppInfra` generates, in the Lambda function */
   lambda?: ModuleRef;
   /**
-   * App modules that define jobs on the app's queue when imported. The jobs consumer `appInfra` generates imports them.
+   * App modules that define jobs on the app's queue when imported. The jobs consumer `sstAppInfra` generates imports them.
    * A path starting with `.` is from the app's root.
    */
   jobModules?: string[];
   /**
-   * Settings the plugin needs, as `@ballast-js/config`'s `defineConfig` makes them. `appInfra` handles them as it does
+   * Settings the plugin needs, as `@ballast-js/config`'s `defineConfig` makes them. `sstAppInfra` handles them as it does
    * the manifest's, so the app needn't declare them. One that the app does declare is the app's way.
    */
   settings?: Record<string, unknown>;
   /** What the plugin needs from wherever the app is deployed. Internal: see `./needs`. */
   needs?: readonly Need[];
-  /** Never set: it only carries the type of what `appInfra` takes for this plugin in `pluginOptions` */
+  /** Never set: it only carries the type of what `sstAppInfra` takes for this plugin in `pluginOptions` */
   deployOptions?: DeployOptions;
 };
 
-/** `appInfra`'s `pluginOptions`: what each plugin takes there, under the plugin's name */
+/** `sstAppInfra`'s `pluginOptions`: what each plugin takes there, under the plugin's name */
 export type PluginDeployOptions<Plugins extends readonly BallastPlugin[]> = {
   [Plugin in Plugins[number] as string extends Plugin["name"]
     ? never
@@ -85,9 +85,9 @@ export type MiddlewarePluginFactory<Options = never> = (
   options: Options,
 ) => MiddlewareTransforms;
 
-export type InfraPluginFactory<Options = never> = (
+export type SstInfraPluginFactory<Options = never> = (
   options: Options,
-) => AppInfraTransforms | Promise<AppInfraTransforms>;
+) => SstAppInfraTransforms | Promise<SstAppInfraTransforms>;
 
 export type LambdaPluginFactory<Options = never> = (
   options: Options,

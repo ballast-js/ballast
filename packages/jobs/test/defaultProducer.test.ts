@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createJobQueue, type JobDispatch } from "../src/index.js";
 import { defaultProducer, provideProducer } from "../src/defaultProducer.js";
-import jobsRuntime from "../src/runtime.js";
+import sqsJobsRuntime from "../src/sqsRuntime.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -53,13 +53,13 @@ describe("a queue with no producer of its own", () => {
 describe("the plugin's runtime", () => {
   it("provides the SQS producer where there's a queue", () => {
     vi.stubEnv("JOBS_QUEUE_URL", "https://sqs.test/queue");
-    expect(jobsRuntime()).toEqual({});
+    expect(sqsJobsRuntime()).toEqual({});
     expect(() => defaultProducer()).not.toThrow();
   });
 
   it("provides nothing where there isn't one", async () => {
     vi.stubEnv("NODE_ENV", "development");
-    jobsRuntime();
+    sqsJobsRuntime();
     const { job, handler } = setup();
     await job.perform(null);
     await tick();

@@ -1,6 +1,6 @@
 /**
  * What plugins need from wherever an app is deployed, as plain data. A plugin says what it needs, and a deploy target
- * (`appInfra`, for SST on AWS, or `ballast-container`, for a plain Node container) decides how to provide it.
+ * (`sstAppInfra`, for SST on AWS, or `ballast-container`, for a plain Node container) decides how to provide it.
  *
  * **Internal:** this may change in any release, until a second target has shown that it's right.
  */

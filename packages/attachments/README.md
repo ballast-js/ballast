@@ -173,7 +173,7 @@ await generateVariants(blobId);
 It also strips EXIF, XMP and IPTC data, including GPS location, from the original. It needs `sharp`, installed only
 where the job runs. Run one job at a time per blob (`variants` sees to that).
 
-In a [Ballast app](../app/README.md), the `images()` plugin has `appInfra` install `sharp` in the function that makes the
+In a [Ballast app](../app/README.md), the `images()` plugin has `sstAppInfra` install `sharp` in the function that makes the
 variants: the jobs consumer if the app has jobs, and the web function otherwise. `attachments` names the module that
 calls `createPgAttachments` with `variants`, so the generated consumer imports it.
 
@@ -183,7 +183,7 @@ import { images } from "@ballast-js/attachments/plugin";
 
 export default defineBallast({
   manifest,
-  plugins: [jobs({ queue: "./app/jobs" }), images({ attachments: "./app/lib/attachments.server" })],
+  plugins: [sqsJobs({ queue: "./app/jobs" }), images({ attachments: "./app/lib/attachments.server" })],
 });
 ```
 

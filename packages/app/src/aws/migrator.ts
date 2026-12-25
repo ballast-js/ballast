@@ -5,14 +5,14 @@
  * the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
  *
  * ```ts
- * const { databaseMigratorInfra } = await import("@ballast-js/app/sst");
+ * const { sstMigratorInfra } = await import("@ballast-js/app/sst");
  * ```
  *
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
  * `sst.config.ts`: adopting it replaces nothing.
  */
 
-export type DatabaseMigratorArgs = Omit<
+export type SstMigratorArgs = Omit<
   sst.aws.FunctionArgs,
   "timeout" | "copyFiles"
 > & {
@@ -20,7 +20,7 @@ export type DatabaseMigratorArgs = Omit<
   copyFiles?: { from: string; to?: string }[];
 };
 
-export type DatabaseMigratorInfraOptions = {
+export type SstMigratorInfraOptions = {
   /** What the function and its run are named from: `<name>Fn` and `<name>Invocation`. */
   name?: string;
   /** The Drizzle migrations folder, which must match `createPgMigratorHandler`'s `migrationsFolder`. */
@@ -39,9 +39,9 @@ export type DatabaseMigratorInfraOptions = {
  * new sst.aws.React("App", { ... }, { dependsOn: [migrator.invocation] });
  * ```
  */
-export function databaseMigratorInfra(
-  { copyFiles = [], ...args }: DatabaseMigratorArgs,
-  { name = "Migrator", migrationsFolder = "drizzle", opts }: DatabaseMigratorInfraOptions = {},
+export function sstMigratorInfra(
+  { copyFiles = [], ...args }: SstMigratorArgs,
+  { name = "Migrator", migrationsFolder = "drizzle", opts }: SstMigratorInfraOptions = {},
 ) {
   // The handler looks for the folder at the same relative path inside the bundle.
   const target = `./${migrationsFolder.replace(/^\.\//, "")}`;

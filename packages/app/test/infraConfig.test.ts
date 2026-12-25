@@ -22,7 +22,7 @@ it("loads with the app's own Vite, not whichever one is nearest to the code runn
     });`,
   );
 
-  expect(await loadInfraTransforms(root, [{ name: "stub", infra: { module: "./infra" } }])).toEqual([
+  expect(await loadInfraTransforms(root, [{ name: "stub", sstInfra: { module: "./infra" } }])).toEqual([
     { loadedByAppVite: path.join(root, "infra") },
   ]);
 });

@@ -1,12 +1,12 @@
 import { applyTransformList } from "@ballast-js/core/transforms";
 import { describe, expect, it } from "vitest";
 
-import { mail } from "../src/plugin.js";
+import { sesMail } from "../src/plugin.js";
 import mailInfraPlugin from "../src/sst.js";
 
 describe("the mail plugin", () => {
-  it("names the module for appInfra", () => {
-    expect(mail().infra).toEqual({ module: "@ballast-js/mail/sst" });
+  it("names the module for sstAppInfra", () => {
+    expect(sesMail().sstInfra).toEqual({ module: "@ballast-js/mail/sst" });
   });
 
   it("adds permission to send through SES, keeping the others", async () => {

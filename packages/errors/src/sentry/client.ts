@@ -19,7 +19,7 @@ export type SentryAppClientOptions = {
   }>;
   /**
    * `import.meta.env`, passed in: Vite replaces it in the app's own code, so it's the app that reads it. The `sentry()` plugin's
-   * `browserDsn` has `appInfra` build `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` and `VITE_SENTRY_RELEASE` into the bundle.
+   * `browserDsn` has `sstAppInfra` build `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` and `VITE_SENTRY_RELEASE` into the bundle.
    * With no DSN (development) nothing is sent.
    */
   env: Record<string, unknown>;

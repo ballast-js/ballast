@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { openConsole } from "../src/console";
+import { openSstConsole } from "../src/sst-console";
 import { defineConfig, secret, variable } from "../src/index";
 
 const resources = vi.hoisted(() => ({}) as Record<string, unknown>);
@@ -30,10 +30,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("openConsole", () => {
+describe("openSstConsole", () => {
   test("loads the secrets that are set and opens the REPL without asking", async () => {
     resources.App = { stage: "staging" };
-    await expect(openConsole(manifest)).resolves.toBe(0);
+    await expect(openSstConsole(manifest)).resolves.toBe(0);
     expect(process.env.CONSOLE_SECRET).toBe("s3cret");
     expect(process.env.CONSOLE_UNSET).toBeUndefined();
     expect(question).not.toHaveBeenCalled();
@@ -42,23 +42,23 @@ describe("openConsole", () => {
 
   test("never prints a secret's value", async () => {
     resources.App = { stage: "staging" };
-    await openConsole(manifest);
+    await openSstConsole(manifest);
     expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain("s3cret");
   });
 
   test("opens production only once its name is typed", async () => {
     resources.App = { stage: "production" };
     question.mockResolvedValueOnce("yes");
-    await expect(openConsole(manifest)).resolves.toBe(1);
+    await expect(openSstConsole(manifest)).resolves.toBe(1);
     expect(spawn).not.toHaveBeenCalled();
 
     question.mockResolvedValueOnce("production");
-    await expect(openConsole(manifest)).resolves.toBe(0);
+    await expect(openSstConsole(manifest)).resolves.toBe(0);
     expect(spawn).toHaveBeenCalledOnce();
   });
 
   test("refuses to run outside sst shell", async () => {
-    await expect(openConsole(manifest)).rejects.toThrow("sst shell");
+    await expect(openSstConsole(manifest)).rejects.toThrow("sst shell");
     expect(spawn).not.toHaveBeenCalled();
   });
 });

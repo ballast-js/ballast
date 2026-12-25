@@ -73,7 +73,7 @@ export function createSqsConsumer<TContext>(
 
 /**
  * SQS as a `JobBackend`: `sqsProducer` and `createSqsConsumer`. The queue gives the consumer Lambda its messages. Setting
- * aside a message that keeps failing is the job of the queue's dead-letter queue, which `appInfra` (or `jobsQueueInfra`, from `@ballast-js/app/sst`) creates.
+ * aside a message that keeps failing is the job of the queue's dead-letter queue, which `sstAppInfra` (or `sstSqsQueueInfra`, from `@ballast-js/app/sst`) creates.
  */
 export function sqsBackend(options: SqsProducerOptions): JobBackend<SQSHandler> {
   return { producer: sqsProducer(options), createConsumer: createSqsConsumer };

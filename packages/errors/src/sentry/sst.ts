@@ -1,10 +1,10 @@
-import type { InfraPluginFactory } from "@ballast-js/core/plugin";
-import type { InfraFunctionArgs } from "@ballast-js/core/sst";
+import type { SstInfraPluginFactory } from "@ballast-js/core/plugin";
+import type { SstInfraFunctionArgs } from "@ballast-js/core/sst";
 import type { Transform } from "@ballast-js/core/transforms";
 
 function uploadAfterBuild(
   finalizeRelease: boolean,
-): Transform<InfraFunctionArgs> {
+): Transform<SstInfraFunctionArgs> {
   return (fn) => ({
     ...fn,
     hook: {
@@ -33,7 +33,7 @@ async function sentryRelease() {
   }
 }
 
-export type SentryInfraOptions = {
+export type SentrySstOptions = {
   /**
    * The name of the setting that holds the browser SDK's DSN. Its value is built into the web app, with the stage and
    * release. It has to be a `deployed` or `variable` setting: a secret isn't in the environment to be read.
@@ -41,8 +41,8 @@ export type SentryInfraOptions = {
   browserDsn?: string;
 };
 
-/** The `sentry()` plugin's transforms for `appInfra` */
-const sentryInfraPlugin: InfraPluginFactory<SentryInfraOptions> = async ({
+/** The `sentry()` plugin's transforms for `sstAppInfra` */
+const sentryInfraPlugin: SstInfraPluginFactory<SentrySstOptions> = async ({
   browserDsn,
 }) => {
   const release = await sentryRelease();
