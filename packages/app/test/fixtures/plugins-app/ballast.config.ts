@@ -1,5 +1,5 @@
 import { images } from "@ballast-js/attachments/plugin";
-import { database } from "@ballast-js/database/plugin";
+import { pgDatabase } from "@ballast-js/database/plugin";
 import { sentry } from "@ballast-js/errors/sentry/plugin";
 import { mail } from "@ballast-js/mail/plugin";
 import { defineBallast } from "../../../src/config.js";
@@ -8,7 +8,7 @@ import { manifest } from "./manifest";
 export default defineBallast({
   manifest,
   plugins: [
-    database({ migrator: true }),
+    pgDatabase({ migrator: true }),
     mail(),
     images(),
     sentry({ client: "./sentry.client", server: "./sentry.server", browserDsn: "SENTRY_DSN" }),

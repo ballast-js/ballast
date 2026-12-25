@@ -1,9 +1,9 @@
 import sharp from "sharp";
 import { createJobQueue, type JobProducer } from "@ballast-js/jobs";
-import { createWorkClaims } from "@ballast-js/jobs/claims";
+import { createPgWorkClaims } from "@ballast-js/jobs/pg/claims";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineAttachments } from "../src/index.js";
-import { createAttachments } from "../src/server.js";
+import { createPgAttachments } from "../src/pg/server.js";
 import { memoryStore } from "../src/testing.js";
 import { db, emptyDb, insertBlob, insertTestUser, pool } from "./db.js";
 import * as tables from "./schema.js";
@@ -16,11 +16,11 @@ const definitions = defineAttachments({
 });
 const store = memoryStore();
 
-const claims = createWorkClaims({ db, table: tables.workClaims });
+const claims = createPgWorkClaims({ db, table: tables.workClaims });
 const performed = vi.fn<JobProducer["perform"]>(async () => {});
 const producer: JobProducer = { perform: performed };
 const queue = createJobQueue({ producer: () => producer, context: () => ({}) });
-const files = createAttachments<string>({ db, tables, definitions, store, variants: { queue, claims } });
+const files = createPgAttachments<string>({ db, tables, definitions, store, variants: { queue, claims } });
 
 beforeEach(async () => {
   await emptyDb();
@@ -38,7 +38,7 @@ async function attach(name: "photo" | "flyer") {
   return blob;
 }
 
-describe("createAttachments with variants", () => {
+describe("createPgAttachments with variants", () => {
   it("defines the job on the app's queue, which makes the variants", async () => {
     const blob = await attach("photo");
     await queue.dispatchJob("generateBlobVariants", { blobId: blob.id }, {});
@@ -70,6 +70,6 @@ describe("createAttachments with variants", () => {
   });
 
   it("won't queue anything without `variants`", async () => {
-    await expect(createAttachments({ db, tables, definitions, store }).queueVariants(1)).rejects.toThrow("variants");
+    await expect(createPgAttachments({ db, tables, definitions, store }).queueVariants(1)).rejects.toThrow("variants");
   });
 });

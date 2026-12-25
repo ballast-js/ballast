@@ -1,12 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createTestDatabase } from "../src/testing.js";
+import { createPgTestDatabase } from "../src/pg/testing.js";
 import { db, migrationsFolder, resetDb, rollbackDb, setupDb, stubDbTransactions, teardownDb } from "./testDb.js";
 import { widgets } from "./fixtures/schema.js";
 
 const count = async () => (await db.select().from(widgets)).length;
 
-describe("createTestDatabase", () => {
+describe("createPgTestDatabase", () => {
   beforeAll(async () => {
     await setupDb();
     stubDbTransactions();
@@ -91,18 +91,18 @@ describe("createTestDatabase", () => {
 
 describe("before setupDb", () => {
   it("throws a clear error when the database is used too early", () => {
-    const fresh = createTestDatabase({ schema: { widgets }, migrationsFolder });
+    const fresh = createPgTestDatabase({ schema: { widgets }, migrationsFolder });
     expect(() => fresh.db.select).toThrow(/call setupDb\(\) in beforeAll/);
     expect(() => fresh.stubDbTransactions()).toThrow(/call setupDb\(\) in beforeAll/);
   });
 
   it("answers the `_` probe that eager library setup makes", () => {
-    const fresh = createTestDatabase({ schema: { widgets }, migrationsFolder });
+    const fresh = createPgTestDatabase({ schema: { widgets }, migrationsFolder });
     expect(Reflect.get(fresh.db, "_")).toBeUndefined();
   });
 
   it("explains a missing TEST_DATABASE_URL", async () => {
-    const fresh = createTestDatabase({ schema: { widgets }, migrationsFolder, connectionString: () => undefined });
+    const fresh = createPgTestDatabase({ schema: { widgets }, migrationsFolder, connectionString: () => undefined });
     await expect(fresh.setupDb()).rejects.toThrow(/TEST_DATABASE_URL/);
   });
 });

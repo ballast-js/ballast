@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPool } from "../src/pool.js";
+import { createPgPool } from "../src/pg/pool.js";
 
 const connectionString = process.env["TEST_DATABASE_URL"]!;
 
-let pool: ReturnType<typeof createPool> | undefined;
+let pool: ReturnType<typeof createPgPool> | undefined;
 
 afterEach(async () => {
   await pool?.end();
@@ -17,19 +17,19 @@ async function show(setting: string) {
   return Object.values(rows[0])[0];
 }
 
-describe("createPool", () => {
+describe("createPgPool", () => {
   it("has settings that suit Lambda", () => {
-    pool = createPool({ connectionString });
+    pool = createPgPool({ connectionString });
     expect(pool.options).toMatchObject({ max: 3, idleTimeoutMillis: 300_000, allowExitOnIdle: true });
   });
 
   it("lets them be replaced", () => {
-    pool = createPool({ connectionString, max: 10, idleTimeoutMillis: 0, allowExitOnIdle: false });
+    pool = createPgPool({ connectionString, max: 10, idleTimeoutMillis: 0, allowExitOnIdle: false });
     expect(pool.options).toMatchObject({ max: 10, idleTimeoutMillis: 0, allowExitOnIdle: false });
   });
 
   it("runs sessions in UTC", async () => {
-    pool = createPool({ connectionString });
+    pool = createPgPool({ connectionString });
     expect(await show("timezone")).toBe("UTC");
     // Set by the pool, not just the server's own default
     const { rows } = await pool.query("SELECT source FROM pg_settings WHERE name = 'TimeZone'");
@@ -37,14 +37,14 @@ describe("createPool", () => {
   });
 
   it("keeps UTC when given other session options", async () => {
-    pool = createPool({ connectionString, options: "-c statement_timeout=5000" });
+    pool = createPgPool({ connectionString, options: "-c statement_timeout=5000" });
     expect(await show("timezone")).toBe("UTC");
     expect(await show("statement_timeout")).toBe("5s");
   });
 
   it("logs a broken idle connection instead of throwing", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    pool = createPool({ connectionString });
+    pool = createPgPool({ connectionString });
     const error = new Error("terminated");
     pool.emit("error", error);
     expect(log).toHaveBeenCalledWith(expect.any(String), error);
@@ -52,7 +52,7 @@ describe("createPool", () => {
 
   it("hands a broken idle connection to onError when there is one", () => {
     const onError = vi.fn();
-    pool = createPool({ connectionString, onError });
+    pool = createPgPool({ connectionString, onError });
     const error = new Error("terminated");
     pool.emit("error", error);
     expect(onError).toHaveBeenCalledWith(error);

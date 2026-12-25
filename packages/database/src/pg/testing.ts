@@ -2,10 +2,10 @@ import path from "node:path";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, type ClientConfig } from "pg";
-import { PG_UTC_OPTIONS } from "./pg.js";
-import type { SchemaOf } from "./types.js";
+import { PG_UTC_OPTIONS } from "./options.js";
+import type { SchemaOf } from "../types.js";
 
-export type TestDatabaseOptions<TSchema extends SchemaOf> = {
+export type PgTestDatabaseOptions<TSchema extends SchemaOf> = {
   /** The app's schema, as `import * as schema from "./schema"`. */
   schema: TSchema;
   /** Where the migration SQL lives. Defaults to `drizzle` under the current directory, drizzle-kit's default. */
@@ -18,7 +18,7 @@ export type TestDatabaseOptions<TSchema extends SchemaOf> = {
   clientConfig?: Omit<ClientConfig, "connectionString" | "options">;
 };
 
-export type TestDatabase<TSchema extends SchemaOf> = {
+export type PgTestDatabase<TSchema extends SchemaOf> = {
   /**
    * The test database, for tests to query and pass to code under test. A stable proxy, so it's safe to reference
    * before `setupDb()` has run (in `vi.mock` factories, say); using it before then throws.
@@ -35,7 +35,7 @@ export type TestDatabase<TSchema extends SchemaOf> = {
   /**
    * Call in `beforeAll` (after `setupDb()`) in a test file whose code under test opens its own `db.transaction()`.
    * Without it, that call would not nest inside the file's outer transaction, and a test that reaches it would
-   * silently commit and leak rows into every later test. See {@link createTestDatabase}.
+   * silently commit and leak rows into every later test. See {@link createPgTestDatabase}.
    */
   stubDbTransactions: () => void;
 };
@@ -56,16 +56,16 @@ const NOT_READY =
  *
  * ```ts
  * export const { db, setupDb, teardownDb, resetDb, rollbackDb, stubDbTransactions } =
- *   createTestDatabase({ schema });
+ *   createPgTestDatabase({ schema });
  * ```
  *
  * **The sharp edge:** a test file whose code under test calls `db.transaction()` must call `stubDbTransactions()`.
  * A real transaction can't nest inside the file's outer one, and without the stub it would commit the outer
  * transaction, so rows leak into later tests and the database must be dropped to recover.
  */
-export function createTestDatabase<TSchema extends SchemaOf>(
-  options: TestDatabaseOptions<TSchema>,
-): TestDatabase<TSchema> {
+export function createPgTestDatabase<TSchema extends SchemaOf>(
+  options: PgTestDatabaseOptions<TSchema>,
+): PgTestDatabase<TSchema> {
   const {
     schema,
     casing = "snake_case",

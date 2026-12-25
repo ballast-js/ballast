@@ -1,10 +1,10 @@
 /** Image variants and metadata removal, run in a background job */
 import { eq } from "drizzle-orm";
 import type SharpFunction from "sharp";
-import type { AttachmentTables } from "./drizzle.js";
-import { attachmentDefinition, type AttachmentDefinitions } from "./index.js";
-import type { Db } from "./server.js";
-import { variantKey, type FileStore } from "./store.js";
+import type { PgAttachmentTables } from "./drizzle.js";
+import { attachmentDefinition, type AttachmentDefinitions } from "../index.js";
+import type { PgDb } from "./server.js";
+import { variantKey, type FileStore } from "../store.js";
 
 type Sharp = typeof SharpFunction;
 
@@ -18,16 +18,16 @@ async function loadSharp(): Promise<Sharp> {
   return loaded.default;
 }
 
-export type ImagesConfig = {
-  db: Db;
-  tables: AttachmentTables;
+export type PgImagesConfig = {
+  db: PgDb;
+  tables: PgAttachmentTables;
   definitions: AttachmentDefinitions;
   store: FileStore;
   /** Where sharp comes from, if not `import("sharp")` */
   load?: () => Promise<Sharp>;
 };
 
-export function createImageVariants({ db, tables, definitions, store, load = loadSharp }: ImagesConfig) {
+export function createPgImageVariants({ db, tables, definitions, store, load = loadSharp }: PgImagesConfig) {
   const { attachments, blobs, blobVariants } = tables;
 
   /**
@@ -52,7 +52,7 @@ export function createImageVariants({ db, tables, definitions, store, load = loa
    */
   async function generateVariants(
     blobId: number,
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
   ): Promise<void> {
     const [row] = await dbOrTx
       .select({

@@ -1,5 +1,5 @@
 /** The background job that makes image variants, defined on the app's own queue */
-import { createImageVariants, type ImagesConfig } from "./images.js";
+import { createPgImageVariants, type PgImagesConfig } from "./images.js";
 
 /** The part of a `JobQueue` from `@ballast-js/jobs` that's used */
 export type VariantsQueue = {
@@ -9,7 +9,7 @@ export type VariantsQueue = {
   }) => { perform: (payload: { blobId: number }) => Promise<void> };
 };
 
-/** The part of `createWorkClaims` from `@ballast-js/jobs/claims` that's used */
+/** The part of `createPgWorkClaims` from `@ballast-js/jobs/pg/claims` that's used */
 export type VariantsClaims = {
   processClaimed: (work: {
     scope: string;
@@ -25,7 +25,7 @@ export type VariantsClaims = {
 export type VariantsOptions = {
   /** The app's job queue. The resizing job is defined on it. */
   queue: VariantsQueue;
-  /** From `createWorkClaims`: only one run works on a file at a time */
+  /** From `createPgWorkClaims`: only one run works on a file at a time */
   claims: VariantsClaims;
   /**
    * How long a run holds its claim, in case it dies. Longer than the consumer's timeout, and shorter than the queue's
@@ -34,8 +34,8 @@ export type VariantsOptions = {
   leaseMs?: number;
 };
 
-export function defineVariantsJob(config: ImagesConfig, { queue, claims, leaseMs = 2 * 60 * 1000 }: VariantsOptions) {
-  const { generateVariants } = createImageVariants(config);
+export function defineVariantsJob(config: PgImagesConfig, { queue, claims, leaseMs = 2 * 60 * 1000 }: VariantsOptions) {
+  const { generateVariants } = createPgImageVariants(config);
 
   return queue.defineJob({
     name: "generateBlobVariants",

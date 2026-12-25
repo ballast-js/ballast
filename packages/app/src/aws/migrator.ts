@@ -1,5 +1,5 @@
 /**
- * The SST infrastructure for `createMigratorHandler`: the migrator function, and an invocation of it on every deploy.
+ * The SST infrastructure for `createPgMigratorHandler`: the migrator function, and an invocation of it on every deploy.
  *
  * Published as TypeScript source, not compiled: `sst` and `aws` are globals that SST generates inside each app, so only
  * the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
@@ -23,7 +23,7 @@ export type DatabaseMigratorArgs = Omit<
 export type DatabaseMigratorInfraOptions = {
   /** What the function and its run are named from: `<name>Fn` and `<name>Invocation`. */
   name?: string;
-  /** The Drizzle migrations folder, which must match `createMigratorHandler`'s `migrationsFolder`. */
+  /** The Drizzle migrations folder, which must match `createPgMigratorHandler`'s `migrationsFolder`. */
   migrationsFolder?: string;
   /** Resource options for everything created here, such as a region's provider. */
   opts?: ConstructorParameters<typeof sst.aws.Function>[2];

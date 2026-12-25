@@ -132,7 +132,7 @@ export function containerSources(root: string, plugins: readonly BallastPlugin[]
     // Without sweeps there's nothing to lock
     const lock = sweeps.length > 0 ? locks[0] : undefined;
     if (sweeps.length > 0 && !lock) {
-      console.warn("Nothing provides a lock, so every worker runs every sweep: list the database() plugin, or run one");
+      console.warn("Nothing provides a lock, so every worker runs every sweep: list the pgDatabase() plugin, or run one");
     }
     sources.worker = entry(
       root,

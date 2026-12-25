@@ -1,14 +1,14 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool, type PoolConfig } from "pg";
-import { runBackfills, type BackfillHooks, type BackfillResults, type Backfills } from "./backfills.js";
-import { PG_UTC_OPTIONS } from "./pg.js";
+import { runBackfills, type BackfillHooks, type BackfillResults, type Backfills } from "../backfills.js";
+import { PG_UTC_OPTIONS } from "./options.js";
 
-export { runBackfills } from "./backfills.js";
-export type { Backfill, BackfillHooks, BackfillReport, BackfillResults, Backfills } from "./backfills.js";
+export { runBackfills } from "../backfills.js";
+export type { Backfill, BackfillHooks, BackfillReport, BackfillResults, Backfills } from "../backfills.js";
 
 /** How the migrator reaches the database: one of these two, never both. */
-export type MigratorConnection =
+export type PgMigratorConnection =
   | {
       /**
        * Where to migrate, from wherever the app keeps it. The migration's pool gets a UTC session and one connection. A
@@ -26,8 +26,8 @@ export type MigratorConnection =
       connectionString?: never;
     };
 
-export type MigratorOptions = BackfillHooks &
-  MigratorConnection & {
+export type PgMigratorOptions = BackfillHooks &
+  PgMigratorConnection & {
     /**
      * Where the migration SQL and its `meta/` live, as the function's deployment package sees it. Defaults to
      * `./drizzle`: copy the repo's drizzle folder next to the handler in the deploy config.
@@ -37,7 +37,7 @@ export type MigratorOptions = BackfillHooks &
     backfills?: Backfills;
   };
 
-export type MigratorResult = { success: true; backfills: BackfillResults };
+export type PgMigratorResult = { success: true; backfills: BackfillResults };
 
 /**
  * The deployed migrator: a Lambda handler (or any async function) that runs every pending Drizzle migration, then the
@@ -47,9 +47,9 @@ export type MigratorResult = { success: true; backfills: BackfillResults };
  * Backfills run after the migration pool is closed, so they use the app's own database handle. A backfill that fails is
  * reported, not fatal.
  */
-export function createMigratorHandler(
-  options: MigratorOptions,
-): () => Promise<MigratorResult> {
+export function createPgMigratorHandler(
+  options: PgMigratorOptions,
+): () => Promise<PgMigratorResult> {
   const { migrationsFolder = "./drizzle", backfills = [], ...rest } = options;
 
   function resolvePoolConfig(): PoolConfig {

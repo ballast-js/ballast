@@ -20,21 +20,21 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./drizzle": {
-      "types": "./dist/drizzle.d.ts",
-      "default": "./dist/drizzle.js"
+    "./pg/drizzle": {
+      "types": "./dist/pg/drizzle.d.ts",
+      "default": "./dist/pg/drizzle.js"
     },
-    "./server": {
-      "types": "./dist/server.d.ts",
-      "default": "./dist/server.js"
+    "./pg/server": {
+      "types": "./dist/pg/server.d.ts",
+      "default": "./dist/pg/server.js"
     },
     "./s3": {
       "types": "./dist/s3.d.ts",
       "default": "./dist/s3.js"
     },
-    "./images": {
-      "types": "./dist/images.d.ts",
-      "default": "./dist/images.js"
+    "./pg/images": {
+      "types": "./dist/pg/images.d.ts",
+      "default": "./dist/pg/images.js"
     },
     "./client": {
       "types": "./dist/client.d.ts",

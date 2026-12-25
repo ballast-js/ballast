@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
-import { lockAdvisory, withAdvisoryLock } from "../src/index.js";
+import { lockPgAdvisory, withPgAdvisoryLock } from "../src/index.js";
 import type { DbOrTx } from "../src/types.js";
 
 // Locks only contend between sessions, so these use their own pool of real connections rather than the single
@@ -26,7 +26,7 @@ describe("advisory locks", () => {
   afterAll(() => pool.end());
 
   it("returns what the callback returns, holding the lock only until then", async () => {
-    const result = await withAdvisoryLock(db, "list:1", async () => {
+    const result = await withPgAdvisoryLock(db, "list:1", async () => {
       expect(await isFree("list:1")).toBe(false);
       expect(await isFree("list:2")).toBe(true);
       return "done";
@@ -37,7 +37,7 @@ describe("advisory locks", () => {
 
   it("releases the lock when the callback throws", async () => {
     await expect(
-      withAdvisoryLock(db, "list:1", async () => {
+      withPgAdvisoryLock(db, "list:1", async () => {
         throw new Error("no");
       }),
     ).rejects.toThrow("no");
@@ -51,13 +51,13 @@ describe("advisory locks", () => {
     let locked!: () => void;
     const firstHasLock = new Promise<void>((resolve) => (locked = resolve));
 
-    const first = withAdvisoryLock(db, "list:1", async () => {
+    const first = withPgAdvisoryLock(db, "list:1", async () => {
       locked();
       await released;
       order.push("first");
     });
     await firstHasLock;
-    const second = withAdvisoryLock(db, "list:1", async () => {
+    const second = withPgAdvisoryLock(db, "list:1", async () => {
       order.push("second");
     });
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -70,7 +70,7 @@ describe("advisory locks", () => {
 
   it("holds a lock taken in a nested transaction until the outer one ends", async () => {
     await db.transaction(async (tx) => {
-      await withAdvisoryLock(tx, "list:1", async () => {});
+      await withPgAdvisoryLock(tx, "list:1", async () => {});
       expect(await isFree("list:1")).toBe(false);
     });
     expect(await isFree("list:1")).toBe(true);
@@ -78,9 +78,9 @@ describe("advisory locks", () => {
 
   it("accepts a database or a transaction, but locks only in a transaction", () => {
     const either = db as DbOrTx<Db>;
-    expectTypeOf(() => withAdvisoryLock(either, "k", async () => 1)).returns.resolves.toEqualTypeOf<number>();
-    expectTypeOf(() => withAdvisoryLock(db, "k", async (tx) => tx.rollback)).toBeFunction();
+    expectTypeOf(() => withPgAdvisoryLock(either, "k", async () => 1)).returns.resolves.toEqualTypeOf<number>();
+    expectTypeOf(() => withPgAdvisoryLock(db, "k", async (tx) => tx.rollback)).toBeFunction();
     // @ts-expect-error a lock taken outside a transaction is released at once
-    expectTypeOf(() => lockAdvisory(db, "k")).toBeFunction();
+    expectTypeOf(() => lockPgAdvisory(db, "k")).toBeFunction();
   });
 });

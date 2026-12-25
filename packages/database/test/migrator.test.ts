@@ -1,6 +1,6 @@
 import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createMigratorHandler, runBackfills, type Backfills } from "../src/migrator.js";
+import { createPgMigratorHandler, runBackfills, type Backfills } from "../src/pg/migrator.js";
 import { migrationsFolder } from "./testDb.js";
 
 describe("runBackfills", () => {
@@ -46,7 +46,7 @@ describe("runBackfills", () => {
   });
 });
 
-describe("createMigratorHandler", () => {
+describe("createPgMigratorHandler", () => {
   const base = new URL(process.env["TEST_DATABASE_URL"]!);
   const scratchName = `${base.pathname.slice(1)}_migrator_${process.env["VITEST_POOL_ID"] ?? "0"}`;
   const scratchUrl = new URL(base);
@@ -86,7 +86,7 @@ describe("createMigratorHandler", () => {
       await withScratch((c) => c.query(`INSERT INTO widgets (name) VALUES ('backfilled') ON CONFLICT DO NOTHING`));
       return { problems: [] };
     };
-    const handler = createMigratorHandler({ migrationsFolder, poolConfig, backfills: [["seed-widgets", backfill]] });
+    const handler = createPgMigratorHandler({ migrationsFolder, poolConfig, backfills: [["seed-widgets", backfill]] });
     const result = await handler();
     expect(result).toEqual({ success: true, backfills: { "seed-widgets": { problems: [] } } });
     const { rows } = await withScratch((c) => c.query(`SELECT name FROM widgets`));
@@ -94,14 +94,14 @@ describe("createMigratorHandler", () => {
   });
 
   it("is safe to run on every deploy", async () => {
-    const handler = createMigratorHandler({ migrationsFolder, poolConfig });
+    const handler = createPgMigratorHandler({ migrationsFolder, poolConfig });
     await handler();
     await expect(handler()).resolves.toMatchObject({ success: true });
   });
 
   it("fails, without running backfills, when the migration fails", async () => {
     const ran = vi.fn<() => Promise<{ problems: string[] }>>(async () => ({ problems: [] }));
-    const handler = createMigratorHandler({
+    const handler = createPgMigratorHandler({
       migrationsFolder: "/nonexistent/drizzle",
       poolConfig,
       backfills: [["never", ran]],
@@ -112,7 +112,7 @@ describe("createMigratorHandler", () => {
 
   it("doesn't fail the deploy when a backfill throws", async () => {
     const onError = vi.fn<(name: string, error: unknown) => void>();
-    const handler = createMigratorHandler({
+    const handler = createPgMigratorHandler({
       migrationsFolder,
       poolConfig,
       onError,
@@ -123,13 +123,13 @@ describe("createMigratorHandler", () => {
   });
 
   it("migrates the database named by connectionString", async () => {
-    await createMigratorHandler({ migrationsFolder, connectionString: () => scratchUrl.toString() })();
+    await createPgMigratorHandler({ migrationsFolder, connectionString: () => scratchUrl.toString() })();
     const { rows } = await withScratch((c) => c.query(`SELECT name FROM widgets`));
     expect(rows).toEqual([]);
   });
 
   it("refuses an empty connectionString rather than using pg's defaults", async () => {
-    await expect(createMigratorHandler({ migrationsFolder, connectionString: "" })()).rejects.toThrow(
+    await expect(createPgMigratorHandler({ migrationsFolder, connectionString: "" })()).rejects.toThrow(
       /connectionString is empty/,
     );
   });

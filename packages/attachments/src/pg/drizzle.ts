@@ -15,12 +15,12 @@ import {
  * set itself to null when the user is deleted:
  *
  * ```ts
- * export const { blobs, attachments, blobVariants } = attachmentTables(
+ * export const { blobs, attachments, blobVariants } = pgAttachmentTables(
  *   text("created_by_id").references(() => user.id, { onDelete: "set null" }),
  * );
  * ```
  */
-export function attachmentTables<TUploader extends PgColumnBuilderBase>(uploader: TUploader) {
+export function pgAttachmentTables<TUploader extends PgColumnBuilderBase>(uploader: TUploader) {
   // One file in the bucket
   const blobs = pgTable(
     "blobs",
@@ -84,4 +84,4 @@ export function attachmentTables<TUploader extends PgColumnBuilderBase>(uploader
   return { blobs, attachments, blobVariants };
 }
 
-export type AttachmentTables = ReturnType<typeof attachmentTables<PgColumnBuilderBase>>;
+export type PgAttachmentTables = ReturnType<typeof pgAttachmentTables<PgColumnBuilderBase>>;

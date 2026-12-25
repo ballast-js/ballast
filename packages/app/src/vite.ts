@@ -50,7 +50,7 @@ function transformsModule(root: string, side: Side, refs: ModuleRef[]) {
  * export default defineConfig({ plugins: [ballast(), reactRouter()] });
  * ```
  *
- * Without a config, all three are empty. For drizzle, list `database()` from `@ballast-js/database/plugin` in the
+ * Without a config, all three are empty. For drizzle, list `pgDatabase()` from `@ballast-js/database/plugin` in the
  * config.
  */
 export function ballast(options: BallastViteOptions = {}): Plugin {

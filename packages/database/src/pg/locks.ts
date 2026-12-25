@@ -15,7 +15,7 @@ type Transaction = Executor & { rollback: () => never };
  * Advisory locks only exclude code that asks for the same key; nothing stops a write that skips the lock. Every user of
  * the database shares the keys, so say what a key is for: `tier_capacity:12:3`, not `12:3`.
  */
-export async function lockAdvisory(tx: Transaction, key: string): Promise<void> {
+export async function lockPgAdvisory(tx: Transaction, key: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
 }
 
@@ -27,18 +27,18 @@ export async function lockAdvisory(tx: Transaction, key: string): Promise<void> 
  * returns.
  *
  * ```ts
- * await withAdvisoryLock(db, `project_files:${projectId}`, async (tx) => {
+ * await withPgAdvisoryLock(db, `project_files:${projectId}`, async (tx) => {
  *   // read the highest position, insert one more
  * });
  * ```
  */
-export async function withAdvisoryLock<TTx extends Transaction, T>(
+export async function withPgAdvisoryLock<TTx extends Transaction, T>(
   dbOrTx: { transaction: <R>(callback: (tx: TTx) => Promise<R>) => Promise<R> },
   key: string,
   fn: (tx: TTx) => Promise<T>,
 ): Promise<T> {
   return dbOrTx.transaction(async (tx) => {
-    await lockAdvisory(tx, key);
+    await lockPgAdvisory(tx, key);
     return fn(tx);
   });
 }

@@ -1,7 +1,7 @@
 import { Pool, type PoolConfig } from "pg";
-import { PG_UTC_OPTIONS } from "./pg.js";
+import { PG_UTC_OPTIONS } from "./options.js";
 
-export type CreatePoolOptions = PoolConfig & {
+export type CreatePgPoolOptions = PoolConfig & {
   /** A connection that was sitting idle in the pool broke. Defaults to `console.error`. */
   onError?: (error: Error) => void;
 };
@@ -18,10 +18,10 @@ export type CreatePoolOptions = PoolConfig & {
  * It also listens for the pool's `error` event, without which a dropped idle connection would crash the process.
  *
  * ```ts
- * const db = drizzle({ client: createPool({ connectionString: env.DATABASE_URL }), schema });
+ * const db = drizzle({ client: createPgPool({ connectionString: env.DATABASE_URL }), schema });
  * ```
  */
-export function createPool({ onError, max, idleTimeoutMillis, allowExitOnIdle, options, ...config }: CreatePoolOptions = {}): Pool {
+export function createPgPool({ onError, max, idleTimeoutMillis, allowExitOnIdle, options, ...config }: CreatePgPoolOptions = {}): Pool {
   const pool = new Pool({
     ...config,
     max: max ?? 3,

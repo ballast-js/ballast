@@ -1,11 +1,11 @@
-import { workClaimsTable } from "@ballast-js/jobs/claims";
+import { pgWorkClaimsTable } from "@ballast-js/jobs/pg/claims";
 import { pgTable, text } from "drizzle-orm/pg-core";
-import { attachmentTables } from "../src/drizzle.js";
+import { pgAttachmentTables } from "../src/pg/drizzle.js";
 
 export const users = pgTable("users", { id: text("id").primaryKey() });
 
-export const { blobs, attachments, blobVariants } = attachmentTables(
+export const { blobs, attachments, blobVariants } = pgAttachmentTables(
   text("created_by_id").references(() => users.id, { onDelete: "set null" }),
 );
 
-export const workClaims = workClaimsTable();
+export const workClaims = pgWorkClaimsTable();

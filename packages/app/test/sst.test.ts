@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { defineConfig, deployed, secret } from "@ballast-js/config";
 import { images } from "@ballast-js/attachments/plugin";
-import { database } from "@ballast-js/database/plugin";
+import { pgDatabase } from "@ballast-js/database/plugin";
 import { jobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
 import { defineBallast } from "../src/config.js";
 import { appInfra } from "../src/aws/appInfra.js";
@@ -57,7 +57,7 @@ const manifest = defineConfig({
 });
 
 const base = {
-  config: defineBallast({ manifest, plugins: [database({ migrator: true })] }),
+  config: defineBallast({ manifest, plugins: [pgDatabase({ migrator: true })] }),
   values: { SENTRY_DSN: "dsn" },
   web: { name: "Web" },
 };
@@ -65,7 +65,7 @@ const base = {
 /** The base app, with a config listing the jobs plugin */
 const withJobs = {
   ...base,
-  config: defineBallast({ manifest, plugins: [database({ migrator: true }), jobs({ queue: "./app/jobs" })] }),
+  config: defineBallast({ manifest, plugins: [pgDatabase({ migrator: true }), jobs({ queue: "./app/jobs" })] }),
 };
 
 /** The same, with a sweep too */
@@ -74,7 +74,7 @@ const withJobsAndSweeps = {
   config: defineBallast({
     manifest,
     plugins: [
-      database({ migrator: true }),
+      pgDatabase({ migrator: true }),
       jobs({ queue: "./app/jobs" }),
       sweeps({ schedules: { cleanup: { every: "1 day" } }, handlerDir: "handlers" }),
     ],
@@ -316,7 +316,7 @@ describe("appInfra", () => {
       ...base,
       config: defineBallast({
         manifest,
-        plugins: [database({ migrator: { poolConfig: "./app/pool", backfills: "some-package/backfills", migrationsFolder: "db" } })],
+        plugins: [pgDatabase({ migrator: { poolConfig: "./app/pool", backfills: "some-package/backfills", migrationsFolder: "db" } })],
       }),
       pluginOptions: { database: { function: { memory: "1 GB" } } },
     });
@@ -351,7 +351,7 @@ describe("appInfra", () => {
   });
 
   it("creates no migrator unless the database plugin is asked to", async () => {
-    await appInfra({ ...base, config: defineBallast({ manifest, plugins: [database()] }) });
+    await appInfra({ ...base, config: defineBallast({ manifest, plugins: [pgDatabase()] }) });
     expect(find("Function")).toEqual([]);
     expect(find("React")[0]!.opts.dependsOn).toEqual([]);
   });
@@ -516,7 +516,7 @@ describe("appInfra with a Ballast config", () => {
   });
 
   it("lets a plugin import something after it's been loaded, as a build hook does", async () => {
-    await appInfra({ ...options, config: { ...config, plugins: [...config.plugins, database({ migrator: true })] } });
+    await appInfra({ ...options, config: { ...config, plugins: [...config.plugins, pgDatabase({ migrator: true })] } });
     const fn = find("Function", "MigratorFn")[0]!.args;
     await expect(fn.hook.postbuild("/dir")).resolves.toBeUndefined();
     expect((globalThis as any).lastBuilt).toBe("/dir");
@@ -607,7 +607,7 @@ describe("appInfra with the images plugin", () => {
   it("installs it in the jobs consumer when there are jobs", async () => {
     await appInfra({
       ...base,
-      config: defineBallast({ manifest, plugins: [database({ migrator: true }), jobs({ queue: "./app/jobs" }), images()] }),
+      config: defineBallast({ manifest, plugins: [pgDatabase({ migrator: true }), jobs({ queue: "./app/jobs" }), images()] }),
     });
     expect(subscriptions[0]!.args.nodejs.install).toEqual(["sharp"]);
     const server: any = {};

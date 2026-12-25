@@ -20,21 +20,21 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./pool": {
-      "types": "./dist/pool.d.ts",
-      "default": "./dist/pool.js"
+    "./pg/pool": {
+      "types": "./dist/pg/pool.d.ts",
+      "default": "./dist/pg/pool.js"
     },
-    "./testing": {
-      "types": "./dist/testing.d.ts",
-      "default": "./dist/testing.js"
+    "./pg/testing": {
+      "types": "./dist/pg/testing.d.ts",
+      "default": "./dist/pg/testing.js"
     },
-    "./migrator": {
-      "types": "./dist/migrator.d.ts",
-      "default": "./dist/migrator.js"
+    "./pg/migrator": {
+      "types": "./dist/pg/migrator.d.ts",
+      "default": "./dist/pg/migrator.js"
     },
-    "./lambda": {
-      "types": "./dist/lambda.d.ts",
-      "default": "./dist/lambda.js"
+    "./pg/lambda": {
+      "types": "./dist/pg/lambda.d.ts",
+      "default": "./dist/pg/lambda.js"
     },
     "./react-router": {
       "types": "./dist/react-router.d.ts",
@@ -48,9 +48,9 @@
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"
     },
-    "./node": {
-      "types": "./dist/node.d.ts",
-      "default": "./dist/node.js"
+    "./pg/node": {
+      "types": "./dist/pg/node.d.ts",
+      "default": "./dist/pg/node.js"
     },
     "./libsql/migrator": {
       "types": "./dist/libsql/migrator.d.ts",

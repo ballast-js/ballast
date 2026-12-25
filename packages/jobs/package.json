@@ -20,9 +20,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./claims": {
-      "types": "./dist/claims.d.ts",
-      "default": "./dist/claims.js"
+    "./pg/claims": {
+      "types": "./dist/pg/claims.d.ts",
+      "default": "./dist/pg/claims.js"
     },
     "./sqs": {
       "types": "./dist/sqs.d.ts",

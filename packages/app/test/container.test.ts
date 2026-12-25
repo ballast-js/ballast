@@ -1,4 +1,4 @@
-import { database, libsqlDatabase } from "@ballast-js/database/plugin";
+import { pgDatabase, libsqlDatabase } from "@ballast-js/database/plugin";
 import { jobs, pgBossJobs, sweeps } from "@ballast-js/jobs/plugin";
 import { describe, expect, it, vi } from "vitest";
 
@@ -9,12 +9,12 @@ const schedules = sweeps({ schedules: { tidy: { every: "5 minutes" } }, handlerD
 describe("containerSources", () => {
   it("writes a release entry for the migrator and a worker for jobs and sweeps", () => {
     const { release, worker } = containerSources("/app", [
-      database({ migrator: true }),
+      pgDatabase({ migrator: true }),
       jobs({ queue: "./app/jobs" }),
       schedules,
     ]);
 
-    expect(release).toContain('import { createNodeMigrator } from "@ballast-js/database/node";');
+    expect(release).toContain('import { createNodeMigrator } from "@ballast-js/database/pg/node";');
     expect(release).toContain("await run(createNodeMigrator({ errors: ballastErrors }));");
     expect(worker).toContain('import { jobs } from "../../app/jobs";');
     expect(worker).toContain('import { handler as sweep0 } from "../../app/handlers/tidy";');
@@ -29,7 +29,7 @@ describe("containerSources", () => {
   });
 
   it("writes nothing when nothing is needed", () => {
-    expect(containerSources("/app", [database()])).toEqual({});
+    expect(containerSources("/app", [pgDatabase()])).toEqual({});
   });
 
   it("warns that sweeps aren't locked without the database plugin", () => {

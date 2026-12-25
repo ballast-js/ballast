@@ -1,5 +1,5 @@
 /**
- * The deployed migrator for a libSQL database (SQLite, in a file or hosted, as on Turso): `createMigratorHandler`'s
+ * The deployed migrator for a libSQL database (SQLite, in a file or hosted, as on Turso): `createPgMigratorHandler`'s
  * counterpart. It takes the client's maker rather than importing one, as a Lambda wants `@libsql/client/web`, which has
  * no native code, and a file needs `@libsql/client`.
  */
@@ -8,6 +8,8 @@ import type { Client, Config } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql/web";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { runBackfills, type BackfillHooks, type BackfillResults, type Backfills } from "../backfills.js";
+
+export type { Backfill, BackfillHooks, BackfillReport, BackfillResults, Backfills } from "../backfills.js";
 
 export type LibsqlMigratorOptions = BackfillHooks & {
   /** `createClient`, from `@libsql/client` or `@libsql/client/web` */

@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineAttachments, IMAGE_CONTENT_TYPES, maxUploadBytes, variantUrl } from "../src/index.js";
-import { AttachmentsChangedError, createAttachments } from "../src/server.js";
+import { AttachmentsChangedError, createPgAttachments } from "../src/pg/server.js";
 import { memoryStore } from "../src/testing.js";
 import { db, emptyDb, insertAttachment, insertBlob, insertTestUser, pool } from "./db.js";
 import * as tables from "./schema.js";
@@ -36,7 +36,7 @@ const {
   purgeUnattachedBlobs,
   removeAttachment,
   reorderAttachments,
-} = createAttachments<string>({
+} = createPgAttachments<string>({
   db,
   tables,
   definitions,
@@ -120,7 +120,7 @@ describe("files of any type", () => {
     classified_ad: { photos: PHOTOS },
     project: { files: { many: true, max: 20, contentTypes: "any", maxBytes: 10 * 1024 * 1024 } },
   });
-  const { attachBlob, createDirectUpload } = createAttachments<string>({ db, tables, definitions: downloads, store });
+  const { attachBlob, createDirectUpload } = createPgAttachments<string>({ db, tables, definitions: downloads, store });
   const upload = async (options: Parameters<typeof createDirectUpload>[0]) => createDirectUpload(options, db);
   const attachPhoto = (recordId: number, blobId: number, actorId: string) =>
     attachBlob({ recordType: "classified_ad", recordId, name: "photos", blobId, actorId }, db);

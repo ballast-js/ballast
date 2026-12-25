@@ -8,10 +8,10 @@
  *
  * Who may change a record is the app's to decide, before calling these.
  */
-import { withAdvisoryLock } from "@ballast-js/database";
+import { withPgAdvisoryLock } from "@ballast-js/database";
 import { and, asc, eq, inArray, lt, max, notExists, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import type { AttachmentTables } from "./drizzle.js";
+import type { PgAttachmentTables } from "./drizzle.js";
 import { defineVariantsJob, type VariantsOptions } from "./variants-job.js";
 import {
   acceptsAnyContentType,
@@ -23,8 +23,8 @@ import {
   uploadContentTypes,
   variantUrl,
   type AttachmentDefinitions,
-} from "./index.js";
-import { downloadDisposition, newUploadKey, type FileStore } from "./store.js";
+} from "../index.js";
+import { downloadDisposition, newUploadKey, type FileStore } from "../store.js";
 
 export {
   downloadDisposition,
@@ -34,13 +34,13 @@ export {
   type PresignRequest,
   type PresignedUpload,
   type StoredObjectInfo,
-} from "./store.js";
+} from "../store.js";
 
 /** Any drizzle Postgres database or transaction */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Db = PgDatabase<PgQueryResultHKT, any, any>;
+export type PgDb = PgDatabase<PgQueryResultHKT, any, any>;
 /** Enough to read with, so an app's read-only handle fits */
-export type ReadDb = Pick<Db, "select">;
+export type PgReadDb = Pick<PgDb, "select">;
 
 export type Attachment = {
   id: number;
@@ -74,8 +74,8 @@ export type AttachedFile = {
 
 export type AttachmentsConfig = {
   /** Used when a call isn't given one */
-  db: Db;
-  tables: AttachmentTables;
+  db: PgDb;
+  tables: PgAttachmentTables;
   definitions: AttachmentDefinitions;
   store: FileStore;
   /**
@@ -85,13 +85,13 @@ export type AttachmentsConfig = {
   onAttached?: (attached: AttachedFile) => Promise<unknown>;
   /**
    * Has images' variants made in a background job, which is defined on your queue and queued on each attach. Call
-   * `createAttachments` once per queue: job names have to be unique.
+   * `createPgAttachments` once per queue: job names have to be unique.
    */
   variants?: VariantsOptions;
 };
 
 /** `TId` is the type of the uploader's id */
-export function createAttachments<TId extends string | number>({
+export function createPgAttachments<TId extends string | number>({
   db,
   tables,
   definitions,
@@ -107,7 +107,7 @@ export function createAttachments<TId extends string | number>({
 
   /** Queues the job that makes a blob's variants: for backfills and repairs, as attaching does it for new files */
   async function queueVariants(blobId: number): Promise<void> {
-    if (!variantsJob) throw new Error("Give createAttachments `variants` to queue the job that makes them");
+    if (!variantsJob) throw new Error("Give createPgAttachments `variants` to queue the job that makes them");
     await variantsJob.perform({ blobId });
   }
 
@@ -134,7 +134,7 @@ export function createAttachments<TId extends string | number>({
       /** Make the file readable by anyone, for a bucket whose files aren't public by default */
       publicRead?: boolean;
     },
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
   ): Promise<{ blobId: number; uploadUrl: string; headers: Record<string, string> } | { error: string }> {
     // A browser reports no type for a file it doesn't know
     const type = contentType || (anyContentType ? "application/octet-stream" : "");
@@ -182,7 +182,7 @@ export function createAttachments<TId extends string | number>({
    */
   async function deleteBlobRow(
     blob: { id: number; key: string },
-    dbOrTx: Db,
+    dbOrTx: PgDb,
   ): Promise<string[]> {
     const variants = await dbOrTx
       .select({ key: blobVariants.key })
@@ -195,7 +195,7 @@ export function createAttachments<TId extends string | number>({
   /** deleteBlobRow, and the stored files with it. */
   async function purgeBlob(
     blob: { id: number; key: string },
-    dbOrTx: Db,
+    dbOrTx: PgDb,
   ): Promise<void> {
     for (const key of await deleteBlobRow(blob, dbOrTx)) {
       await store.delete(key);
@@ -224,7 +224,7 @@ export function createAttachments<TId extends string | number>({
       blobId: number;
       actorId: TId;
     },
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
   ): Promise<AttachResult> {
     const definition = attachmentDefinition(definitions, recordType, name);
     if (!definition) return { error: "That can't have files attached" };
@@ -289,10 +289,10 @@ export function createAttachments<TId extends string | number>({
         byteSize: number;
       };
     },
-    dbOrTx: Db,
+    dbOrTx: PgDb,
   ): Promise<AttachResult> {
     const record = String(recordId);
-    const result = await withAdvisoryLock(
+    const result = await withPgAdvisoryLock(
       dbOrTx,
       `attachments:${recordType}:${record}:${name}`,
       async (tx) => {
@@ -392,7 +392,7 @@ export function createAttachments<TId extends string | number>({
       createdById: TId | null;
       allowOversize?: boolean;
     },
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
   ): Promise<AttachResult> {
     const definition = attachmentDefinition(definitions, recordType, name);
     if (!definition) return { error: "That can't have files attached" };
@@ -437,7 +437,7 @@ export function createAttachments<TId extends string | number>({
     recordType: string,
     recordIds: (string | number)[],
     name: string,
-    dbOrTx: ReadDb = db,
+    dbOrTx: PgReadDb = db,
     { withVariants = true }: { withVariants?: boolean } = {},
   ): Promise<Map<string, Attachment[]>> {
     const byRecord = new Map<string, Attachment[]>();
@@ -510,7 +510,7 @@ export function createAttachments<TId extends string | number>({
     recordType: string,
     recordIds: (string | number)[],
     name: string,
-    dbOrTx: ReadDb = db,
+    dbOrTx: PgReadDb = db,
     variant?: string,
   ): Promise<Map<string, string>> {
     const byRecord = await getAttachments(recordType, recordIds, name, dbOrTx, {
@@ -540,7 +540,7 @@ export function createAttachments<TId extends string | number>({
       recordId,
       attachmentId,
     }: { recordType: string; recordId: string | number; attachmentId: number },
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
   ): Promise<boolean> {
     const [found] = await dbOrTx
       .select({ blobId: blobs.id, key: blobs.key })
@@ -566,7 +566,7 @@ export function createAttachments<TId extends string | number>({
   async function purgeAttachments(
     recordType: string,
     recordId: string | number,
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
     name?: string,
   ): Promise<void> {
     const found = await dbOrTx
@@ -593,7 +593,7 @@ export function createAttachments<TId extends string | number>({
   async function detachAttachments(
     recordType: string,
     recordId: string | number,
-    dbOrTx: Db,
+    dbOrTx: PgDb,
   ): Promise<string[]> {
     const found = await dbOrTx
       .select({ blobId: blobs.id, key: blobs.key })
@@ -624,7 +624,7 @@ export function createAttachments<TId extends string | number>({
    */
   async function purgeUnattachedBlobs(
     olderThan: Date,
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
     limit = 1000,
   ): Promise<number> {
     const unattached = (blobId: typeof blobs.id) =>
@@ -678,10 +678,10 @@ export function createAttachments<TId extends string | number>({
       name: string;
       orderedIds: number[];
     },
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
   ): Promise<void> {
     const record = String(recordId);
-    await withAdvisoryLock(
+    await withPgAdvisoryLock(
       dbOrTx,
       `attachments:${recordType}:${record}:${name}`,
       async (tx) => {

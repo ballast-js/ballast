@@ -189,7 +189,7 @@ The Sentry SDK is your app's own, passed in, so there's only one instance.
 
 ### Tracing
 
-The recommended setup is `tracing` on in both files (as above) and the `database()` plugin in the config. Together they give you, in Sentry:
+The recommended setup is `tracing` on in both files (as above) and the `pgDatabase()` plugin in the config. Together they give you, in Sentry:
 
 - a trace per request, with the page load, the server's loaders, actions and middleware, and the browser's later data requests all linked: a client-side navigation continues the browser's trace on the server
 - every database query under the loader or middleware that ran it, with its statement (parameterized: `$1`, not the values) and the time spent connecting

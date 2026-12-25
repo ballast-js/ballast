@@ -1,7 +1,7 @@
 import type { HandlerSource, ReleaseTaskNeed } from "@ballast-js/core/needs";
 import type { BallastPlugin } from "@ballast-js/core/plugin";
 
-export type DatabaseMigratorOptions = {
+export type PgMigratorPluginOptions = {
   /**
    * A module whose default export takes the database's URL and returns the settings for the migration's pool (a
    * `PoolConfig` from `pg`), for TLS settings and the like. Keep `PG_UTC_OPTIONS` in them. A path starting with `.` is
@@ -14,12 +14,12 @@ export type DatabaseMigratorOptions = {
   migrationsFolder?: string;
 };
 
-export type DatabasePluginOptions = {
+export type PgDatabasePluginOptions = {
   /**
    * Run the Drizzle migrations on every deploy, before the new code goes live. `true` connects to the `DATABASE_URL`
    * setting as it is.
    */
-  migrator?: boolean | DatabaseMigratorOptions;
+  migrator?: boolean | PgMigratorPluginOptions;
 };
 
 export type DatabaseDeployOptions = {
@@ -32,12 +32,12 @@ export type DatabaseDeployOptions = {
  * `appInfra` create the migrator, which the web app and everything else that runs app code waits for.
  *
  * ```ts
- * database({ migrator: { backfills: "./app/lib/backfills" } })
+ * pgDatabase({ migrator: { backfills: "./app/lib/backfills" } })
  * ```
  */
-export function database({
+export function pgDatabase({
   migrator,
-}: DatabasePluginOptions = {}): BallastPlugin<"database", DatabaseDeployOptions> {
+}: PgDatabasePluginOptions = {}): BallastPlugin<"database", DatabaseDeployOptions> {
   const options = typeof migrator === "object" ? migrator : {};
   return {
     name: "database",
@@ -46,7 +46,7 @@ export function database({
       ...(migrator ? [migration(options)] : []),
       {
         kind: "lock",
-        node: generated("createNodeLock", "@ballast-js/database/node", { poolConfig: options.poolConfig }),
+        node: generated("createNodeLock", "@ballast-js/database/pg/node", { poolConfig: options.poolConfig }),
       },
     ],
   };
@@ -70,7 +70,7 @@ export type LibsqlDatabasePluginOptions = {
 };
 
 /**
- * For `ballast.config.ts`, in place of `database()`, for a SQLite database reached through libSQL: a file in a
+ * For `ballast.config.ts`, in place of `pgDatabase()`, for a SQLite database reached through libSQL: a file in a
  * container, or a hosted one such as Turso. It provides no lock, so run one worker.
  *
  * ```ts
@@ -90,8 +90,8 @@ export function libsqlDatabase({
   };
 }
 
-function migration({ poolConfig, backfills, migrationsFolder }: DatabaseMigratorOptions): ReleaseTaskNeed {
-  return releaseTask("@ballast-js/database", { poolConfig, backfills }, migrationsFolder);
+function migration({ poolConfig, backfills, migrationsFolder }: PgMigratorPluginOptions): ReleaseTaskNeed {
+  return releaseTask("@ballast-js/database/pg", { poolConfig, backfills }, migrationsFolder);
 }
 
 /** The migrator's release step, from the `lambda` and `node` modules under `from` */

@@ -31,7 +31,7 @@ export type LibsqlTestDatabase<TSchema extends SchemaOf> = {
 const NOT_READY = "Test database not initialized; call setupDb() in beforeAll";
 
 /**
- * A SQLite database for tests, needing no server: `createTestDatabase`'s counterpart. Each test file gets a database in
+ * A SQLite database for tests, needing no server: `createPgTestDatabase`'s counterpart. Each test file gets a database in
  * a temporary file, so files can run in parallel. Tests are isolated by copying the file back, so code under test can
  * open transactions of its own. Fetch `db`'s query builders after `resetDb()`, not before: each test has a new
  * connection.
