@@ -434,6 +434,7 @@ __metadata:
     "@ballast-js/core": "workspace:^"
     "@ballast-js/database": "workspace:^"
     "@ballast-js/jobs": "workspace:^"
+    "@libsql/client": "npm:^0.18.0"
     "@types/node": "npm:^24"
     "@types/pg": "npm:^8"
     drizzle-kit: "npm:^0.31.11"

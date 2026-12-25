@@ -67,6 +67,10 @@
     "./libsql/testing": {
       "types": "./dist/libsql/testing.d.ts",
       "default": "./dist/libsql/testing.js"
+    },
+    "./libsql/busy": {
+      "types": "./dist/libsql/busy.d.ts",
+      "default": "./dist/libsql/busy.js"
     }
   },
   "scripts": {

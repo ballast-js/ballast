@@ -1,6 +1,6 @@
 # @ballast-js/attachments
 
-Files attached to records, in the style of ActiveStorage, for Postgres with drizzle and S3. The browser uploads
+Files attached to records, in the style of ActiveStorage, for Postgres or SQLite with drizzle, and S3. The browser uploads
 straight to the bucket; the server checks what arrived before attaching it. The package keeps the files and their
 bookkeeping; who may change a record, the routes and the pages are the app's.
 
@@ -88,6 +88,20 @@ With `acls: false`, an upload that asks to be `publicRead` is refused, so make t
 `keyFromUrl` no longer recognizes the ones saved before.
 
 The bucket, its CORS rules and the credentials are yours to set up.
+
+## SQLite
+
+Through [libSQL](../database/README.md#sqlite-with-libsql), import from `libsql/` in place of `pg/`, here and below:
+
+| Postgres | SQLite |
+| --- | --- |
+| `@ballast-js/attachments/pg/drizzle`, `pgAttachmentTables` | `@ballast-js/attachments/libsql/drizzle`, `libsqlAttachmentTables` |
+| `@ballast-js/attachments/pg/server`, `createPgAttachments` | `@ballast-js/attachments/libsql/server`, `createLibsqlAttachments` |
+| `@ballast-js/attachments/pg/images`, `createPgImageVariants` | `@ballast-js/attachments/libsql/images`, `createLibsqlImageVariants` |
+| `createPgWorkClaims`, for variants | `createLibsqlWorkClaims` |
+
+The uploader's column is a SQLite one, such as `text("created_by_id").references(() => user.id, { onDelete: "set null" })`
+from `drizzle-orm/sqlite-core`. Deleting a blob's row relies on foreign keys being enforced, as libSQL does by default.
 
 ## Upload and attach
 
