@@ -24,6 +24,10 @@
       "types": "./dist/pg/claims.d.ts",
       "default": "./dist/pg/claims.js"
     },
+    "./libsql/claims": {
+      "types": "./dist/libsql/claims.d.ts",
+      "default": "./dist/libsql/claims.js"
+    },
     "./sqs": {
       "types": "./dist/sqs.d.ts",
       "default": "./dist/sqs.js"

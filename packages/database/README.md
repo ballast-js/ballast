@@ -7,7 +7,7 @@ Peer dependencies: `drizzle-orm` ^0.45, and the driver for your database: `pg` ^
 SQLite. `react-router` is optional, needed only for `/react-router`.
 
 **Which databases.** Postgres, with the node-postgres (`pg`) driver, and [SQLite through libSQL](#sqlite-with-libsql),
-which is newer and covers less: there are no advisory locks, and the work claims of `@ballast-js/jobs` and the files of
+which is newer and covers less: there are no advisory locks, and the files of
 `@ballast-js/attachments` still need Postgres. The types are generic over the database handle, so they work for any
 Drizzle database.
 
