@@ -1,5 +1,51 @@
 # @ballast-js/app
 
+## 0.11.0
+
+### Minor Changes
+
+- [#114](https://github.com/ballast-js/ballast/pull/114) [`11cbbb3`](https://github.com/ballast-js/ballast/commit/11cbbb3a3b43841f5842dac048bf7b5f572e6ad7) - **Breaking:** what assumes SQS, SES or SST now says so.
+
+  | Before                                                                       | After                                                             |
+  | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+  | `jobs()`                                                                     | `sqsJobs()`                                                       |
+  | `@ballast-js/jobs/runtime`                                                   | `@ballast-js/jobs/sqs-runtime`                                    |
+  | `JobsDeployOptions`                                                          | `SqsJobsDeployOptions`                                            |
+  | `mail()`                                                                     | `sesMail()`                                                       |
+  | `appInfra`, `AppInfraOptions`                                                | `sstAppInfra`, `SstAppInfraOptions`                               |
+  | `jobsQueueInfra`, `sweepsInfra`, `databaseMigratorInfra`                     | `sstSqsQueueInfra`, `sstSweepsInfra`, `sstMigratorInfra`          |
+  | `@ballast-js/config/console`, `openConsole`                                  | `@ballast-js/config/sst-console`, `openSstConsole`                |
+  | `configInfra`, `DeployValues`, `LinkedSecret`                                | `sstConfigInfra`, `SstDeployValues`, `SstLinkedSecret`            |
+  | `@ballast-js/database/pg/lambda`, `/libsql/lambda`, `createDeployedMigrator` | `@ballast-js/database/pg/sst`, `/libsql/sst`, `createSstMigrator` |
+
+  For plugin authors: a plugin's `infra` is now `sstInfra`, and the types for it start with `Sst`, such as `SstAppInfraTransforms`.
+
+  **What's deployed doesn't change.** The plugins keep their names (`jobs`, `mail`), so `pluginOptions` is as before, and so are the resources' names and the `JOBS_QUEUE_URL` variable.
+
+### Patch Changes
+
+- [#110](https://github.com/ballast-js/ballast/pull/110) [`a5fd007`](https://github.com/ballast-js/ballast/commit/a5fd00776593f3b6598aa228ce73cd0155a80905) - **Breaking:** what only works with Postgres now says so. The names change and nothing else does: no migration is needed.
+
+  | Before                                                           | After                                                                   |
+  | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+  | `database()`                                                     | `pgDatabase()`                                                          |
+  | `@ballast-js/database/pool`, `createPool`                        | `@ballast-js/database/pg/pool`, `createPgPool`                          |
+  | `@ballast-js/database/testing`, `createTestDatabase`             | `@ballast-js/database/pg/testing`, `createPgTestDatabase`               |
+  | `@ballast-js/database/migrator`, `createMigratorHandler`         | `@ballast-js/database/pg/migrator`, `createPgMigratorHandler`           |
+  | `@ballast-js/database/lambda`, `/node`                           | `@ballast-js/database/pg/lambda`, `/pg/node`                            |
+  | `withAdvisoryLock`, `lockAdvisory`                               | `withPgAdvisoryLock`, `lockPgAdvisory`                                  |
+  | `@ballast-js/jobs/claims`, `workClaimsTable`, `createWorkClaims` | `@ballast-js/jobs/pg/claims`, `pgWorkClaimsTable`, `createPgWorkClaims` |
+  | `@ballast-js/attachments/drizzle`, `attachmentTables`            | `@ballast-js/attachments/pg/drizzle`, `pgAttachmentTables`              |
+  | `@ballast-js/attachments/server`, `createAttachments`            | `@ballast-js/attachments/pg/server`, `createPgAttachments`              |
+  | `@ballast-js/attachments/images`, `createImageVariants`          | `@ballast-js/attachments/pg/images`, `createPgImageVariants`            |
+
+  Their types are renamed to match, such as `AttachmentTables` to `PgAttachmentTables`, and `Db` to `PgDb`. Run `appInfra` or the container build again, so that the generated files import the new paths.
+
+- Updated dependencies [[`11cbbb3`](https://github.com/ballast-js/ballast/commit/11cbbb3a3b43841f5842dac048bf7b5f572e6ad7), [`27db8ef`](https://github.com/ballast-js/ballast/commit/27db8ef0648745280ee4c70405a247fc2e312edd)]:
+  - @ballast-js/config@0.11.0
+  - @ballast-js/core@0.11.0
+  - @ballast-js/errors@0.11.0
+
 ## 0.10.4
 
 ### Patch Changes
