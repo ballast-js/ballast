@@ -1,5 +1,14 @@
 # @ballast-js/attachments
 
+## 0.11.1
+
+### Patch Changes
+
+- [#116](https://github.com/ballast-js/ballast/pull/116) [`56c1862`](https://github.com/ballast-js/ballast/commit/56c18623f6335a5fc0d6bc105a4a667ef78631ed) - Variants of files with the same name in different folders no longer share a storage key, which overwrote one with the other and failed the job. Keys made by `newUploadKey` name their variants as before; for any other key, the variant's key now includes all of it. Variants already made stay where they are, and missing ones are made the next time they're queued.
+- Updated dependencies []:
+  - @ballast-js/core@0.11.1
+  - @ballast-js/database@0.11.1
+
 ## 0.11.0
 
 ### Minor Changes
