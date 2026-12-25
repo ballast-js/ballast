@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { jobs } from "@ballast-js/jobs/plugin";
-import { jobsQueueInfra, sweepsInfra } from "../src/aws/jobsInfra.js";
+import { sqsJobs } from "@ballast-js/jobs/plugin";
+import { sstSqsQueueInfra, sstSweepsInfra } from "../src/aws/jobsInfra.js";
 
 type Call = { type: string; name: string; args: any; opts: unknown };
 let created: Call[];
@@ -38,11 +38,11 @@ beforeEach(() => {
   vi.stubGlobal("$app", { name: "app", stage: "production" });
 });
 
-describe("jobsQueueInfra", () => {
+describe("sstSqsQueueInfra", () => {
   // The resource names are what SST and Pulumi identify resources by: renaming one replaces it in a deployed app.
   it("creates the queues with the names apps already use", () => {
     const opts = { provider: "p" } as never;
-    jobsQueueInfra("Jobs", { alarmTopicArn: "arn:topic", opts });
+    sstSqsQueueInfra("Jobs", { alarmTopicArn: "arn:topic", opts });
     expect(created.map((c) => [c.type, c.name, c.opts])).toEqual([
       ["Queue", "JobsDLQ", opts],
       ["Queue", "Jobs", opts],
@@ -58,12 +58,12 @@ describe("jobsQueueInfra", () => {
   });
 
   it("creates no alarm without a topic", () => {
-    jobsQueueInfra("Jobs");
+    sstSqsQueueInfra("Jobs");
     expect(created.map((c) => c.type)).toEqual(["Queue", "Queue"]);
   });
 
   it("subscribes with partial batch responses and the timeout the queue was sized for", () => {
-    jobsQueueInfra("Jobs", { consumerTimeoutMinutes: 2 }).subscribe({ handler: "h", memory: "1024 MB" });
+    sstSqsQueueInfra("Jobs", { consumerTimeoutMinutes: 2 }).subscribe({ handler: "h", memory: "1024 MB" });
     expect(created[1]?.args.visibilityTimeout).toBe("12 minutes");
     expect(subscriptions).toEqual([
       [{ handler: "h", memory: "1024 MB", timeout: "2 minutes" }, { batch: { partialResponses: true } }, undefined],
@@ -71,7 +71,7 @@ describe("jobsQueueInfra", () => {
   });
 
   it("limits how many consumers run at once", () => {
-    jobsQueueInfra("Jobs", { maximumConcurrency: 5 }).subscribe({ handler: "h" });
+    sstSqsQueueInfra("Jobs", { maximumConcurrency: 5 }).subscribe({ handler: "h" });
     expect(subscriptions[0]?.[1]).toEqual({
       batch: { partialResponses: true },
       transform: { eventSourceMapping: { scalingConfig: { maximumConcurrency: 5 } } },
@@ -79,34 +79,34 @@ describe("jobsQueueInfra", () => {
   });
 
   it("sets how many messages each consumer takes", () => {
-    jobsQueueInfra("Jobs", { batchSize: 3 }).subscribe({ handler: "h" });
+    sstSqsQueueInfra("Jobs", { batchSize: 3 }).subscribe({ handler: "h" });
     expect(subscriptions[0]?.[1]).toEqual({ batch: { size: 3, partialResponses: true } });
-    expect(() => jobsQueueInfra("Other", { batchSize: 11 })).toThrow("from 1 to 10");
+    expect(() => sstSqsQueueInfra("Other", { batchSize: 11 })).toThrow("from 1 to 10");
   });
 
   it.each([1, 1001, 2.5])("won't take a maximumConcurrency of %s, before creating anything", (maximumConcurrency) => {
-    expect(() => jobsQueueInfra("Jobs", { maximumConcurrency })).toThrow("maximumConcurrency");
+    expect(() => sstSqsQueueInfra("Jobs", { maximumConcurrency })).toThrow("maximumConcurrency");
     expect(created).toEqual([]);
   });
 
   it("passes resource options on to the consumer", () => {
     const consumerOpts = { dependsOn: [] };
-    jobsQueueInfra("Jobs").subscribe({ handler: "h" }, consumerOpts);
+    sstSqsQueueInfra("Jobs").subscribe({ handler: "h" }, consumerOpts);
     expect(subscriptions[0]?.[2]).toBe(consumerOpts);
   });
 });
 
-describe("sweepsInfra", () => {
+describe("sstSweepsInfra", () => {
   it("creates nothing when one schedule can't be translated", () => {
     expect(() =>
-      sweepsInfra({ fine: { every: "1 day" }, broken: { cron: "0 0 1 * 1" } }, { handlerDir: "app/handlers" }),
+      sstSweepsInfra({ fine: { every: "1 day" }, broken: { cron: "0 0 1 * 1" } }, { handlerDir: "app/handlers" }),
     ).toThrow('Sweep "broken"');
     expect(created).toEqual([]);
   });
 
   it("creates a cron per sweep, with its handler and the shared settings", () => {
     const opts = { dependsOn: [] };
-    sweepsInfra(
+    sstSweepsInfra(
       { "expire-checkout-holds": { every: "5 minutes" }, "prune-claims": { cron: "0 14 * * 1" } },
       { handlerDir: "app/handlers", function: { memory: "256 MB" }, opts },
     );
@@ -125,8 +125,8 @@ describe("sweepsInfra", () => {
   });
 });
 
-describe("jobs()", () => {
+describe("sqsJobs()", () => {
   it.each(["name", "maximumConcurrency", "consumerTimeoutMinutes"])("refuses %s, which has moved", (option) => {
-    expect(() => jobs({ queue: "./app/jobs", [option]: 1 })).toThrow(`no longer takes ${option}`);
+    expect(() => sqsJobs({ queue: "./app/jobs", [option]: 1 })).toThrow(`no longer takes ${option}`);
   });
 });

@@ -8,7 +8,7 @@ declaration.
 | `@ballast-js/config` | `defineConfig`, `secret`, `deployed`, `variable` and `parseEnv` |
 | `@ballast-js/config/env` | `loadEnv`, for the running app, and `envSecrets` |
 | `@ballast-js/config/sst-secrets` | `sstSecrets`, so that `loadEnv` reads what SST links. `sst` 4 |
-| `@ballast-js/config/sst` | `configInfra`, for `sst.config.ts` |
+| `@ballast-js/config/sst` | `sstConfigInfra`, for `sst.config.ts` |
 
 Needs `zod` 4.
 
@@ -84,9 +84,9 @@ no value, so that it can throw an error saying how to provide them.
 
 ```ts
 // sst.config.ts, inside run()
-const { configInfra } = await import("@ballast-js/config/sst");
+const { sstConfigInfra } = await import("@ballast-js/config/sst");
 const { manifest } = await import("./app/config/manifest");
-const { links, environment } = configInfra(manifest, { JOBS_QUEUE_URL: queue.url });
+const { links, environment } = sstConfigInfra(manifest, { JOBS_QUEUE_URL: queue.url });
 new sst.aws.Function("Worker", { handler, link: links, environment });
 ```
 
@@ -95,12 +95,12 @@ Every function that loads the manifest's values needs both `links` and `environm
 ### Secrets kept somewhere else
 
 A secret can come from somewhere other than `sst secret set`, such as an SSM parameter that your infrastructure code
-writes. Give `configInfra` (or `appInfra`, in `values`) its value:
+writes. Give `sstConfigInfra` (or `sstAppInfra`, in `values`) its value:
 
 ```ts
 const databaseUrl = aws.ssm.getParameterOutput({ name: `/my-app/${$app.stage}/database-url`, withDecryption: true }).value;
 
-const { links, environment } = configInfra(manifest, { DATABASE_URL: databaseUrl });
+const { links, environment } = sstConfigInfra(manifest, { DATABASE_URL: databaseUrl });
 ```
 
 It's linked under the same name, so the app reads it as it would any secret. What to know:
@@ -147,10 +147,10 @@ nothing for an optional secret. Render such a page on request instead.
 A REPL with a stage's secrets loaded, like `rails console`. In `scripts/console.ts`:
 
 ```ts
-import { openConsole } from "@ballast-js/config/console";
+import { openSstConsole } from "@ballast-js/config/sst-console";
 import { manifest } from "../app/config/manifest";
 
-process.exit(await openConsole(manifest, { hints: [`const { db } = await import("~/lib/db")`] }));
+process.exit(await openSstConsole(manifest, { hints: [`const { db } = await import("~/lib/db")`] }));
 ```
 
 ```sh

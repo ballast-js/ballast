@@ -7,11 +7,11 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 - secrets are linked to the web app's server function alone
 - [dot-paths are answered 404 at CloudFront](#dot-paths)
 - [a deploy warns you when the web function has no concurrency limit](#web-concurrency)
-- each package says what it needs, through its plugin: `jobs()`, say, needs a queue consumed, so `appInfra` creates one and gives every function its URL and permission to send to it
+- each package says what it needs, through its plugin: `sqsJobs()`, say, needs a queue consumed, so `sstAppInfra` creates one and gives every function its URL and permission to send to it
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/app/sst` | For `sst.config.ts`: `appInfra`, and what it creates things with: `jobsQueueInfra`, `sweepsInfra` and `databaseMigratorInfra` |
+| `@ballast-js/app/sst` | For `sst.config.ts`: `sstAppInfra`, and what it creates things with: `sstSqsQueueInfra`, `sstSweepsInfra` and `sstMigratorInfra` |
 | `@ballast-js/app/server` | For `entry.server.tsx`: `appServer` |
 | `@ballast-js/app/client` | For `entry.client.tsx`: `appClient` |
 | `@ballast-js/app/vite` | For `vite.config.ts`: `ballast` |
@@ -21,10 +21,10 @@ Wires an app's Ballast packages together. One call in `sst.config.ts` creates th
 
 ```ts
 // sst.config.ts, inside run()
-const { appInfra } = await import("@ballast-js/app/sst");
+const { sstAppInfra } = await import("@ballast-js/app/sst");
 const { default: config } = await import("./ballast.config");
 
-const app = await appInfra({
+const app = await sstAppInfra({
   config,
   values: { SENTRY_DSN: dsn, AWS_S3_BUCKET: uploadsBucket.name },
   links: [uploadsBucket],
@@ -32,13 +32,13 @@ const app = await appInfra({
 });
 ```
 
-Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/database` for `pgDatabase()`, and `@ballast-js/jobs` for `jobs()` and `sweeps()`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
+Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/database` for `pgDatabase()`, and `@ballast-js/jobs` for `sqsJobs()` and `sweeps()`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
 
 What stays in the app: the bucket, domains, and anything specific to it, passed as `links`, `environment`, `copyFiles`, `web.args` and each function's `function` extras.
 
 ## Type-checking `sst.config.ts`
 
-Much of what an app tells Ballast is in `sst.config.ts`, so have your type-check cover it: an upgrade that changes or removes an option of `appInfra` then fails `tsc`, rather than the deploy.
+Much of what an app tells Ballast is in `sst.config.ts`, so have your type-check cover it: an upgrade that changes or removes an option of `sstAppInfra` then fails `tsc`, rather than the deploy.
 
 1. Add `sst.config.ts` to `include` in the app's `tsconfig.json`, and take it out of `exclude` if it's there. It can share the app's own `tsconfig.json`.
 2. Run `sst install` before `tsc`. It generates SST's types in `.sst/platform`, which `sst.config.ts` refers to:
@@ -88,15 +88,15 @@ COPY --from=build /app/drizzle ./drizzle
 CMD ["node_modules/.bin/react-router-serve", "build/server/index.js"]
 ```
 
-What you provide, which `appInfra` would otherwise create:
+What you provide, which `sstAppInfra` would otherwise create:
 
 - **Settings in the environment**, secrets included. Load them with `envSecrets`, from `@ballast-js/config/env`, and don't import `sst`. Set `NODE_ENV=production`, as the Dockerfile above does: a process then fails to start without a secret that a deploy requires. A secret your host can do without has to be `.optional()`.
-- **The queue**, if the app has jobs and lists `jobs()` (with [`pgBossJobs()`](../jobs/README.md#a-pg-boss-queue), the release step creates it in your database, and there's nothing to provide): an SQS queue with a redrive policy to a dead-letter queue, its URL as `JOBS_QUEUE_URL` in the web and worker processes, and credentials that may send to and receive from it. Nothing else stops a failing job from being retried forever.
+- **The queue**, if the app has jobs and lists `sqsJobs()` (with [`pgBossJobs()`](../jobs/README.md#a-pg-boss-queue), the release step creates it in your database, and there's nothing to provide): an SQS queue with a redrive policy to a dead-letter queue, its URL as `JOBS_QUEUE_URL` in the web and worker processes, and credentials that may send to and receive from it. Nothing else stops a failing job from being retried forever.
 - **The release step**: have your host run it, and stop the deploy if it fails.
 - **Time to stop**: on `SIGTERM` the worker finishes what's running. A job cut off is run again.
 - **A pool sized for one process**: [`createPgPool`](../database/README.md#connection-pool) defaults to `max: 3`, which suits Lambda, where each instance has its own. One web process serves every request through its pool, so pass a larger `max`, within what your database allows. A pool you make yourself also needs `allowExitOnIdle`, or its idle connections can keep the web process from exiting on `SIGTERM`.
 
-`jobs()`'s `timeoutMinutes` and `concurrency` apply to the worker as they do to Lambda, except that a job past its timeout can't be stopped: it's reported and left for the queue to give out again, while its code may carry on. `pluginOptions` and `infra` transforms don't apply. The `lambda` transforms do apply to the release and worker entries. With `sentry()`, the SDK in its `lambda` file can stay `@sentry/aws-serverless`: its handler wrapper is only used in Lambda.
+`sqsJobs()`'s `timeoutMinutes` and `concurrency` apply to the worker as they do to Lambda, except that a job past its timeout can't be stopped: it's reported and left for the queue to give out again, while its code may carry on. `pluginOptions` and `infra` transforms don't apply. The `lambda` transforms do apply to the release and worker entries. With `sentry()`, the SDK in its `lambda` file can stay `@sentry/aws-serverless`: its handler wrapper is only used in Lambda.
 
 With more than one worker, a lock from `pgDatabase()` keeps them from running the same sweep at the same time. It doesn't stop a quick sweep running again on a worker whose timer fired a moment later, so sweeps still have to be safe to run twice. Without `pgDatabase()`, run one worker.
 
@@ -116,7 +116,7 @@ web: { name: "MyApp", concurrency: 20 }
 web: { name: "MyApp", concurrency: { databaseConnections: 60, poolSize: 3 } }
 ```
 
-`poolSize` is your pool's `max` (3 by default for [`createPgPool`](../database/README.md#connection-pool)). From a budget, the web function gets what's left after the jobs consumer and sweeps: with 20 Lambdas' room, `pluginOptions: { jobs: { maximumConsumers: 4 } }` and 2 sweeps, that's 14. A budget therefore needs `maximumConsumers` if you list `jobs()`. Each sweep counts as 1, so allow more for one that can take longer than its interval. Leave room for the migrator too, and anything outside the app. The limit is for each region, and the budget doesn't divide between them.
+`poolSize` is your pool's `max` (3 by default for [`createPgPool`](../database/README.md#connection-pool)). From a budget, the web function gets what's left after the jobs consumer and sweeps: with 20 Lambdas' room, `pluginOptions: { jobs: { maximumConsumers: 4 } }` and 2 sweeps, that's 14. A budget therefore needs `maximumConsumers` if you list `sqsJobs()`. Each sweep counts as 1, so allow more for one that can take longer than its interval. Leave room for the migrator too, and anything outside the app. The limit is for each region, and the budget doesn't divide between them.
 
 There is no default limit, as the right one depends on your database. A deploy warns until you set `concurrency`; `concurrency: false` says that you mean to have none. It doesn't warn if `transformServer` or a `webServer` transform sets the function's `concurrency`.
 
@@ -145,12 +145,12 @@ A policy scoped to log group ARNs needs them to end in `:*`.
 | Feature | Actions |
 | --- | --- |
 | `pgDatabase({ migrator })` | `lambda:InvokeFunction`, as the deploy runs the migrator |
-| `jobs()` | `sqs:CreateQueue`, `sqs:GetQueueAttributes`, `sqs:SetQueueAttributes`, `sqs:GetQueueUrl`, `sqs:DeleteQueue`, `sqs:ListQueueTags`, `sqs:TagQueue`, `sqs:UntagQueue`, `lambda:CreateEventSourceMapping`, `lambda:GetEventSourceMapping`, `lambda:UpdateEventSourceMapping`, `lambda:DeleteEventSourceMapping`, `lambda:ListEventSourceMappings` |
-| `jobs()` with `alarmTopicArn` | `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` |
+| `sqsJobs()` | `sqs:CreateQueue`, `sqs:GetQueueAttributes`, `sqs:SetQueueAttributes`, `sqs:GetQueueUrl`, `sqs:DeleteQueue`, `sqs:ListQueueTags`, `sqs:TagQueue`, `sqs:UntagQueue`, `lambda:CreateEventSourceMapping`, `lambda:GetEventSourceMapping`, `lambda:UpdateEventSourceMapping`, `lambda:DeleteEventSourceMapping`, `lambda:ListEventSourceMappings` |
+| `sqsJobs()` with `alarmTopicArn` | `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` |
 | `sweeps()` | `scheduler:CreateSchedule`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `scheduler:DeleteSchedule` |
 | `web.concurrency` | `lambda:PutFunctionConcurrency`, `lambda:GetFunctionConcurrency`, `lambda:DeleteFunctionConcurrency` |
 
-`mail()`, `images()` and `sentry()` need nothing more to deploy. What the functions themselves are allowed to do, such as sending mail, `appInfra` grants to them.
+`sesMail()`, `images()` and `sentry()` need nothing more to deploy. What the functions themselves are allowed to do, such as sending mail, `sstAppInfra` grants to them.
 
 ## After a failed deploy
 
@@ -173,7 +173,7 @@ export default defineBallast({
 });
 ```
 
-[`pgDatabase()`](../database/README.md#deploying-the-migrator) runs the migrations on every deploy and [sets up the build so queries can be traced](../database/README.md#tracing-queries), [`jobs()`](../jobs/README.md#in-a-ballast-app) creates a queue for background jobs, [`sweeps()`](../jobs/README.md#in-a-ballast-app) creates scheduled ones, [`mail()`](../mail/README.md) lets the app send through SES, [`images()`](../attachments/README.md) installs what image variants need, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can pass `appInfra` its `manifest` instead.
+[`pgDatabase()`](../database/README.md#deploying-the-migrator) runs the migrations on every deploy and [sets up the build so queries can be traced](../database/README.md#tracing-queries), [`sqsJobs()`](../jobs/README.md#in-a-ballast-app) creates a queue for background jobs, [`sweeps()`](../jobs/README.md#in-a-ballast-app) creates scheduled ones, [`sesMail()`](../mail/README.md) lets the app send through SES, [`images()`](../attachments/README.md) installs what image variants need, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can pass `sstAppInfra` its `manifest` instead.
 
 Each of the three places that uses it is told about it its own way:
 
@@ -199,7 +199,7 @@ appClient({ transforms }).hydrate();
 ```ts
 // sst.config.ts, inside run(): takes the config in place of `manifest`
 const { default: config } = await import("./ballast.config");
-const app = await appInfra({ config, values, web });
+const app = await sstAppInfra({ config, values, web });
 ```
 
 Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript knows about the two virtual modules. Tests that import an entry file need `ballast()` in the Vitest config too.
@@ -208,13 +208,13 @@ Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript k
 
 ## Writing a plugin
 
-A plugin names a module for each place it adds to (`client`, `server`, `middleware`, `infra`, `vite` and `lambda`, all optional). Ballast's own plugins also say what they need from the deploy, such as a queue consumed or something run on a schedule, which `appInfra` provides. That contract is internal for now, and will change. A plugin can name app modules that define background jobs (`jobModules`), for the consumer to import. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
+A plugin names a module for each place it adds to (`client`, `server`, `middleware`, `sstInfra`, `vite` and `lambda`, all optional). Ballast's own plugins also say what they need from the deploy, such as a queue consumed or something run on a schedule, which `sstAppInfra` provides. That contract is internal for now, and will change. A plugin can name app modules that define background jobs (`jobModules`), for the consumer to import. The module's default export is a function that returns transform lists, and it's passed either the default export of an app file (`options`) or plain values (`args`):
 
 ```ts
 // app/plugins/logLevel.ts
-import type { InfraPluginFactory } from "@ballast-js/app/config";
+import type { SstInfraPluginFactory } from "@ballast-js/app/config";
 
-const logLevel: InfraPluginFactory = () => ({
+const logLevel: SstInfraPluginFactory = () => ({
   environment: [(env, { stage }) => ({ ...env, LOG_LEVEL: stage === "production" ? "info" : "debug" })],
 });
 
@@ -223,12 +223,12 @@ export default logLevel;
 
 ```ts
 // in ballast.config.ts
-plugins: [{ name: "log-level", infra: { module: "./app/plugins/logLevel" } }],
+plugins: [{ name: "log-level", sstInfra: { module: "./app/plugins/logLevel" } }],
 ```
 
 Plugins' transforms run in the order the plugins are listed. A plugin that replaces the request handler goes before `sentry()`, so that yours is the handler Sentry wraps.
 
-The `infra` modules are loaded with `vite` as `sst.config.ts` runs, so SST's globals (`$app`, `sst`, `aws`) aren't available in them: transforms are told the `stage`.
+The `sstInfra` modules are loaded with `vite` as `sst.config.ts` runs, so SST's globals (`$app`, `sst`, `aws`) aren't available in them: transforms are told the `stage`.
 
 ## Middleware
 
@@ -261,19 +261,19 @@ appClient().hydrate();
 
 ## Transforms
 
-`appInfra`, `appServer` and `appClient` don't know about any particular error tracker (or anything else optional). Instead, they take **transforms**: functions that get something the app is about to use, and return what it should use instead. They run in order, so each one gets what the one before it returned. Plugins are how packages provide them, and you can also pass your own in `transforms`.
+`sstAppInfra`, `appServer` and `appClient` don't know about any particular error tracker (or anything else optional). Instead, they take **transforms**: functions that get something the app is about to use, and return what it should use instead. They run in order, so each one gets what the one before it returned. Plugins are how packages provide them, and you can also pass your own in `transforms`.
 
 | Options of | Transform lists |
 | --- | --- |
-| `appInfra` | `environment` and `webBuildEnvironment` (both are also told the `stage`), `function`, `webServer`, `permissions`, `install` (told the function's `role` and whether there are `jobs`) |
+| `sstAppInfra` | `environment` and `webBuildEnvironment` (both are also told the `stage`), `function`, `webServer`, `permissions`, `install` (told the function's `role` and whether there are `jobs`) |
 | `appServer` | `appServer`, `errorReporter`, `handleRequestOptions`, `reactRouterErrorsOptions` |
 | `appClient` | `onError`, `instrumentations` |
 
 ```ts
-appInfra({
+sstAppInfra({
   // ...
   transforms: { environment: [(env) => ({ ...env, LOG_LEVEL: "debug" })] },
 });
 ```
 
-Those passed to `appInfra` run after the plugins'.
+Those passed to `sstAppInfra` run after the plugins'.

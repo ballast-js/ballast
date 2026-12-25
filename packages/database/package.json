@@ -32,9 +32,9 @@
       "types": "./dist/pg/migrator.d.ts",
       "default": "./dist/pg/migrator.js"
     },
-    "./pg/lambda": {
-      "types": "./dist/pg/lambda.d.ts",
-      "default": "./dist/pg/lambda.js"
+    "./pg/sst": {
+      "types": "./dist/pg/sst.d.ts",
+      "default": "./dist/pg/sst.js"
     },
     "./react-router": {
       "types": "./dist/react-router.d.ts",
@@ -56,9 +56,9 @@
       "types": "./dist/libsql/migrator.d.ts",
       "default": "./dist/libsql/migrator.js"
     },
-    "./libsql/lambda": {
-      "types": "./dist/libsql/lambda.d.ts",
-      "default": "./dist/libsql/lambda.js"
+    "./libsql/sst": {
+      "types": "./dist/libsql/sst.d.ts",
+      "default": "./dist/libsql/sst.js"
     },
     "./libsql/node": {
       "types": "./dist/libsql/node.d.ts",

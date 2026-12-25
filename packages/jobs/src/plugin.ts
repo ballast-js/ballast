@@ -21,11 +21,11 @@ export type JobsPluginOptions = {
   concurrency?: number;
 };
 
-/** For `appInfra`'s `pluginOptions`. A container has no use for these: the app creates its queue and runs its workers. */
-export type JobsDeployOptions = {
+/** For `sstAppInfra`'s `pluginOptions`. A container has no use for these: the app creates its queue and runs its workers. */
+export type SqsJobsDeployOptions = {
   /**
    * The queue's SST name, "Jobs" by default, which its dead-letter queue and alarm are named from. **Changing it replaces
-   * the queue**, along with whatever is waiting in it. Keep it short: see `jobsQueueInfra` in `@ballast-js/app/sst`.
+   * the queue**, along with whatever is waiting in it. Keep it short: see `sstSqsQueueInfra` in `@ballast-js/app/sst`.
    */
   name?: string;
   /** The most consumer Lambdas that can run at once, from 2 to 1000. There's no limit without it. */
@@ -37,31 +37,31 @@ export type JobsDeployOptions = {
 };
 
 /**
- * For `ballast.config.ts`: background jobs on SQS. `appInfra` creates the queue and its consumer, and gives every
+ * For `ballast.config.ts`: background jobs on SQS. `sstAppInfra` creates the queue and its consumer, and gives every
  * function the queue's URL (`JOBS_QUEUE_URL`) and permission to send to it. In the web server and in each Lambda it
  * generates, it also provides the producer, so the app's queue needs none.
  *
  * ```ts
- * jobs({ queue: "./app/jobs" })
+ * sqsJobs({ queue: "./app/jobs" })
  * ```
  */
-export function jobs(
+export function sqsJobs(
   options: JobsPluginOptions,
-): BallastPlugin<"jobs", JobsDeployOptions> {
+): BallastPlugin<"jobs", SqsJobsDeployOptions> {
   return {
     name: "jobs",
     settings: jobsSettings,
-    server: { module: "@ballast-js/jobs/runtime" },
-    lambda: { module: "@ballast-js/jobs/runtime" },
+    server: { module: "@ballast-js/jobs/sqs-runtime" },
+    lambda: { module: "@ballast-js/jobs/sqs-runtime" },
     needs: [queueConsumer(options)],
   };
 }
 
 /** Options that have moved. Ignoring them could replace a deployed queue, so they're refused. */
 const MOVED = {
-  name: 'appInfra\'s pluginOptions: { jobs: { name } }',
-  maximumConcurrency: 'appInfra\'s pluginOptions: { jobs: { maximumConsumers } }',
-  consumerTimeoutMinutes: "jobs({ timeoutMinutes })",
+  name: 'sstAppInfra\'s pluginOptions: { jobs: { name } }',
+  maximumConcurrency: 'sstAppInfra\'s pluginOptions: { jobs: { maximumConsumers } }',
+  consumerTimeoutMinutes: "sqsJobs({ timeoutMinutes })",
 };
 
 export type PgBossJobsPluginOptions = JobsPluginOptions & {
@@ -74,14 +74,14 @@ export type PgBossJobsPluginOptions = JobsPluginOptions & {
 };
 
 /**
- * For `ballast.config.ts`, in place of `jobs()`: background jobs kept in the app's Postgres database, by pg-boss. Only
+ * For `ballast.config.ts`, in place of `sqsJobs()`: background jobs kept in the app's Postgres database, by pg-boss. Only
  * for an app that runs in a container, whose release step creates the queue and whose worker runs the jobs.
  *
  * ```ts
  * pgBossJobs({ queue: "./app/jobs" })
  * ```
  */
-export function pgBossJobs({ poolConfig, ...options }: PgBossJobsPluginOptions): BallastPlugin<"jobs", JobsDeployOptions> {
+export function pgBossJobs({ poolConfig, ...options }: PgBossJobsPluginOptions): BallastPlugin<"jobs", SqsJobsDeployOptions> {
   const { queue, timeoutMinutes, concurrency } = checked(options);
   const runtime = { module: "@ballast-js/jobs/pg-boss-runtime", ...(poolConfig ? { options: poolConfig } : {}) };
   const poolImports = poolConfig ? [{ names: "poolConfig", from: poolConfig }] : [];
@@ -125,14 +125,14 @@ export function pgBossJobs({ poolConfig, ...options }: PgBossJobsPluginOptions):
 function checked(options: JobsPluginOptions): JobsPluginOptions {
   const { concurrency } = options;
   if (concurrency !== undefined && !(Number.isInteger(concurrency) && concurrency >= 1)) {
-    throw new Error(`jobs() needs concurrency to be a whole number of at least 1, not ${concurrency}`);
+    throw new Error(`The jobs plugin needs concurrency to be a whole number of at least 1, not ${concurrency}`);
   }
   return options;
 }
 
 function queueConsumer(options: JobsPluginOptions): QueueConsumerNeed {
   for (const [option, replacement] of Object.entries(MOVED)) {
-    if (option in options) throw new Error(`jobs() no longer takes ${option}: move it to ${replacement}`);
+    if (option in options) throw new Error(`sqsJobs() no longer takes ${option}: move it to ${replacement}`);
   }
   const { queue, timeoutMinutes, concurrency } = checked(options);
   const settings = Object.entries({ concurrency, timeoutMinutes }).filter(([, value]) => value !== undefined);
@@ -179,7 +179,7 @@ export type SweepsDeployOptions = {
 };
 
 /**
- * For `ballast.config.ts`: scheduled sweeps. `appInfra` creates a cron and a Lambda for each.
+ * For `ballast.config.ts`: scheduled sweeps. `sstAppInfra` creates a cron and a Lambda for each.
  *
  * ```ts
  * import { SWEEPS } from "./app/handlers/sweeps";

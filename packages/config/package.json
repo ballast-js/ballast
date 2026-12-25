@@ -20,9 +20,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./console": {
-      "types": "./dist/console.d.ts",
-      "default": "./dist/console.js"
+    "./sst-console": {
+      "types": "./dist/sst-console.d.ts",
+      "default": "./dist/sst-console.js"
     },
     "./env": {
       "types": "./dist/env.d.ts",

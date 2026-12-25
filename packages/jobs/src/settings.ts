@@ -1,4 +1,4 @@
-/** What the `jobs()` plugin's deploy tells the running code */
+/** What the `sqsJobs()` plugin's deploy tells the running code */
 import { defineConfig, deployed } from "@ballast-js/config";
 
 export const jobsSettings = defineConfig({

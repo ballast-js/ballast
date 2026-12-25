@@ -1,7 +1,7 @@
 import type { BallastPlugin } from "@ballast-js/core/plugin";
-import type { SentryInfraOptions } from "./sst.js";
+import type { SentrySstOptions } from "./sst.js";
 
-export type SentryPluginOptions = SentryInfraOptions & {
+export type SentryPluginOptions = SentrySstOptions & {
   /** The app file whose default export is `appClient`'s `SentryAppClientOptions`. Without it, the browser has no Sentry. */
   client?: string;
   /** The app file whose default export is `appServer`'s `SentryServerEntryOption`. Without it, nor does the server. */
@@ -11,7 +11,7 @@ export type SentryPluginOptions = SentryInfraOptions & {
 };
 
 /**
- * For `ballast.config.ts`: reports to Sentry, from the browser, the server and every function `appInfra` creates.
+ * For `ballast.config.ts`: reports to Sentry, from the browser, the server and every function `sstAppInfra` creates.
  *
  * ```ts
  * sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })
@@ -51,7 +51,7 @@ export function sentry({
           },
         }
       : {}),
-    infra: {
+    sstInfra: {
       module: "@ballast-js/errors/sentry/sst",
       args: browserDsn ? { browserDsn } : {},
     },

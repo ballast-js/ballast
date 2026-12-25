@@ -1,6 +1,6 @@
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDeployedMigrator } from "../src/pg/lambda.js";
+import { createSstMigrator } from "../src/pg/sst.js";
 import { migrationsFolder } from "./testDb.js";
 
 // A database of this file's own, so that migrating it doesn't touch the ones the other tests use
@@ -37,13 +37,13 @@ const errors = () => ({
   wrap: <T>(handler: T) => handler,
 });
 
-describe("createDeployedMigrator", () => {
+describe("createSstMigrator", () => {
   it("connects to DATABASE_URL, through poolConfig when there is one", async () => {
     vi.stubEnv("DATABASE_URL", testDatabaseUrl);
     vi.spyOn(console, "log").mockImplementation(() => {});
     const poolConfig = vi.fn<(connectionString: string) => { connectionString: string }>((connectionString) => ({ connectionString }));
-    await expect(createDeployedMigrator({ migrationsFolder })()).resolves.toMatchObject({ success: true });
-    await createDeployedMigrator({ migrationsFolder, poolConfig })();
+    await expect(createSstMigrator({ migrationsFolder })()).resolves.toMatchObject({ success: true });
+    await createSstMigrator({ migrationsFolder, poolConfig })();
     expect(poolConfig).toHaveBeenCalledWith(testDatabaseUrl);
   });
 
@@ -54,7 +54,7 @@ describe("createDeployedMigrator", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const reporter = errors();
     const failure = new Error("boom");
-    await createDeployedMigrator({
+    await createSstMigrator({
       migrationsFolder,
       errors: reporter,
       backfills: [

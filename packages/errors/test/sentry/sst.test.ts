@@ -1,5 +1,5 @@
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
-import type { AppInfraTransforms } from "@ballast-js/core/sst";
+import type { SstAppInfraTransforms } from "@ballast-js/core/sst";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import sentryInfraPlugin from "../../src/sentry/sst";
 
@@ -87,7 +87,7 @@ describe("the Sentry infrastructure transforms", () => {
 
   it("keeps the build hooks of transforms that ran before it", async () => {
     const earlier = vi.fn(async () => {});
-    const { function: functions } = joinTransforms<AppInfraTransforms>([
+    const { function: functions } = joinTransforms<SstAppInfraTransforms>([
       { function: [(fn) => ({ ...fn, hook: { postbuild: earlier } })] },
       await transformsFor(),
     ]);

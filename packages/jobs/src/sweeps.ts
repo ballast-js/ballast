@@ -2,7 +2,7 @@
  * Sweeps: work that runs on a timer rather than in answer to a request, finding whatever has come due and acting on it.
  * A sweep can run twice, overlap itself, die halfway or be skipped, and should still end up right.
  *
- * An app lists its sweeps and their schedules in one file, which `appInfra` (or `sweepsInfra`, from `@ballast-js/app/sst`) turns into a
+ * An app lists its sweeps and their schedules in one file, which `sstAppInfra` (or `sstSweepsInfra`, from `@ballast-js/app/sst`) turns into a
  * cron and a Lambda each. That file must import nothing but types, because `sst.config.ts` loads it at deploy time:
  *
  * ```ts

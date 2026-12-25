@@ -1,12 +1,12 @@
 /**
- * The SST infrastructure for background work: `jobsQueueInfra` for jobs sent by `sqsProducer` (the queue, its dead-letter
- * queue and alarm, and the consumer subscription) and `sweepsInfra` for scheduled sweeps.
+ * The SST infrastructure for background work: `sstSqsQueueInfra` for jobs sent by `sqsProducer` (the queue, its dead-letter
+ * queue and alarm, and the consumer subscription) and `sstSweepsInfra` for scheduled sweeps.
  *
  * Published as TypeScript source, not compiled: `sst` and `aws` are globals that SST generates inside each app, so only
  * the app can type-check this file. Import it dynamically inside `run()` in `sst.config.ts`:
  *
  * ```ts
- * const { jobsQueueInfra } = await import("@ballast-js/app/sst");
+ * const { sstSqsQueueInfra } = await import("@ballast-js/app/sst");
  * ```
  *
  * These are plain functions, not a Pulumi component, so that resources keep the URNs of ones declared directly in
@@ -18,7 +18,7 @@ import { sweepResourceName } from "@ballast-js/core/sweeps";
 
 import { awsSchedule } from "../scheduleExpression.js";
 
-export type JobsQueueInfraOptions = {
+export type SstSqsQueueInfraOptions = {
   /**
    * The consumer's timeout. The queue's visibility timeout is six times this, AWS's rule of thumb, so a slow job isn't
    * redelivered while still running.
@@ -50,9 +50,9 @@ export type JobsQueueInfraOptions = {
  * `name` is the queue's SST name; the dead-letter queue is `${name}DLQ`. Keep it short: SST derives the consumer's role
  * and function names from it, and drops the app and stage prefix from names that get too long.
  */
-export function jobsQueueInfra(
+export function sstSqsQueueInfra(
   name: string,
-  { consumerTimeoutMinutes = 1, maximumConcurrency, batchSize, alarmTopicArn, opts }: JobsQueueInfraOptions = {},
+  { consumerTimeoutMinutes = 1, maximumConcurrency, batchSize, alarmTopicArn, opts }: SstSqsQueueInfraOptions = {},
 ) {
   // AWS's limits, checked here so that a wrong one stops the deploy before anything is created
   if (
@@ -64,7 +64,7 @@ export function jobsQueueInfra(
 
   // More than 10 would need a batching window, which holds jobs back
   if (batchSize !== undefined && !(Number.isInteger(batchSize) && batchSize >= 1 && batchSize <= 10)) {
-    throw new Error(`A consumer Lambda's batchSize (jobs()'s concurrency) has to be from 1 to 10, not ${batchSize}`);
+    throw new Error(`A consumer Lambda's batchSize (sqsJobs()'s concurrency) has to be from 1 to 10, not ${batchSize}`);
   }
 
   const minutes = (n: number) =>
@@ -133,7 +133,7 @@ export function jobsQueueInfra(
   };
 }
 
-export type SweepsInfraOptions = {
+export type SstSweepsInfraOptions = {
   /** The directory holding a `<sweep name>.ts` per sweep, each exporting `handler`. */
   handlerDir: string;
   /** The `handler` for a sweep's Lambda, in place of the one in `handlerDir` */
@@ -148,9 +148,9 @@ export type SweepsInfraOptions = {
 };
 
 /** Creates a cron and its Lambda for each sweep, named by `sweepResourceName`. */
-export function sweepsInfra(
+export function sstSweepsInfra(
   schedules: SweepSchedules,
-  { handlerDir, handler, function: functionArgs, opts }: SweepsInfraOptions,
+  { handlerDir, handler, function: functionArgs, opts }: SstSweepsInfraOptions,
 ) {
   // Translated before anything is created, so that a schedule AWS can't express stops the deploy
   const translated = Object.entries(schedules).map(([name, schedule]) => [name, awsSchedule(name, schedule)] as const);

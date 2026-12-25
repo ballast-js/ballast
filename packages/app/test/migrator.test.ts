@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { databaseMigratorInfra } from "../src/aws/migrator.js";
+import { sstMigratorInfra } from "../src/aws/migrator.js";
 
 type Call = { type: string; name: string; args: any; opts: unknown };
 let created: Call[];
@@ -22,11 +22,11 @@ beforeEach(() => {
   vi.stubGlobal("aws", { lambda: { Invocation } });
 });
 
-describe("databaseMigratorInfra", () => {
+describe("sstMigratorInfra", () => {
   // The resource names are what SST and Pulumi identify resources by: renaming one replaces it in a deployed app.
   it("creates and invokes the function under the names apps already use", () => {
     const opts = { provider: "p" } as never;
-    const result = databaseMigratorInfra({ handler: "h", runtime: "nodejs22.x" }, { opts });
+    const result = sstMigratorInfra({ handler: "h", runtime: "nodejs22.x" }, { opts });
     expect(created.map((c) => [c.type, c.name, c.opts])).toEqual([
       ["Function", "MigratorFn", opts],
       ["Invocation", "MigratorInvocation", opts],
@@ -43,7 +43,7 @@ describe("databaseMigratorInfra", () => {
   });
 
   it("adds the migrations to other copied files without listing them twice", () => {
-    databaseMigratorInfra({
+    sstMigratorInfra({
       handler: "h",
       copyFiles: [{ from: "ca.pem", to: "./ca.pem" }, { from: "drizzle", to: "./drizzle" }],
     });
@@ -54,7 +54,7 @@ describe("databaseMigratorInfra", () => {
   });
 
   it("copies a migrations folder kept elsewhere", () => {
-    databaseMigratorInfra({ handler: "h" }, { migrationsFolder: "./db/migrations" });
+    sstMigratorInfra({ handler: "h" }, { migrationsFolder: "./db/migrations" });
     expect(created[0]?.args.copyFiles).toEqual([{ from: "./db/migrations", to: "./db/migrations" }]);
   });
 });

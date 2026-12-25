@@ -1,13 +1,13 @@
 /**
- * Loads the infrastructure transforms of a Ballast config's plugins for `appInfra`, in the Node process where SST runs
+ * Loads the infrastructure transforms of a Ballast config's plugins for `sstAppInfra`, in the Node process where SST runs
  * `sst.config.ts`.
  *
  * SST bundles `sst.config.ts` and what it imports, the Ballast config included. The config only *names* its plugins'
  * modules, though, so those are loaded here as it runs. Vite does it (SST leaves `vite` out of the bundle), as Node
  * alone can't follow the app's TypeScript.
  */
-import type { BallastPlugin, InfraPluginFactory } from "@ballast-js/core/plugin";
-import type { AppInfraTransforms } from "@ballast-js/core/sst";
+import type { BallastPlugin, SstInfraPluginFactory } from "@ballast-js/core/plugin";
+import type { SstAppInfraTransforms } from "@ballast-js/core/sst";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -58,13 +58,13 @@ async function moduleLoader(root: string) {
 
 /** The infrastructure transforms of each plugin that has some, in the plugins' order */
 export async function loadInfraTransforms(root: string, plugins: readonly BallastPlugin[]) {
-  const refs = plugins.flatMap((plugin) => plugin.infra ?? []);
-  const transforms: AppInfraTransforms[] = [];
+  const refs = plugins.flatMap((plugin) => plugin.sstInfra ?? []);
+  const transforms: SstAppInfraTransforms[] = [];
   if (refs.length === 0) return transforms;
 
   const load = await moduleLoader(root);
   for (const ref of refs) {
-    const factory = (await load(ref.module)) as InfraPluginFactory<unknown>;
+    const factory = (await load(ref.module)) as SstInfraPluginFactory<unknown>;
     transforms.push(await factory(ref.options ? await load(ref.options) : ref.args));
   }
   return transforms;

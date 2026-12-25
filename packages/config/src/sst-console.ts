@@ -9,7 +9,7 @@ import type { Manifest } from "./index.js";
 const linkedApp = z.object({ stage: z.string() });
 const linkedSecret = z.object({ value: z.string() });
 
-export type ConsoleOptions = {
+export type SstConsoleOptions = {
   /** Stages that have to be typed back before the REPL opens */
   confirmStages?: string[];
   /** Lines printed before the REPL, such as things to try */
@@ -29,9 +29,9 @@ async function confirm(stage: string): Promise<boolean> {
  * Loads the manifest's secrets into the environment and opens a REPL, resolving with its exit code. Run it inside
  * `sst shell`, which is what gives the process a stage and its secrets.
  */
-export async function openConsole(
+export async function openSstConsole(
   manifest: Manifest,
-  { confirmStages = ["production"], hints = [], command = ["yarn", "tsx"] }: ConsoleOptions = {},
+  { confirmStages = ["production"], hints = [], command = ["yarn", "tsx"] }: SstConsoleOptions = {},
 ): Promise<number> {
   const app = linkedApp.safeParse("App" in Resource ? Reflect.get(Resource, "App") : undefined);
   if (!app.success) throw new Error("No SST stage here. Run this inside `sst shell`, e.g. `sst shell --stage staging -- ...`");

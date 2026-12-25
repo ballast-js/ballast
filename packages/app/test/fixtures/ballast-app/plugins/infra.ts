@@ -1,6 +1,6 @@
-import type { InfraPluginFactory } from "../../../../src/config.js";
+import type { SstInfraPluginFactory } from "../../../../src/config.js";
 
-const factory: InfraPluginFactory<{ name: string }> = ({ name }) => ({
+const factory: SstInfraPluginFactory<{ name: string }> = ({ name }) => ({
   environment: [
     (env, { stage }) => ({ ...env, ORDER: env["ORDER"] ? `${env["ORDER"]},${name}` : name, STAGE: stage }),
   ],

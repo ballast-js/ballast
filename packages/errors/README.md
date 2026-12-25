@@ -157,7 +157,7 @@ export default { sdk: Sentry, env: import.meta.env, tracing: true } satisfies Se
 ```
 
 ```ts
-// app/sentry.lambda.ts: for functions whose handlers appInfra generates, such as the jobs consumer
+// app/sentry.lambda.ts: for functions whose handlers sstAppInfra generates, such as the jobs consumer
 import * as Sentry from "@sentry/aws-serverless";
 import type { SentryLambdaOptions } from "@ballast-js/errors/sentry/lambda";
 import { errors } from "./errors";

@@ -21,7 +21,7 @@ applyTransformList(["a"], transforms); // ["a", "b", "c"]
 | `@ballast-js/core/plugin` | `defineBallast`, and the types of a plugin and its factories |
 | `@ballast-js/core/client` | `AppClientOptions`, for `appClient` |
 | `@ballast-js/core/server` | `AppServerOptions` and what `appServer` builds |
-| `@ballast-js/core/sst` | `AppInfraTransforms`, for `appInfra` |
+| `@ballast-js/core/sst` | `SstAppInfraTransforms`, for `sstAppInfra` |
 | `@ballast-js/core/sweeps` | `sweepResourceName`, which `@ballast-js/jobs/sweeps` also exports |
 | `@ballast-js/core/needs` | What plugins need from a deploy. Internal: it may change in any release |
 | `@ballast-js/core/vite` | `ViteTransforms`, for `ballast` |

@@ -3,7 +3,7 @@ import { defaultProducer } from "./defaultProducer.js";
 export { asyncProducer, testProducer } from "./producers.js";
 
 /**
- * How `perform()` runs a job: what sends it to the queue, or runs it in-process. In a Ballast app, the `jobs()` plugin
+ * How `perform()` runs a job: what sends it to the queue, or runs it in-process. In a Ballast app, the `sqsJobs()` plugin
  * provides it. `asyncProducer()` and `testProducer()` are here; `sqsProducer()` is in `@ballast-js/jobs/sqs`. A queue's
  * producer is one half of a `JobBackend`.
  */
@@ -108,7 +108,7 @@ export type JobErrorInfo = {
 export type JobQueueOptions<TContext> = {
   /**
    * Read on every `perform()`, so tests can swap it. Leave it out, or return `undefined`, for the default: the queue
-   * that the `jobs()` plugin deployed, or away from a deploy, `testProducer()` when `NODE_ENV` is `test` and
+   * that the `sqsJobs()` plugin deployed, or away from a deploy, `testProducer()` when `NODE_ENV` is `test` and
    * `asyncProducer()` otherwise.
    */
   producer?: () => JobProducer | undefined;

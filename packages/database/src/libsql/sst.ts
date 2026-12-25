@@ -1,4 +1,4 @@
-/** The migrator's Lambda handler, as `appInfra` generates it for the `libsqlDatabase()` plugin */
+/** The migrator's Lambda handler, as `sstAppInfra` generates it for the `libsqlDatabase()` plugin */
 import { createClient } from "@libsql/client/web";
 import { sstSecrets } from "@ballast-js/config/sst-secrets";
 import { deployedLibsqlMigrator, type DeployedLibsqlMigratorOptions } from "./deployed.js";
@@ -6,6 +6,6 @@ import { deployedLibsqlMigrator, type DeployedLibsqlMigratorOptions } from "./de
 export type { DeployedLibsqlMigratorOptions };
 
 /** The migrator for a hosted database. A Lambda can't keep one in a file. */
-export function createDeployedMigrator(options?: DeployedLibsqlMigratorOptions) {
+export function createSstMigrator(options?: DeployedLibsqlMigratorOptions) {
   return deployedLibsqlMigrator(createClient, sstSecrets, options);
 }

@@ -31,7 +31,7 @@ A queue's producer is what `perform()` hands a job to. In a [Ballast app](#in-a-
 
 | Where the code runs | What `perform()` does |
 | --- | --- |
-| Deployed with the `jobs()` plugin | Sends the job to its SQS queue |
+| Deployed with the `sqsJobs()` plugin | Sends the job to its SQS queue |
 | In a container with the [`pgBossJobs()`](#a-pg-boss-queue) plugin | Puts the job in the pg-boss queue |
 | Locally | Runs it in-process, without making the caller wait (`asyncProducer()`) |
 | In tests (`NODE_ENV=test`) | Nothing (`testProducer()`) |
@@ -150,9 +150,9 @@ export const handler = defineSweep("expire-holds", async (now) => ({ expired: aw
 
 ```ts
 // inside run() in sst.config.ts
-const { sweepsInfra } = await import("@ballast-js/app/sst");
+const { sstSweepsInfra } = await import("@ballast-js/app/sst");
 const { SWEEPS } = await import("./app/handlers/sweeps");
-sweepsInfra(SWEEPS, {
+sstSweepsInfra(SWEEPS, {
   handlerDir: "app/handlers",
   function: { runtime: "nodejs22.x", environment, permissions },
   opts: { dependsOn: [migrator.invocation] },
@@ -215,15 +215,15 @@ await Promise.all(
 
 ## In a Ballast app
 
-In a [Ballast app](../app/README.md), the `jobs()` plugin does the deploying. `appInfra` creates the queue and its
+In a [Ballast app](../app/README.md), the `sqsJobs()` plugin does the deploying. `sstAppInfra` creates the queue and its
 consumer, and gives every function `JOBS_QUEUE_URL` and permission to send. It writes the consumer's handler too, into
 `.ballast/`, so the app only says where its queue is:
 
 ```ts
 // ballast.config.ts
-import { jobs } from "@ballast-js/jobs/plugin";
+import { sqsJobs } from "@ballast-js/jobs/plugin";
 
-export default defineBallast({ manifest, plugins: [jobs({ queue: "./app/jobs" })] });
+export default defineBallast({ manifest, plugins: [sqsJobs({ queue: "./app/jobs" })] });
 ```
 
 The plugin declares `JOBS_QUEUE_URL` itself, so the manifest doesn't have to. Declare it only if your own code reads it,
@@ -249,11 +249,11 @@ export const jobs = createJobQueue<JobContext>({
 });
 ```
 
-What depends on the stage goes to `appInfra`:
+What depends on the stage goes to `sstAppInfra`:
 
 ```ts
 // sst.config.ts, inside run()
-const app = await appInfra({
+const app = await sstAppInfra({
   config, values, web,
   pluginOptions: { jobs: { alarmTopicArn: alerts.arn, function: { memory: "1024 MB" } } },
 });
@@ -261,16 +261,16 @@ const app = await appInfra({
 
 A deploy role with less than full access needs [these permissions](../app/README.md#deploy-role-permissions).
 
-`jobs()` also takes `timeoutMinutes` (how long a job may run before it's considered failed, 1 by default) and
+`sqsJobs()` also takes `timeoutMinutes` (how long a job may run before it's considered failed, 1 by default) and
 `concurrency` (the most jobs each consumer runs at once, 10 by default, and no more on Lambda). They apply to Lambda and
 to [a container](../app/README.md#running-in-a-container) alike. The queue's name and the most consumer Lambdas are
-AWS's alone, so they go in `appInfra`'s `pluginOptions: { jobs: { name, maximumConsumers } }`. **Changing `name` replaces
+AWS's alone, so they go in `sstAppInfra`'s `pluginOptions: { jobs: { name, maximumConsumers } }`. **Changing `name` replaces
 the queue**, along with whatever is waiting in it.
 
 A backlog can scale the consumer out until its Lambdas use up your database's connections, as each holds a pool of its
 own. `pluginOptions: { jobs: { maximumConsumers: 5 } }` stops it at 5 (AWS takes 2 to 1000).
 
-The `sweeps()` plugin takes the schedules and the directory of [sweep handlers](#scheduled-sweeps). `appInfra` creates
+The `sweeps()` plugin takes the schedules and the directory of [sweep handlers](#scheduled-sweeps). `sstAppInfra` creates
 a cron for each, with a generated handler around your file, so Sentry's `lambda` setup wraps it without your file doing
 anything:
 
@@ -287,7 +287,7 @@ What every sweep needs beyond the usual goes in `pluginOptions: { sweeps: { func
 ## A pg-boss queue
 
 An app that runs [in a container](../app/README.md#running-in-a-container) can keep its jobs in its own database instead
-of in SQS, using [pg-boss](https://pgboss.io/). List `pgBossJobs()` in place of `jobs()`, and add `pg` and `pg-boss` to
+of in SQS, using [pg-boss](https://pgboss.io/). List `pgBossJobs()` in place of `sqsJobs()`, and add `pg` and `pg-boss` to
 the app's `dependencies`:
 
 ```ts
@@ -303,7 +303,7 @@ export default defineBallast({ manifest, plugins: [pgBossJobs({ queue: "./app/jo
   aren't part of your Drizzle migrations. The first time, the database user needs permission to create a schema.
 - **The web server uses it when `NODE_ENV=production`.** In development, jobs run in-process as usual.
 - **The worker checks for jobs every 2 seconds**, so a database that sleeps when idle stays awake.
-- **It can't deploy with SST**, as Lambda can't run the worker. `appInfra` refuses it.
+- **It can't deploy with SST**, as Lambda can't run the worker. `sstAppInfra` refuses it.
 
 A failed job is tried again after a minute, three times in all, and then moved to the `ballast_jobs_dead` queue. Nothing
 raises an alarm when that happens: the queue's `onError` hears of each failure. A job waits there for 14 days, after
@@ -314,20 +314,20 @@ which pg-boss deletes it. To send them all again, call pg-boss's
 await boss.redrive("ballast_jobs_dead");
 ```
 
-`timeoutMinutes` and `concurrency` work as they do for `jobs()`. A job whose worker dies is given to another after about
+`timeoutMinutes` and `concurrency` work as they do for `sqsJobs()`. A job whose worker dies is given to another after about
 a minute or two.
 
 [`queueAfterCommit`](#queue-a-job-with-your-writes) queues a job in the same transaction as your writes.
 
 ## Deploying with SST
 
-`appInfra` does this for you, as above. An app that declares its own infrastructure can use what it's made of, from
+`sstAppInfra` does this for you, as above. An app that declares its own infrastructure can use what it's made of, from
 [`@ballast-js/app`](../app/README.md):
 
 ```ts
 // inside run() in sst.config.ts
-const { jobsQueueInfra } = await import("@ballast-js/app/sst");
-const jobs = jobsQueueInfra("Jobs", { alarmTopicArn: alerts.arn });
+const { sstSqsQueueInfra } = await import("@ballast-js/app/sst");
+const jobs = sstSqsQueueInfra("Jobs", { alarmTopicArn: alerts.arn });
 
 const environment = { ...shared, JOBS_QUEUE_URL: jobs.queue.url }; // your queue needs a `producer`, as above
 jobs.subscribe({ handler: "app/handlers/jobs.handler", runtime: "nodejs22.x", environment, permissions });

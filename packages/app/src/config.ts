@@ -4,7 +4,7 @@ export {
   type BallastConfig,
   type BallastPlugin,
   type ClientPluginFactory,
-  type InfraPluginFactory,
+  type SstInfraPluginFactory,
   type ModuleRef,
   type ServerPluginFactory,
   type VitePluginFactory,
