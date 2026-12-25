@@ -7,8 +7,7 @@ Peer dependencies: `drizzle-orm` ^0.45, and the driver for your database: `pg` ^
 SQLite. `react-router` is optional, needed only for `/react-router`.
 
 **Which databases.** Postgres, with the node-postgres (`pg`) driver, and [SQLite through libSQL](#sqlite-with-libsql),
-which is newer and covers less: there are no advisory locks, and the files of
-`@ballast-js/attachments` still need Postgres. The types are generic over the database handle, so they work for any
+which is newer: there are no advisory locks, and the pg-boss queue needs Postgres. The types are generic over the database handle, so they work for any
 Drizzle database.
 
 **Names.** What works with one database says which: `pgDatabase()` or `libsqlDatabase()`, and imports under `/pg/` or
@@ -162,6 +161,10 @@ export default defineBallast({ manifest, plugins: [libsqlDatabase({ migrator: tr
 - **A file only works in a container**, on a disk that outlasts it and that the web server and worker share. On Lambda,
   the database has to be a hosted one. The Lambda path and Turso haven't been tried against the real services.
 - **There's no lock** for the worker's sweeps, so run one worker.
+- **With a file, a write can find the database busy.** While a transaction is open, another write in the same process
+  fails at once with `SQLITE_BUSY`, and a busy timeout doesn't help, as waiting inside the driver blocks the transaction
+  it waits for. Ballast's own writes retry. For yours, wrap the statement or the whole transaction:
+  `retryWhileBusy(() => db.insert(...))`, from `@ballast-js/database/libsql/busy`.
 - **Plain remote connections only.** Embedded replicas, which can be out of date, are the app's to handle.
 
 The app makes its own client, with `drizzle-orm/libsql`. `queueAfterCommit`, mail, auth, errors, and jobs and sweeps on

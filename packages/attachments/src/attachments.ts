@@ -1,0 +1,551 @@
+/** The rules for attaching files, whichever database they're recorded in. See `pg/server` and `libsql/server`. */
+import type { AttachmentQueries, BlobFile } from "./queries.js";
+import { defineVariantsJob, type VariantsOptions } from "./variants-job.js";
+import { createImageVariantsFrom } from "./variants.js";
+import {
+  acceptsAnyContentType,
+  acceptsContentType,
+  attachmentDefinition,
+  describeBytes,
+  describeContentTypes,
+  maxUploadBytes,
+  uploadContentTypes,
+  variantUrl,
+  type AttachmentDefinitions,
+} from "./index.js";
+import { downloadDisposition, newUploadKey, type FileStore } from "./store.js";
+
+export type Attachment = {
+  id: number;
+  url: string;
+  filename: string;
+  contentType: string;
+  byteSize: number;
+  /** URLs of the variants generated so far, by name (see variantUrl). */
+  variants: Record<string, string>;
+};
+
+export type AttachResult = { attachment: Attachment } | { error: string };
+
+export class AttachmentsChangedError extends Error {
+  constructor() {
+    super("The attachments changed while reordering");
+    this.name = "AttachmentsChangedError";
+  }
+}
+
+export type AttachedFile = {
+  blobId: number;
+  recordType: string;
+  recordId: string;
+  name: string;
+  /** Whether the attachment's definition names image variants */
+  hasVariants: boolean;
+};
+
+export type AttachmentsConfigFor<TDb> = {
+  /** Used when a call isn't given one */
+  db: TDb;
+  definitions: AttachmentDefinitions;
+  store: FileStore;
+  /**
+   * Called after a file is attached. Where the app queues its job that runs `generateVariants`, when `hasVariants`.
+   * A failure is logged and doesn't fail the attach.
+   */
+  onAttached?: (attached: AttachedFile) => Promise<unknown>;
+  /**
+   * Has images' variants made in a background job, which is defined on your queue and queued on each attach. Call
+   * `createPgAttachments` once per queue: job names have to be unique.
+   */
+  variants?: VariantsOptions;
+};
+
+/** `TId` is the type of the uploader's id */
+export function createAttachmentsFrom<TId extends string | number, TDb extends TReadDb, TReadDb>(
+  queries: AttachmentQueries<TDb, TReadDb>,
+  { db, definitions, store, onAttached, variants }: AttachmentsConfigFor<TDb>,
+) {
+  const contentTypes = uploadContentTypes(definitions);
+  const anyContentType = acceptsAnyContentType(definitions);
+  const maxBytes = maxUploadBytes(definitions);
+  const images = createImageVariantsFrom(queries, { db, definitions, store });
+  const variantsJob = variants && defineVariantsJob((blobId) => images.generateVariants(blobId), variants);
+
+  /** Queues the job that makes a blob's variants: for backfills and repairs, as attaching does it for new files */
+  async function queueVariants(blobId: number): Promise<void> {
+    if (!variantsJob) throw new Error("Give createPgAttachments `variants` to queue the job that makes them");
+    await variantsJob.perform({ blobId });
+  }
+
+  /**
+   * Starts an upload: records a blob for the file the browser says it's about
+   * to send, and returns a URL to PUT it to. The URL is signed for exactly
+   * `byteSize` bytes of `contentType`.
+   */
+  async function createDirectUpload(
+    {
+      filename,
+      contentType,
+      byteSize,
+      createdById,
+      download = false,
+      publicRead = false,
+    }: {
+      filename: string;
+      contentType: string;
+      byteSize: number;
+      createdById: TId;
+      /** Serve the file so browsers download it under `filename`, rather than showing it */
+      download?: boolean;
+      /** Make the file readable by anyone, for a bucket whose files aren't public by default */
+      publicRead?: boolean;
+    },
+    dbOrTx: TDb = db,
+  ): Promise<{ blobId: number; uploadUrl: string; headers: Record<string, string> } | { error: string }> {
+    // A browser reports no type for a file it doesn't know
+    const type = contentType || (anyContentType ? "application/octet-stream" : "");
+    if (!anyContentType && !contentTypes.includes(type)) {
+      return {
+        error: `Files must be ${describeContentTypes(contentTypes)}`,
+      };
+    }
+    if (
+      !Number.isInteger(byteSize) ||
+      byteSize < 1 ||
+      byteSize > maxBytes
+    ) {
+      return { error: `Files can be at most ${describeBytes(maxBytes)}` };
+    }
+
+    const key = newUploadKey(filename);
+    const blob = await queries.insertBlob(
+      { key, filename: filename.slice(0, 255), contentType: type, byteSize, createdById },
+      dbOrTx,
+    );
+    if (!blob) throw new Error("Inserting the blob returned no row");
+    const presigned = await store.presignUpload({
+      key,
+      contentType: type,
+      byteSize,
+      ...(download ? { contentDisposition: downloadDisposition(filename.slice(0, 255)) } : {}),
+      ...(publicRead ? { publicRead } : {}),
+    });
+    const { url, headers } =
+      typeof presigned === "string" ? { url: presigned, headers: { "Content-Type": type } } : presigned;
+    return { blobId: blob.id, uploadUrl: url, headers };
+  }
+
+  /**
+   * Deletes a blob's row (and any attachment with it, and its variants' rows) and
+   * returns the keys of its stored files, the original and its variants, which
+   * are the caller's to delete (see purgeBlob, or once a transaction commits).
+   */
+  async function deleteBlobRow(
+    blob: BlobFile,
+    dbOrTx: TDb,
+  ): Promise<string[]> {
+    const variants = await queries.variantKeys(blob.id, dbOrTx);
+    await queries.deleteBlob(blob.id, dbOrTx);
+    return [blob.key, ...variants];
+  }
+
+  /** deleteBlobRow, and the stored files with it. */
+  async function purgeBlob(
+    blob: BlobFile,
+    dbOrTx: TDb,
+  ): Promise<void> {
+    for (const key of await deleteBlobRow(blob, dbOrTx)) {
+      await store.delete(key);
+    }
+  }
+
+  /**
+   * Attaches an uploaded blob to a record. The browser is only trusted to say
+   * which blob: it must be one this member created and that isn't attached
+   * yet, and S3 is asked whether the file really arrived with the size and
+   * type it was declared as, and whether the attachment allows it. A blob that
+   * fails a check is purged rather than left behind. A `many` attachment that
+   * is full refuses another; a single one replaces what was there.
+   */
+  async function attachBlob(
+    {
+      recordType,
+      recordId,
+      name,
+      blobId,
+      actorId,
+    }: {
+      recordType: string;
+      recordId: string | number;
+      name: string;
+      blobId: number;
+      actorId: TId;
+    },
+    dbOrTx: TDb = db,
+  ): Promise<AttachResult> {
+    const definition = attachmentDefinition(definitions, recordType, name);
+    if (!definition) return { error: "That can't have files attached" };
+
+    const blob = await queries.findUpload(blobId, actorId, dbOrTx);
+    if (!blob) return { error: "That upload wasn't found" };
+    if (await queries.isAttached(blob.id, dbOrTx)) return { error: "That upload is already attached" };
+
+    const stored = await store.head(blob.key);
+    if (!stored) {
+      await purgeBlob(blob, dbOrTx);
+      return { error: "That file didn't finish uploading" };
+    }
+    if (
+      stored.contentType !== blob.contentType ||
+      !acceptsContentType(definition.contentTypes, stored.contentType)
+    ) {
+      await purgeBlob(blob, dbOrTx);
+      return {
+        error: `Files must be ${describeContentTypes(definition.contentTypes)}`,
+      };
+    }
+    if (stored.size !== blob.byteSize || stored.size > definition.maxBytes) {
+      await purgeBlob(blob, dbOrTx);
+      return {
+        error: `Files can be at most ${describeBytes(definition.maxBytes)}`,
+      };
+    }
+
+    return linkBlob({ definition, recordType, recordId, name, blob }, dbOrTx);
+  }
+
+  /**
+   * Hangs a checked blob on a record: appends it to a `many` attachment (unless
+   * full), or replaces and purges what a single one held. A blob that can't be
+   * linked is purged.
+   */
+  async function linkBlob(
+    {
+      definition,
+      recordType,
+      recordId,
+      name,
+      blob,
+    }: {
+      definition: NonNullable<ReturnType<typeof attachmentDefinition>>;
+      recordType: string;
+      recordId: string | number;
+      name: string;
+      blob: {
+        id: number;
+        key: string;
+        filename: string;
+        contentType: string;
+        byteSize: number;
+      };
+    },
+    dbOrTx: TDb,
+  ): Promise<AttachResult> {
+    const record = String(recordId);
+    const result = await queries.withLock(dbOrTx, `attachments:${recordType}:${record}:${name}`, async (tx) => {
+      const sameName = { recordType, recordId: record, name };
+      let position = 0;
+      if (definition.many) {
+        if ((await queries.countAttachments(sameName, tx)) >= definition.max) return null;
+        position = ((await queries.highestPosition(sameName, tx)) ?? -1) + 1;
+      } else {
+        for (const old of await queries.attachedBlobs(sameName, tx)) await purgeBlob(old, tx);
+      }
+      return queries.insertAttachment({ name, recordType, recordId: record, blobId: blob.id, position }, tx);
+    });
+    if (!result) {
+      await purgeBlob(blob, dbOrTx);
+      return {
+        error: `There can be at most ${definition.many ? definition.max : 1} ${name}`,
+      };
+    }
+    // The original is shown until any variants exist, so a failure to queue them must not fail the attach
+    if (definition.variants !== undefined) {
+      await variantsJob
+        ?.perform({ blobId: blob.id })
+        .catch((error: unknown) => console.error(`Couldn't queue variants for blob ${blob.id}:`, error));
+    }
+    await onAttached?.({
+      blobId: blob.id,
+      recordType,
+      recordId: record,
+      name,
+      hasVariants: definition.variants !== undefined,
+    })?.catch((error: unknown) => console.error(`onAttached failed for blob ${blob.id}:`, error));
+    return {
+      attachment: {
+        id: result.id,
+        url: store.url(blob.key),
+        filename: blob.filename,
+        contentType: blob.contentType,
+        byteSize: blob.byteSize,
+        variants: {},
+      },
+    };
+  }
+
+  /**
+   * Attaches a file the server itself already put in the bucket (a re-hosted
+   * OAuth avatar, an older upload) to a record, making a blob for it. Unlike
+   * attachBlob there's no browser to distrust, so the only checks are S3's
+   * word on the type and size against what the attachment allows. Returns an
+   * error, leaving the stored file alone, if it isn't there or isn't allowed.
+   *
+   * `allowOversize` skips the size limit, for a file that predates it: the limit
+   * is there to stop new uploads, and a member who already has a photo shouldn't
+   * lose it because it's bigger than what we'd take today. The type is still
+   * checked, and the file still has to have content.
+   */
+  async function attachStoredObject(
+    {
+      recordType,
+      recordId,
+      name,
+      key,
+      createdById,
+      allowOversize = false,
+    }: {
+      recordType: string;
+      recordId: string | number;
+      name: string;
+      key: string;
+      /** Who uploaded it, if known (an older file's uploader isn't recorded). */
+      createdById: TId | null;
+      allowOversize?: boolean;
+    },
+    dbOrTx: TDb = db,
+  ): Promise<AttachResult> {
+    const definition = attachmentDefinition(definitions, recordType, name);
+    if (!definition) return { error: "That can't have files attached" };
+
+    const stored = await store.head(key);
+    if (!stored) return { error: "That file isn't in storage" };
+    if (!acceptsContentType(definition.contentTypes, stored.contentType)) {
+      return {
+        error: `Files must be ${describeContentTypes(definition.contentTypes)}`,
+      };
+    }
+    if (
+      stored.size < 1 ||
+      (!allowOversize && stored.size > definition.maxBytes)
+    ) {
+      return {
+        error: `Files can be at most ${describeBytes(definition.maxBytes)}`,
+      };
+    }
+
+    const blob = await queries.insertBlob(
+      {
+        key,
+        filename: key.split("/").pop()!.slice(0, 255),
+        contentType: stored.contentType,
+        byteSize: stored.size,
+        createdById,
+      },
+      dbOrTx,
+    );
+    if (!blob) throw new Error("Inserting the blob returned no row");
+    return linkBlob({ definition, recordType, recordId, name, blob }, dbOrTx);
+  }
+
+  /**
+   * Each record's attachments under `name`, in order, with their URLs and the
+   * variants generated so far (`withVariants: false` skips that query for
+   * callers that only want the original). A record
+   * without any has no entry; keys are the record ids as strings.
+   */
+  async function getAttachments(
+    recordType: string,
+    recordIds: (string | number)[],
+    name: string,
+    dbOrTx: TReadDb = db,
+    { withVariants = true }: { withVariants?: boolean } = {},
+  ): Promise<Map<string, Attachment[]>> {
+    const byRecord = new Map<string, Attachment[]>();
+    if (recordIds.length === 0) return byRecord;
+
+    const rows = await queries.listAttachments(recordType, recordIds.map(String), name, dbOrTx);
+    // One more query for every record's variants, not one per file.
+    const variantRows = withVariants
+      ? await queries.listVariants(
+          rows.map((row) => row.blobId),
+          dbOrTx,
+        )
+      : [];
+    const variantsByBlob = new Map<number, Record<string, string>>();
+    for (const { blobId, name, key } of variantRows) {
+      variantsByBlob.set(blobId, {
+        ...variantsByBlob.get(blobId),
+        [name]: store.url(key),
+      });
+    }
+    for (const { recordId, key, blobId, ...rest } of rows) {
+      byRecord.set(recordId, [
+        ...(byRecord.get(recordId) ?? []),
+        {
+          ...rest,
+          url: store.url(key),
+          variants: variantsByBlob.get(blobId) ?? {},
+        },
+      ]);
+    }
+    return byRecord;
+  }
+
+  /**
+   * The URL of each record's single-file attachment under `name`, for pages
+   * that only need to show it (a photo, a banner). One query for any number of
+   * records, so load them for a whole list at once rather than per row. A
+   * record without one has no entry; keys are the record ids as strings. With
+   * `variant`, the URL of that variant (the original until it's generated).
+   */
+  async function getAttachmentUrls(
+    recordType: string,
+    recordIds: (string | number)[],
+    name: string,
+    dbOrTx: TReadDb = db,
+    variant?: string,
+  ): Promise<Map<string, string>> {
+    const byRecord = await getAttachments(recordType, recordIds, name, dbOrTx, {
+      withVariants: variant !== undefined,
+    });
+    return new Map(
+      [...byRecord].flatMap(([recordId, files]) =>
+        files[0]
+          ? [
+              [
+                recordId,
+                variant ? variantUrl(files[0], variant) : files[0].url,
+              ] as const,
+            ]
+          : [],
+      ),
+    );
+  }
+
+  /**
+   * Removes one of a record's attachments, and its blob and stored file with
+   * it. Returns false if the record has no such attachment.
+   */
+  async function removeAttachment(
+    {
+      recordType,
+      recordId,
+      attachmentId,
+    }: { recordType: string; recordId: string | number; attachmentId: number },
+    dbOrTx: TDb = db,
+  ): Promise<boolean> {
+    const [found] = await queries.attachedBlobs({ recordType, recordId: String(recordId), attachmentId }, dbOrTx);
+    if (!found) return false;
+    await purgeBlob(found, dbOrTx);
+    return true;
+  }
+
+  /**
+   * Removes everything attached to a record (or just what's under `name`), and
+   * the stored files. Call it when deleting a record: attachments have no
+   * foreign key to the record, so nothing cascades.
+   */
+  async function purgeAttachments(
+    recordType: string,
+    recordId: string | number,
+    dbOrTx: TDb = db,
+    name?: string,
+  ): Promise<void> {
+    for (const blob of await queries.attachedBlobs({ recordType, recordId: String(recordId), name }, dbOrTx)) {
+      await purgeBlob(blob, dbOrTx);
+    }
+  }
+
+  /**
+   * Like purgeAttachments, but leaves the stored files for the caller to delete
+   * (the keys returned) once its transaction has committed, so a rollback can't
+   * leave rows pointing at files that are already gone.
+   */
+  async function detachAttachments(
+    recordType: string,
+    recordId: string | number,
+    dbOrTx: TDb,
+  ): Promise<string[]> {
+    const keys: string[] = [];
+    for (const blob of await queries.attachedBlobs({ recordType, recordId: String(recordId) }, dbOrTx)) {
+      keys.push(...(await deleteBlobRow(blob, dbOrTx)));
+    }
+    return keys;
+  }
+
+  /**
+   * Deletes blobs nothing is attached to that were created before `olderThan`,
+   * and their stored files: the leftovers of an upload that was never attached
+   * (a closed tab, an abandoned form, a file that failed a check and wasn't
+   * retried), since a direct upload makes the blob before the file is even sent.
+   * `olderThan` should leave an upload time to finish and a form time to be
+   * submitted. Each blob is deleted only if it's still unattached, so one
+   * attached since it was found is left alone. At most `limit` at a time, oldest
+   * first; the rest wait for the next run. Returns how many were purged.
+   */
+  async function purgeUnattachedBlobs(
+    olderThan: Date,
+    dbOrTx: TDb = db,
+    limit = 1000,
+  ): Promise<number> {
+    const candidates = await queries.findUnattachedBlobs(olderThan, limit, dbOrTx);
+
+    let purged = 0;
+    for (const candidate of candidates) {
+      const variants = await queries.variantKeys(candidate.id, dbOrTx);
+      if (!(await queries.deleteUnattachedBlob(candidate.id, dbOrTx))) continue;
+      for (const key of [candidate.key, ...variants]) {
+        await store.delete(key);
+      }
+      purged += 1;
+    }
+    return purged;
+  }
+
+  /**
+   * Sets the order of a record's attachments under `name` to `orderedIds`,
+   * which must name each of them exactly once; if one was added or removed since
+   * the page loaded, this throws AttachmentsChangedError rather than guess.
+   */
+  async function reorderAttachments(
+    {
+      recordType,
+      recordId,
+      name,
+      orderedIds,
+    }: {
+      recordType: string;
+      recordId: string | number;
+      name: string;
+      orderedIds: number[];
+    },
+    dbOrTx: TDb = db,
+  ): Promise<void> {
+    const record = String(recordId);
+    await queries.withLock(dbOrTx, `attachments:${recordType}:${record}:${name}`, async (tx) => {
+      const existing = await queries.attachmentIds({ recordType, recordId: record, name }, tx);
+      const sameSet =
+        orderedIds.length === existing.length &&
+        new Set(orderedIds).size === orderedIds.length &&
+        existing.every((id) => orderedIds.includes(id));
+      if (!sameSet) throw new AttachmentsChangedError();
+
+      for (const [index, id] of orderedIds.entries()) await queries.setPosition(id, index, tx);
+    });
+  }
+
+  return {
+    queueVariants,
+    createDirectUpload,
+    attachBlob,
+    attachStoredObject,
+    getAttachments,
+    getAttachmentUrls,
+    removeAttachment,
+    purgeAttachments,
+    detachAttachments,
+    purgeUnattachedBlobs,
+    reorderAttachments,
+  };
+}

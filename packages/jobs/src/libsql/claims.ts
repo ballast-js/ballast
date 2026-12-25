@@ -14,6 +14,7 @@
  * - `null`: the claim stays until it completes or is released ("at most once"). A run that dies after claiming loses the
  *   unit, but nothing is repeated.
  */
+import { retryWhileBusy } from "@ballast-js/core/busy";
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { integer, sqliteTable, text, unique, type BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { workClaimsFrom, type StuckClaim } from "../claims.js";
@@ -70,24 +71,28 @@ export function createLibsqlWorkClaims({ db, table: workClaims }: { db: LibsqlDb
     if (unique.length === 0) return [];
     const leaseUntil = leaseMs === null ? null : new Date(now.getTime() + leaseMs);
 
-    const claimed = await dbOrTx
-      .insert(workClaims)
-      .values(unique.map((key) => ({ scope, key, claimedAt: now, leaseUntil })))
-      .onConflictDoUpdate({
-        target: [workClaims.scope, workClaims.key],
-        set: { claimedAt: now, leaseUntil, attempts: sql`${workClaims.attempts} + 1` },
-        setWhere: and(isNull(workClaims.completedAt), isNotNull(workClaims.leaseUntil), lte(workClaims.leaseUntil, now)),
-      })
-      .returning({ key: workClaims.key });
+    const claimed = await retryWhileBusy(() =>
+      dbOrTx
+        .insert(workClaims)
+        .values(unique.map((key) => ({ scope, key, claimedAt: now, leaseUntil })))
+        .onConflictDoUpdate({
+          target: [workClaims.scope, workClaims.key],
+          set: { claimedAt: now, leaseUntil, attempts: sql`${workClaims.attempts} + 1` },
+          setWhere: and(isNull(workClaims.completedAt), isNotNull(workClaims.leaseUntil), lte(workClaims.leaseUntil, now)),
+        })
+        .returning({ key: workClaims.key }),
+    );
     return claimed.map((row) => row.key);
   }
 
   /** Marks a claimed unit done, for good: it is never claimed again. */
   async function completeWork(scope: string, key: string, now: Date, dbOrTx: LibsqlDb = db): Promise<void> {
-    await dbOrTx
-      .update(workClaims)
-      .set({ completedAt: now })
-      .where(and(eq(workClaims.scope, scope), eq(workClaims.key, key)));
+    await retryWhileBusy(() =>
+      dbOrTx
+        .update(workClaims)
+        .set({ completedAt: now })
+        .where(and(eq(workClaims.scope, scope), eq(workClaims.key, key))),
+    );
   }
 
   /**
@@ -95,9 +100,7 @@ export function createLibsqlWorkClaims({ db, table: workClaims }: { db: LibsqlDb
    * lease (or, with no lease, ever). A completed unit is left alone.
    */
   async function releaseWork(scope: string, key: string, dbOrTx: LibsqlDb = db): Promise<void> {
-    await dbOrTx
-      .delete(workClaims)
-      .where(and(eq(workClaims.scope, scope), eq(workClaims.key, key), isNull(workClaims.completedAt)));
+    await retryWhileBusy(() => dbOrTx.delete(workClaims).where(and(eq(workClaims.scope, scope), eq(workClaims.key, key), isNull(workClaims.completedAt))));
   }
 
   /**
@@ -107,10 +110,12 @@ export function createLibsqlWorkClaims({ db, table: workClaims }: { db: LibsqlDb
    * are left alone, whatever their age: they are either held, retryable or waiting on a person.
    */
   async function pruneCompletedWork(olderThan: Date, dbOrTx: LibsqlDb = db): Promise<number> {
-    const deleted = await dbOrTx
-      .delete(workClaims)
-      .where(and(isNotNull(workClaims.completedAt), lt(workClaims.completedAt, olderThan)))
-      .returning({ id: workClaims.id });
+    const deleted = await retryWhileBusy(() =>
+      dbOrTx
+        .delete(workClaims)
+        .where(and(isNotNull(workClaims.completedAt), lt(workClaims.completedAt, olderThan)))
+        .returning({ id: workClaims.id }),
+    );
     return deleted.length;
   }
 

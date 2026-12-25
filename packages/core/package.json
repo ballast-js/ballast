@@ -59,6 +59,10 @@
     "./sweeps": {
       "types": "./dist/sweeps.d.ts",
       "default": "./dist/sweeps.js"
+    },
+    "./busy": {
+      "types": "./dist/busy.d.ts",
+      "default": "./dist/busy.js"
     }
   },
   "devDependencies": {

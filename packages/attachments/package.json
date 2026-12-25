@@ -24,9 +24,17 @@
       "types": "./dist/pg/drizzle.d.ts",
       "default": "./dist/pg/drizzle.js"
     },
+    "./libsql/drizzle": {
+      "types": "./dist/libsql/drizzle.d.ts",
+      "default": "./dist/libsql/drizzle.js"
+    },
     "./pg/server": {
       "types": "./dist/pg/server.d.ts",
       "default": "./dist/pg/server.js"
+    },
+    "./libsql/server": {
+      "types": "./dist/libsql/server.d.ts",
+      "default": "./dist/libsql/server.js"
     },
     "./s3": {
       "types": "./dist/s3.d.ts",
@@ -35,6 +43,10 @@
     "./pg/images": {
       "types": "./dist/pg/images.d.ts",
       "default": "./dist/pg/images.js"
+    },
+    "./libsql/images": {
+      "types": "./dist/libsql/images.d.ts",
+      "default": "./dist/libsql/images.js"
     },
     "./client": {
       "types": "./dist/client.d.ts",
@@ -88,6 +100,7 @@
     "@aws-sdk/client-s3": "^3.1185.0",
     "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@ballast-js/jobs": "workspace:^",
+    "@libsql/client": "^0.18.0",
     "@types/node": "^24",
     "@types/pg": "^8",
     "drizzle-kit": "^0.31.11",

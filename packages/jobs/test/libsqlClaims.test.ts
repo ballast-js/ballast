@@ -66,4 +66,23 @@ describe("claims in a transaction", () => {
     ).rejects.toThrow("no");
     expect(await db.select().from(workClaims)).toEqual([]);
   });
+
+  it("waits for one that is writing", async () => {
+    const now = new Date("2026-06-13T12:00:00Z");
+    let release = () => {};
+    let started = () => {};
+    const holding = new Promise<void>((resolve) => (started = resolve));
+    const transaction = db.transaction(async (tx) => {
+      await claims.claimWork("scope", ["held"], { now, leaseMs: null }, tx);
+      started();
+      await new Promise<void>((resolve) => (release = resolve));
+    });
+    await holding;
+
+    const claimed = claims.claimWork("scope", ["waiting"], { now, leaseMs: null });
+    setTimeout(() => release(), 50);
+
+    expect(await claimed).toEqual(["waiting"]);
+    await transaction;
+  });
 });
