@@ -6,7 +6,7 @@ vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl }));
 
 import { acceptsAnyContentType, defineAttachments, describeContentTypes } from "../src/index.js";
 import { s3Store } from "../src/s3.js";
-import { downloadDisposition } from "../src/store.js";
+import { downloadDisposition, newUploadKey, variantKey } from "../src/store.js";
 
 describe("downloadDisposition", () => {
   it("names the file twice, so old clients and the rest both get it", () => {
@@ -16,6 +16,22 @@ describe("downloadDisposition", () => {
     expect(downloadDisposition(`Café "Nuit" (v2).pdf`)).toBe(
       `attachment; filename="Caf_ _Nuit_ (v2).pdf"; filename*=UTF-8''Caf%C3%A9%20%22Nuit%22%20%28v2%29.pdf`,
     );
+  });
+});
+
+describe("variantKey", () => {
+  it("names an upload's variants by its id", () => {
+    const key = newUploadKey("Photo.JPG");
+    const id = key.slice("uploads/".length, -".jpg".length);
+    expect(variantKey(key, "thumb")).toBe(`variants/${id}/thumb.webp`);
+    expect(variantKey("uploads/abc123.png", "email", "jpg")).toBe("variants/abc123/email.jpg");
+  });
+
+  it("keeps all of any other key, so files with the same name don't share variants", () => {
+    expect(variantKey("old/2011/photo.jpg", "large")).toBe("variants/old/2011/photo.jpg/large.webp");
+    expect(variantKey("old/2012/photo.jpg", "large")).not.toBe(variantKey("old/2011/photo.jpg", "large"));
+    expect(variantKey("old/2011/photo.png", "large")).not.toBe(variantKey("old/2011/photo.jpg", "large"));
+    expect(variantKey("uploads/a/photo.jpg", "large")).toBe("variants/uploads/a/photo.jpg/large.webp");
   });
 });
 
