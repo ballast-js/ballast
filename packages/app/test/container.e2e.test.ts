@@ -4,7 +4,8 @@
  */
 import { CreateQueueCommand, SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { execFile, spawn } from "node:child_process";
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -12,6 +13,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { pgBossProducer } from "@ballast-js/jobs/pg-boss";
+import { createClient } from "@libsql/client";
 import { buildContainer } from "../src/container/build.js";
 
 const root = fileURLToPath(new URL("./fixtures/container-app", import.meta.url));
@@ -143,6 +145,73 @@ describe.skipIf(!postgres)("a container build with the pg-boss queue", () => {
         { timeout: 30_000, interval: 200 },
       );
 
+      worker.kill("SIGTERM");
+      expect(await exited).toBe(0);
+    } catch (error) {
+      console.error(output);
+      throw error;
+    } finally {
+      worker.kill("SIGKILL");
+    }
+  }, 90_000);
+});
+
+describe("a container build of a SQLite app", () => {
+  const root = fileURLToPath(new URL("./fixtures/sqlite-app", import.meta.url));
+  const directory = mkdtempSync(path.join(tmpdir(), "ballast-sqlite-app-"));
+  const databaseUrl = `file:${path.join(directory, "app.db")}`;
+  const env = {
+    ...process.env,
+    DATABASE_URL: databaseUrl,
+    AWS_ENDPOINT_URL_SQS: sqs,
+    AWS_REGION: "us-east-1",
+    AWS_ACCESS_KEY_ID: "test",
+    AWS_SECRET_ACCESS_KEY: "test",
+  };
+
+  async function greetings() {
+    const client = createClient({ url: databaseUrl });
+    try {
+      return (await client.execute("select name from greetings")).rows.map((row) => row["name"]);
+    } finally {
+      client.close();
+    }
+  }
+
+  beforeAll(async () => {
+    await buildContainer({ root });
+  }, 60_000);
+
+  afterAll(() => {
+    for (const generated of ["build", ".ballast"]) rmSync(path.join(root, generated), { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("migrates its database on release", async () => {
+    await promisify(execFile)("node", ["build/container/release.js"], { cwd: root, env });
+    expect(await greetings()).toEqual([]);
+  }, 60_000);
+
+  it.skipIf(!sqs)("then runs a queued job against it", async () => {
+    const client = new SQSClient({
+      endpoint: sqs,
+      region: env.AWS_REGION,
+      credentials: { accessKeyId: "test", secretAccessKey: "test" },
+    });
+    // The server may still be starting
+    const { QueueUrl } = await vi.waitFor(
+      () => client.send(new CreateQueueCommand({ QueueName: `sqlite-jobs-${Date.now()}` })),
+      { timeout: 30_000, interval: 500 },
+    );
+    const worker = spawn("node", ["build/container/worker.js"], { cwd: root, env: { ...env, JOBS_QUEUE_URL: QueueUrl } });
+    let output = "";
+    for (const stream of [worker.stdout, worker.stderr]) stream.on("data", (data) => (output += data));
+    const exited = new Promise<number | null>((resolve) => worker.on("exit", resolve));
+    try {
+      await client.send(
+        new SendMessageCommand({ QueueUrl, MessageBody: JSON.stringify({ jobName: "greet", payload: { name: "Ada" } }) }),
+      );
+      await vi.waitFor(async () => expect(await greetings()).toEqual(["Ada"]), { timeout: 30_000, interval: 200 });
       worker.kill("SIGTERM");
       expect(await exited).toBe(0);
     } catch (error) {

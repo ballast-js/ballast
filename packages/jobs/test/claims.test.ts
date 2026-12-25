@@ -1,12 +1,12 @@
 /** Ported from Songwriters in Seattle, where this code began */
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createWorkClaims } from "../src/claims.js";
+import { createPgWorkClaims } from "../src/pg/claims.js";
 import { db, emptyDb, pool } from "./db.js";
 import { workClaims } from "./schema.js";
 
 const { claimWork, completeWork, findStuckWork, processClaimed, pruneAndReportWork, pruneCompletedWork, releaseWork } =
-  createWorkClaims({
+  createPgWorkClaims({
   db,
   table: workClaims,
 });

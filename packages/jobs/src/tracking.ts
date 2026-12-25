@@ -7,7 +7,7 @@
  * What varies from one kind of work to another is where its progress is recorded, and so how a unit is claimed and how
  * unfinished work is found again. A `WorkTracker` is that part, injected into `processTracked`:
  *
- * - `claimsTracker` (from `@ballast-js/jobs/claims`): progress lives in a `work_claims` row, for a unit whose own row has
+ * - `claimsTracker` (from `@ballast-js/jobs/pg/claims`): progress lives in a `work_claims` row, for a unit whose own row has
  *   nowhere to say "started" (a reminder email leaves no trace on the ad). Exclusive; a lease says how long before a run
  *   that died is retried.
  * - A tracker of your own, when the unit's row already says how far it got (a registration's status), so there is

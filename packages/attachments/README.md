@@ -27,7 +27,7 @@ export const definitions = defineAttachments({
 Add the tables to your schema, passing the column for who uploaded a file, then generate a migration:
 
 ```ts
-export const { blobs, attachments, blobVariants } = attachmentTables(
+export const { blobs, attachments, blobVariants } = pgAttachmentTables(
   text("created_by_id").references(() => user.id, { onDelete: "set null" }),
 );
 ```
@@ -36,9 +36,9 @@ Then bind it all together on the server:
 
 ```ts
 import { s3Store } from "@ballast-js/attachments/s3";
-import { createAttachments } from "@ballast-js/attachments/server";
+import { createPgAttachments } from "@ballast-js/attachments/pg/server";
 
-export const files = createAttachments<string>({
+export const files = createPgAttachments<string>({
   db,
   tables: { blobs, attachments, blobVariants },
   definitions,
@@ -130,29 +130,29 @@ Run `files.purgeUnattachedBlobs(olderThan)` daily to delete uploads that were ne
 
 ## Image variants
 
-Variants are made in a background job. With [`@ballast-js/jobs`](../jobs/README.md), `createAttachments` defines it:
+Variants are made in a background job. With [`@ballast-js/jobs`](../jobs/README.md), `createPgAttachments` defines it:
 
 ```ts
-export const files = createAttachments<string>({
+export const files = createPgAttachments<string>({
   db,
   tables: { blobs, attachments, blobVariants },
   definitions,
   store,
-  variants: { queue: jobs, claims: workClaims }, // createJobQueue(...) and createWorkClaims(...)
+  variants: { queue: jobs, claims: workClaims }, // createJobQueue(...) and createPgWorkClaims(...)
 });
 ```
 
 Attaching a file that has variants queues the job, and `files.queueVariants(blobId)` queues it again, for a backfill.
 A claim keeps two runs off the same file; `leaseMs` (default 2 minutes) has to be longer than the consumer's timeout.
-Call `createAttachments` once per queue, since job names have to be unique. The consumer has to import the module that
+Call `createPgAttachments` once per queue, since job names have to be unique. The consumer has to import the module that
 calls it: in a Ballast app, name it in `images({ attachments })`.
 
 Without that, call it from a job of your own, queued from `onAttached`:
 
 ```ts
-import { createImageVariants } from "@ballast-js/attachments/images";
+import { createPgImageVariants } from "@ballast-js/attachments/pg/images";
 
-const { generateVariants } = createImageVariants({ db, tables, definitions, store });
+const { generateVariants } = createPgImageVariants({ db, tables, definitions, store });
 await generateVariants(blobId);
 ```
 
@@ -161,7 +161,7 @@ where the job runs. Run one job at a time per blob (`variants` sees to that).
 
 In a [Ballast app](../app/README.md), the `images()` plugin has `appInfra` install `sharp` in the function that makes the
 variants: the jobs consumer if the app has jobs, and the web function otherwise. `attachments` names the module that
-calls `createAttachments` with `variants`, so the generated consumer imports it.
+calls `createPgAttachments` with `variants`, so the generated consumer imports it.
 
 ```ts
 // ballast.config.ts

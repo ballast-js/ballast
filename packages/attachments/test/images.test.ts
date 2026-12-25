@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createImageVariants } from "../src/images.js";
+import { createPgImageVariants } from "../src/pg/images.js";
 import { defineAttachments } from "../src/index.js";
 import { memoryStore } from "../src/testing.js";
 import { db, emptyDb, insertAttachment, insertBlob, insertTestUser, pool } from "./db.js";
@@ -33,7 +33,7 @@ const definitions = defineAttachments({
 const store = memoryStore();
 const get = vi.spyOn(store, "get");
 const put = vi.spyOn(store, "put");
-const { generateVariants } = createImageVariants({ db, tables, definitions, store });
+const { generateVariants } = createPgImageVariants({ db, tables, definitions, store });
 
 beforeEach(async () => {
   await emptyDb();

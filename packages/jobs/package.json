@@ -20,9 +20,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./claims": {
-      "types": "./dist/claims.d.ts",
-      "default": "./dist/claims.js"
+    "./pg/claims": {
+      "types": "./dist/pg/claims.d.ts",
+      "default": "./dist/pg/claims.js"
     },
     "./sqs": {
       "types": "./dist/sqs.d.ts",
@@ -80,6 +80,7 @@
   "devDependencies": {
     "@aws-lambda-powertools/batch": "^2.37.0",
     "@aws-sdk/client-sqs": "^3.1185.0",
+    "@libsql/client": "^0.18.0",
     "@types/node": "^24",
     "@types/pg": "^8",
     "drizzle-kit": "^0.31.11",

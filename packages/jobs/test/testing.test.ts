@@ -1,11 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createWorkClaims } from "../src/claims.js";
+import { createPgWorkClaims } from "../src/pg/claims.js";
 import { createJobQueue, testProducer } from "../src/index.js";
 import { describeWorkTrackerContract, runJobInline } from "../src/testing.js";
 import { db, emptyDb, pool } from "./db.js";
 import { workClaims } from "./schema.js";
 
-const { claimsTracker } = createWorkClaims({ db, table: workClaims });
+const { claimsTracker } = createPgWorkClaims({ db, table: workClaims });
 
 beforeEach(emptyDb);
 afterAll(() => pool.end());

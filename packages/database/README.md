@@ -1,34 +1,40 @@
 # @ballast-js/database
 
-Postgres and Drizzle plumbing that apps had each written by hand: a transactional test database, a deploy-time
-migrator that runs data backfills, a read-only database type and context, and advisory locks.
+Database and Drizzle plumbing that apps had each written by hand: a test database, a deploy-time migrator that runs data
+backfills, a read-only database type and context, and advisory locks.
 
-Peer dependencies: `drizzle-orm` ^0.45, `pg` ^8. `react-router` is optional, needed only for `/react-router`.
+Peer dependencies: `drizzle-orm` ^0.45, and the driver for your database: `pg` ^8 for Postgres, or `@libsql/client` for
+SQLite. `react-router` is optional, needed only for `/react-router`.
 
-**Which databases.** The test database and the migrator are Postgres with the node-postgres (`pg`) driver, which is
-what every Ballast app uses today. The types are generic over the database handle, so they already work for any
-Postgres driver (postgres-js, Neon, PGlite) and for other dialects. Support for another database would be added to
-this package, not a separate one.
+**Which databases.** Postgres, with the node-postgres (`pg`) driver, and [SQLite through libSQL](#sqlite-with-libsql),
+which is newer and covers less: there are no advisory locks, and the work claims of `@ballast-js/jobs` and the files of
+`@ballast-js/attachments` still need Postgres. The types are generic over the database handle, so they work for any
+Drizzle database.
+
+**Names.** What works with one database says which: `pgDatabase()` or `libsqlDatabase()`, and imports under `/pg/` or
+`/libsql/`. Imports with neither work with both.
 
 | Import | What it is |
 | --- | --- |
-| `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle), `PG_UTC_OPTIONS`, and `withAdvisoryLock` and `lockAdvisory` |
-| `@ballast-js/database/pool` | `createPool`: a `pg` pool with settings that suit Lambda |
-| `@ballast-js/database/testing` | `createTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
-| `@ballast-js/database/migrator` | `createMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
-| `@ballast-js/database/plugin` | `database()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
+| `@ballast-js/database` | `ReadDb`, `Tx` and `DbOrTx` types (each generic over your database handle), `PG_UTC_OPTIONS`, and `withPgAdvisoryLock` and `lockPgAdvisory` |
+| `@ballast-js/database/pg/pool` | `createPgPool`: a `pg` pool with settings that suit Lambda |
+| `@ballast-js/database/pg/testing` | `createPgTestDatabase`: a worker-per-database, transaction-per-file, savepoint-per-test harness |
+| `@ballast-js/database/pg/migrator` | `createPgMigratorHandler`: runs Drizzle migrations, then your backfills; `runBackfills` |
+| `@ballast-js/database/plugin` | `pgDatabase()` or `libsqlDatabase()`, for `ballast.config.ts`: query tracing, and the migrator on every deploy |
+| `@ballast-js/database/libsql/testing` | `createLibsqlTestDatabase`, for SQLite |
+| `@ballast-js/database/libsql/migrator` | `createLibsqlMigratorHandler`, for SQLite |
 | `@ballast-js/database/react-router` | `createReadDbContext`: the context routes read a `ReadDb` from |
 
-`@ballast-js/database/node` is what a [container build](../app/README.md#running-in-a-container) uses: the migrator, and the lock that stops two workers running a sweep at once.
+`@ballast-js/database/pg/node` is what a [container build](../app/README.md#running-in-a-container) uses: the migrator, and the lock that stops two workers running a sweep at once.
 
 ## Connection pool
 
 ```ts
 // db/index.ts
-import { createPool } from "@ballast-js/database/pool";
+import { createPgPool } from "@ballast-js/database/pg/pool";
 import { drizzle } from "drizzle-orm/node-postgres";
 
-export const db = drizzle({ client: createPool({ connectionString: env.DATABASE_URL }), schema });
+export const db = drizzle({ client: createPgPool({ connectionString: env.DATABASE_URL }), schema });
 ```
 
 It takes any `pg` `PoolConfig`, and these are its defaults:
@@ -41,7 +47,7 @@ It takes any `pg` `PoolConfig`, and these are its defaults:
 
 A setting in the connection string, such as `?options=` or `?sslmode=`, wins over the one passed, as `pg` does it.
 
-If you trace queries, list the [`database()` plugin](#tracing-queries), which builds `pg` into the server bundle.
+If you trace queries, list the [`pgDatabase()` plugin](#tracing-queries), which builds `pg` into the server bundle.
 
 ## Advisory locks
 
@@ -49,14 +55,14 @@ For a change that reads before it writes, where two running at once would read t
 list, or claiming the last spot.
 
 ```ts
-import { lockAdvisory, withAdvisoryLock } from "@ballast-js/database";
+import { lockPgAdvisory, withPgAdvisoryLock } from "@ballast-js/database";
 
-await withAdvisoryLock(db, `project_files:${projectId}`, async (tx) => {
+await withPgAdvisoryLock(db, `project_files:${projectId}`, async (tx) => {
   // read the highest position, insert one more
 });
 
 // or, inside a transaction you already have
-await lockAdvisory(tx, `tier_capacity:${eventId}:${tierId}`);
+await lockPgAdvisory(tx, `tier_capacity:${eventId}:${tierId}`);
 ```
 
 The lock lasts until the transaction ends, so inside a larger one it is held until that commits. It only excludes code
@@ -66,11 +72,11 @@ that asks for the same key, and every user of the database shares the keys, so n
 
 ```ts
 // test/db.ts
-import { createTestDatabase } from "@ballast-js/database/testing";
+import { createPgTestDatabase } from "@ballast-js/database/pg/testing";
 import * as schema from "~/db/schema";
 
 export const { db, setupDb, teardownDb, resetDb, rollbackDb, stubDbTransactions } =
-  createTestDatabase({ schema });
+  createPgTestDatabase({ schema });
 ```
 
 In a test file: `beforeAll(setupDb)`, `afterAll(teardownDb)`, `beforeEach(resetDb)`, `afterEach(rollbackDb)`.
@@ -86,11 +92,11 @@ Options: `migrationsFolder` (default `./drizzle`), `casing` (default `snake_case
 
 ```ts
 // app/handlers/migrate.ts: the Lambda handler
-import { createMigratorHandler } from "@ballast-js/database/migrator";
+import { createPgMigratorHandler } from "@ballast-js/database/pg/migrator";
 import { backfills } from "~/lib/backfills";
 import { env } from "~/lib/env";
 
-export const handler = createMigratorHandler({
+export const handler = createPgMigratorHandler({
   connectionString: env.DATABASE_URL, // or `poolConfig`, for TLS settings and the like
   backfills,
   onProblems: (name, problems) => Sentry.captureMessage(`Backfill ${name}: ${problems.length} problem(s)`),
@@ -108,11 +114,11 @@ providers, CA handling) and belongs in your `sst.config.ts`.
 
 ## Deploying the migrator
 
-In an app with a `ballast.config.ts`, the `database()` plugin does this: you write no handler.
+In an app with a `ballast.config.ts`, the `pgDatabase()` plugin does this: you write no handler.
 
 ```ts
-database({ migrator: true }) // connects to the DATABASE_URL setting as it is
-database({ migrator: { poolConfig: "./app/lib/poolConfig", backfills: "./app/lib/backfills" } })
+pgDatabase({ migrator: true }) // connects to the DATABASE_URL setting as it is
+pgDatabase({ migrator: { poolConfig: "./app/lib/poolConfig", backfills: "./app/lib/backfills" } })
 ```
 
 `appInfra` creates the migrator, and the web app and everything else that runs app code waits for it. The handler it
@@ -139,6 +145,40 @@ It names the resources `MigratorFn` and `MigratorInvocation`, gives the function
 folder and runs the migrator on every deploy. **Give everything that runs the new code the same `dependsOn`**: the web
 app, queue consumers and scheduled jobs. Otherwise it can start before the schema has changed.
 
+## SQLite with libSQL
+
+[libSQL](https://docs.turso.tech/libsql) reaches SQLite in a local file, or hosted, as on Turso. Add `@libsql/client` to
+the app's `dependencies`, and list `libsqlDatabase()` in place of `pgDatabase()`:
+
+```ts
+// ballast.config.ts
+import { libsqlDatabase } from "@ballast-js/database/plugin";
+
+export default defineBallast({ manifest, plugins: [libsqlDatabase({ migrator: true })] });
+```
+
+- **It connects to `DATABASE_URL`**, with `DATABASE_AUTH_TOKEN` when there is one. A `clientConfig` module, whose default
+  export takes both and returns the client's settings, replaces that.
+- **A file only works in a container**, on a disk that outlasts it and that the web server and worker share. On Lambda,
+  the database has to be a hosted one. The Lambda path and Turso haven't been tried against the real services.
+- **There's no lock** for the worker's sweeps, so run one worker.
+- **Plain remote connections only.** Embedded replicas, which can be out of date, are the app's to handle.
+
+The app makes its own client, with `drizzle-orm/libsql`. `queueAfterCommit`, mail, auth, errors, and jobs and sweeps on
+SQS work as they are. The pg-boss queue needs Postgres.
+
+For tests, `createLibsqlTestDatabase` needs no server:
+
+```ts
+import { createLibsqlTestDatabase } from "@ballast-js/database/libsql/testing";
+import * as schema from "~/db/schema";
+
+export const { db, setupDb, teardownDb, resetDb, rollbackDb } = createLibsqlTestDatabase({ schema });
+```
+
+Call them as for [the Postgres one](#test-database). Each test file has a database of its own, and each test's writes are
+undone by copying the file back, so there's no need to stub transactions.
+
 ## Read-only database
 
 ```ts
@@ -163,11 +203,11 @@ The type stops a write at compile time only if routes cannot import `db` directl
 An error tracker that instruments your code while it's built (such as `sentryReactRouter`) only reaches code that goes
 through the build. `pg` is only imported by `drizzle-orm/node-postgres`, which Vite otherwise leaves external, so
 requests get spans and the queries under them don't. If your app uses [`@ballast-js/app`](../app/README.md), add the
-`database()` plugin to its [Ballast config](../app/README.md#the-ballast-config):
+`pgDatabase()` plugin to its [Ballast config](../app/README.md#the-ballast-config):
 
 ```ts
 // ballast.config.ts
-import { database } from "@ballast-js/database/plugin";
+import { pgDatabase } from "@ballast-js/database/plugin";
 
-export default defineBallast({ manifest, plugins: [database()] });
+export default defineBallast({ manifest, plugins: [pgDatabase()] });
 ```

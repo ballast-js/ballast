@@ -78,7 +78,7 @@ export type SentryServerEntryOption = {
   /**
    * Trace requests: React Router's loaders, actions and middleware as spans, the page's trace linked to the browser's, and
    * the request handler wrapped. Recommended. It's off unless set, as it sends Sentry a transaction for every request
-   * (give `init` a `tracesSampleRate` to say how many). For database spans, also list the `database()` plugin and add
+   * (give `init` a `tracesSampleRate` to say how many). For database spans, also list the `pgDatabase()` plugin and add
    * `ballast()` to `vite.config.ts`.
    *
    * It uses React Router's instrumentation API, not Node's HTTP hooks, which a Lambda doesn't go through. Errors in

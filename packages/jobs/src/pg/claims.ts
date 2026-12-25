@@ -17,16 +17,16 @@
 import type { ErrorReporter } from "@ballast-js/core/errors";
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { integer, pgTable, text, timestamp, unique, type PgDatabase, type PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { processTracked, type WorkTracker } from "./tracking.js";
+import { processTracked, type WorkTracker } from "../tracking.js";
 
 /**
  * The `work_claims` table, made inside the app's own schema so its migrations include it:
  *
  * ```ts
- * export const workClaims = workClaimsTable();
+ * export const workClaims = pgWorkClaimsTable();
  * ```
  */
-export function workClaimsTable() {
+export function pgWorkClaimsTable() {
   return pgTable(
     "work_claims",
     {
@@ -43,11 +43,11 @@ export function workClaimsTable() {
   );
 }
 
-export type WorkClaimsTable = ReturnType<typeof workClaimsTable>;
+export type PgWorkClaimsTable = ReturnType<typeof pgWorkClaimsTable>;
 
 /** Any drizzle Postgres database or transaction */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Db = PgDatabase<PgQueryResultHKT, any, any>;
+export type PgDb = PgDatabase<PgQueryResultHKT, any, any>;
 
 export type StuckClaim = {
   scope: string;
@@ -56,8 +56,8 @@ export type StuckClaim = {
   claimedAt: Date;
 };
 
-/** Binds the work claim functions to the app's database and its `workClaimsTable()`. Each takes an optional transaction last. */
-export function createWorkClaims({ db, table: workClaims }: { db: Db; table: WorkClaimsTable }) {
+/** Binds the work claim functions to the app's database and its `pgWorkClaimsTable()`. Each takes an optional transaction last. */
+export function createPgWorkClaims({ db, table: workClaims }: { db: PgDb; table: PgWorkClaimsTable }) {
   /**
    * Claims whichever of `keys` are free (never claimed, or claimed with a lease that has expired and not completed) and
    * returns those. One statement, so two overlapping runs can't both win a key. Losing a key is the expected outcome
@@ -68,7 +68,7 @@ export function createWorkClaims({ db, table: workClaims }: { db: Db; table: Wor
     scope: string,
     keys: string[],
     { now, leaseMs }: { now: Date; leaseMs: number | null },
-    dbOrTx: Db = db,
+    dbOrTx: PgDb = db,
   ): Promise<string[]> {
     const unique = [...new Set(keys)];
     if (unique.length === 0) return [];
@@ -87,7 +87,7 @@ export function createWorkClaims({ db, table: workClaims }: { db: Db; table: Wor
   }
 
   /** Marks a claimed unit done, for good: it is never claimed again. */
-  async function completeWork(scope: string, key: string, now: Date, dbOrTx: Db = db): Promise<void> {
+  async function completeWork(scope: string, key: string, now: Date, dbOrTx: PgDb = db): Promise<void> {
     await dbOrTx
       .update(workClaims)
       .set({ completedAt: now })
@@ -98,7 +98,7 @@ export function createWorkClaims({ db, table: workClaims }: { db: Db; table: Wor
    * Gives up a claim whose action failed, so the next run can take the unit straight away instead of waiting out its
    * lease (or, with no lease, ever). A completed unit is left alone.
    */
-  async function releaseWork(scope: string, key: string, dbOrTx: Db = db): Promise<void> {
+  async function releaseWork(scope: string, key: string, dbOrTx: PgDb = db): Promise<void> {
     await dbOrTx
       .delete(workClaims)
       .where(and(eq(workClaims.scope, scope), eq(workClaims.key, key), isNull(workClaims.completedAt)));
@@ -110,7 +110,7 @@ export function createWorkClaims({ db, table: workClaims }: { db: Db; table: Wor
    * well past that (a key that names a term or an event is over when the term or event is). Claims that aren't completed
    * are left alone, whatever their age: they are either held, retryable or waiting on a person.
    */
-  async function pruneCompletedWork(olderThan: Date, dbOrTx: Db = db): Promise<number> {
+  async function pruneCompletedWork(olderThan: Date, dbOrTx: PgDb = db): Promise<number> {
     const deleted = await dbOrTx
       .delete(workClaims)
       .where(and(isNotNull(workClaims.completedAt), lt(workClaims.completedAt, olderThan)))
@@ -123,7 +123,7 @@ export function createWorkClaims({ db, table: workClaims }: { db: Db; table: Wor
    * is taken over only when its lease runs out with the work not finished). A unit that fails cleanly is released, which
    * forgets the claim and its attempts, so those don't show here; they are reported when they throw.
    */
-  async function findStuckWork(minAttempts: number, dbOrTx: Db = db): Promise<StuckClaim[]> {
+  async function findStuckWork(minAttempts: number, dbOrTx: PgDb = db): Promise<StuckClaim[]> {
     return dbOrTx
       .select({
         scope: workClaims.scope,

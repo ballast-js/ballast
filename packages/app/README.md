@@ -32,7 +32,7 @@ const app = await appInfra({
 });
 ```
 
-Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/database` for `database()`, and `@ballast-js/jobs` for `jobs()` and `sweeps()`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
+Every part is optional, and an app only needs the Ballast packages for the parts it uses (`@ballast-js/database` for `pgDatabase()`, and `@ballast-js/jobs` for `jobs()` and `sweeps()`, for example). Like the other `sst` modules it is TypeScript source that only the app can type-check, and it creates plain resources, not a Pulumi component, so adopting it in a deployed app replaces nothing.
 
 What stays in the app: the bucket, domains, and anything specific to it, passed as `links`, `environment`, `copyFiles`, `web.args` and each function's `function` extras.
 
@@ -94,11 +94,11 @@ What you provide, which `appInfra` would otherwise create:
 - **The queue**, if the app has jobs and lists `jobs()` (with [`pgBossJobs()`](../jobs/README.md#a-pg-boss-queue), the release step creates it in your database, and there's nothing to provide): an SQS queue with a redrive policy to a dead-letter queue, its URL as `JOBS_QUEUE_URL` in the web and worker processes, and credentials that may send to and receive from it. Nothing else stops a failing job from being retried forever.
 - **The release step**: have your host run it, and stop the deploy if it fails.
 - **Time to stop**: on `SIGTERM` the worker finishes what's running. A job cut off is run again.
-- **A pool sized for one process**: [`createPool`](../database/README.md#connection-pool) defaults to `max: 3`, which suits Lambda, where each instance has its own. One web process serves every request through its pool, so pass a larger `max`, within what your database allows. A pool you make yourself also needs `allowExitOnIdle`, or its idle connections can keep the web process from exiting on `SIGTERM`.
+- **A pool sized for one process**: [`createPgPool`](../database/README.md#connection-pool) defaults to `max: 3`, which suits Lambda, where each instance has its own. One web process serves every request through its pool, so pass a larger `max`, within what your database allows. A pool you make yourself also needs `allowExitOnIdle`, or its idle connections can keep the web process from exiting on `SIGTERM`.
 
 `jobs()`'s `timeoutMinutes` and `concurrency` apply to the worker as they do to Lambda, except that a job past its timeout can't be stopped: it's reported and left for the queue to give out again, while its code may carry on. `pluginOptions` and `infra` transforms don't apply. The `lambda` transforms do apply to the release and worker entries. With `sentry()`, the SDK in its `lambda` file can stay `@sentry/aws-serverless`: its handler wrapper is only used in Lambda.
 
-With more than one worker, a lock from `database()` keeps them from running the same sweep at the same time. It doesn't stop a quick sweep running again on a worker whose timer fired a moment later, so sweeps still have to be safe to run twice. Without `database()`, run one worker.
+With more than one worker, a lock from `pgDatabase()` keeps them from running the same sweep at the same time. It doesn't stop a quick sweep running again on a worker whose timer fired a moment later, so sweeps still have to be safe to run twice. Without `pgDatabase()`, run one worker.
 
 ## Dot-paths
 
@@ -116,7 +116,7 @@ web: { name: "MyApp", concurrency: 20 }
 web: { name: "MyApp", concurrency: { databaseConnections: 60, poolSize: 3 } }
 ```
 
-`poolSize` is your pool's `max` (3 by default for [`createPool`](../database/README.md#connection-pool)). From a budget, the web function gets what's left after the jobs consumer and sweeps: with 20 Lambdas' room, `pluginOptions: { jobs: { maximumConsumers: 4 } }` and 2 sweeps, that's 14. A budget therefore needs `maximumConsumers` if you list `jobs()`. Each sweep counts as 1, so allow more for one that can take longer than its interval. Leave room for the migrator too, and anything outside the app. The limit is for each region, and the budget doesn't divide between them.
+`poolSize` is your pool's `max` (3 by default for [`createPgPool`](../database/README.md#connection-pool)). From a budget, the web function gets what's left after the jobs consumer and sweeps: with 20 Lambdas' room, `pluginOptions: { jobs: { maximumConsumers: 4 } }` and 2 sweeps, that's 14. A budget therefore needs `maximumConsumers` if you list `jobs()`. Each sweep counts as 1, so allow more for one that can take longer than its interval. Leave room for the migrator too, and anything outside the app. The limit is for each region, and the budget doesn't divide between them.
 
 There is no default limit, as the right one depends on your database. A deploy warns until you set `concurrency`; `concurrency: false` says that you mean to have none. It doesn't warn if `transformServer` or a `webServer` transform sets the function's `concurrency`.
 
@@ -144,7 +144,7 @@ A policy scoped to log group ARNs needs them to end in `:*`.
 
 | Feature | Actions |
 | --- | --- |
-| `database({ migrator })` | `lambda:InvokeFunction`, as the deploy runs the migrator |
+| `pgDatabase({ migrator })` | `lambda:InvokeFunction`, as the deploy runs the migrator |
 | `jobs()` | `sqs:CreateQueue`, `sqs:GetQueueAttributes`, `sqs:SetQueueAttributes`, `sqs:GetQueueUrl`, `sqs:DeleteQueue`, `sqs:ListQueueTags`, `sqs:TagQueue`, `sqs:UntagQueue`, `lambda:CreateEventSourceMapping`, `lambda:GetEventSourceMapping`, `lambda:UpdateEventSourceMapping`, `lambda:DeleteEventSourceMapping`, `lambda:ListEventSourceMappings` |
 | `jobs()` with `alarmTopicArn` | `cloudwatch:PutMetricAlarm`, `cloudwatch:DescribeAlarms`, `cloudwatch:DeleteAlarms`, `cloudwatch:ListTagsForResource`, `cloudwatch:TagResource`, `cloudwatch:UntagResource` |
 | `sweeps()` | `scheduler:CreateSchedule`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `scheduler:DeleteSchedule` |
@@ -163,17 +163,17 @@ If a deploy fails while changing a setting, don't take a passing re-run as proof
 ```ts
 // ballast.config.ts
 import { defineBallast } from "@ballast-js/app/config";
-import { database } from "@ballast-js/database/plugin";
+import { pgDatabase } from "@ballast-js/database/plugin";
 import { sentry } from "@ballast-js/errors/sentry/plugin";
 import { manifest } from "./app/config/manifest";
 
 export default defineBallast({
   manifest,
-  plugins: [database({ migrator: true }), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
+  plugins: [pgDatabase({ migrator: true }), sentry({ client: "./app/sentry.client", server: "./app/sentry.server", browserDsn: "SENTRY_DSN" })],
 });
 ```
 
-[`database()`](../database/README.md#deploying-the-migrator) runs the migrations on every deploy and [sets up the build so queries can be traced](../database/README.md#tracing-queries), [`jobs()`](../jobs/README.md#in-a-ballast-app) creates a queue for background jobs, [`sweeps()`](../jobs/README.md#in-a-ballast-app) creates scheduled ones, [`mail()`](../mail/README.md) lets the app send through SES, [`images()`](../attachments/README.md) installs what image variants need, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can pass `appInfra` its `manifest` instead.
+[`pgDatabase()`](../database/README.md#deploying-the-migrator) runs the migrations on every deploy and [sets up the build so queries can be traced](../database/README.md#tracing-queries), [`jobs()`](../jobs/README.md#in-a-ballast-app) creates a queue for background jobs, [`sweeps()`](../jobs/README.md#in-a-ballast-app) creates scheduled ones, [`mail()`](../mail/README.md) lets the app send through SES, [`images()`](../attachments/README.md) installs what image variants need, and [`sentry()`](../errors/README.md#sentry-in-a-ballast-app) reports to Sentry. The config is optional: an app with no plugins can pass `appInfra` its `manifest` instead.
 
 Each of the three places that uses it is told about it its own way:
 

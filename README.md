@@ -13,14 +13,14 @@ An app lists the plugins it uses in `ballast.config.ts`:
 
 ```ts
 import { defineBallast } from "@ballast-js/app/config";
-import { database } from "@ballast-js/database/plugin";
+import { pgDatabase } from "@ballast-js/database/plugin";
 import { jobs } from "@ballast-js/jobs/plugin";
 import { mail } from "@ballast-js/mail/plugin";
 import { manifest } from "./app/config/manifest";
 
 export default defineBallast({
   manifest, // the app's settings and secrets
-  plugins: [database({ migrator: true }), jobs({ queue: "./app/jobs" }), mail()],
+  plugins: [pgDatabase({ migrator: true }), jobs({ queue: "./app/jobs" }), mail()],
 });
 ```
 

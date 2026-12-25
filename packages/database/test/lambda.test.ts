@@ -1,6 +1,6 @@
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDeployedMigrator } from "../src/lambda.js";
+import { createDeployedMigrator } from "../src/pg/lambda.js";
 import { migrationsFolder } from "./testDb.js";
 
 // A database of this file's own, so that migrating it doesn't touch the ones the other tests use

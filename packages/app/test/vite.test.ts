@@ -11,7 +11,7 @@ const entry = fileURLToPath(new URL("./fixtures/db-entry.mjs", import.meta.url))
 const app = fileURLToPath(new URL("./fixtures/ballast-app", import.meta.url));
 const noConfig = fileURLToPath(new URL("./fixtures", import.meta.url));
 
-/** An app whose config lists the real `database()` and `sentry()` plugins */
+/** An app whose config lists the real `pgDatabase()` and `sentry()` plugins */
 const pluginsApp = fileURLToPath(new URL("./fixtures/plugins-app", import.meta.url));
 
 /** The `config` hook of a plugin, called as Vite calls it */

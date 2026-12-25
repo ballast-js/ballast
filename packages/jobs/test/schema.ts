@@ -1,3 +1,3 @@
-import { workClaimsTable } from "../src/claims.js";
+import { pgWorkClaimsTable } from "../src/pg/claims.js";
 
-export const workClaims = workClaimsTable();
+export const workClaims = pgWorkClaimsTable();

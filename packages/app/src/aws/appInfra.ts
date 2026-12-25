@@ -18,7 +18,7 @@
  *
  * What it does, so that the app doesn't have to remember to:
  *
- * - **Everything that runs app code waits for the migrator** (from `database()`'s `migrator` option): the web app, the
+ * - **Everything that runs app code waits for the migrator** (from `pgDatabase()`'s `migrator` option): the web app, the
  *   job consumer and every sweep depend on its invocation, so none of them can start before the schema they expect.
  * - **Every function gets the same environment, links and permissions**: the app's full set of settings and secrets,
  *   not a per-function subset. Each of them loads the whole manifest, so a subset only breaks the day a code path
@@ -30,7 +30,7 @@
  *   that scanners don't reach the web function. `web.blockDotPaths: false` turns it off.
  * - **You're told when the web function has no concurrency limit**, as a burst of requests can then use up a
  *   database's connections. `web.concurrency` sets one, or says that none is meant.
- * - **What each package needs**: they come from plugins, such as `database()`, which creates the migrator, `jobs()`,
+ * - **What each package needs**: they come from plugins, such as `pgDatabase()`, which creates the migrator, `jobs()`,
  *   which creates a queue and its consumer, and `sweeps()`. What depends on the stage goes in `pluginOptions`.
  *
  * `transforms` adjust the environment, permissions, installed packages and functions' args. An app with a
@@ -88,7 +88,7 @@ export type WebConcurrency =
        * and sweeps leave. Leave room for whatever else connects, such as the migrator.
        */
       databaseConnections: number;
-      /** The most that each Lambda's pool opens: its `max`, which is 3 for `createPool`'s default */
+      /** The most that each Lambda's pool opens: its `max`, which is 3 for `createPgPool`'s default */
       poolSize: number;
     }
   | false;
@@ -256,7 +256,7 @@ export async function appInfra<
   // Without this, an app that still passes one of these would deploy without what it asked for
   if ("migrator" in options && (options as Record<string, unknown>)["migrator"]) {
     throw new Error(
-      "appInfra no longer takes `migrator`: pass `migrator` to the database() plugin in ballast.config.ts, and appInfra the config",
+      "appInfra no longer takes `migrator`: pass `migrator` to the pgDatabase() plugin in ballast.config.ts, and appInfra the config",
     );
   }
   for (const name of ["mail", "images", "jobs", "sweeps"] as const) {

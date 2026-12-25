@@ -2,7 +2,7 @@ import type { BallastPlugin } from "@ballast-js/core/plugin";
 
 export type ImagesPluginOptions = {
   /**
-   * The app module that calls `createAttachments` with `variants`, so that the jobs consumer has the resizing job.
+   * The app module that calls `createPgAttachments` with `variants`, so that the jobs consumer has the resizing job.
    * A path starting with `.` is from the app's root. Needs the `jobs()` plugin.
    */
   attachments?: string;

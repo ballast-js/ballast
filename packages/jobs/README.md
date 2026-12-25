@@ -298,7 +298,7 @@ export default defineBallast({ manifest, plugins: [pgBossJobs({ queue: "./app/jo
 ```
 
 - **It connects to `DATABASE_URL`.** For TLS settings and the like, `poolConfig` names a module whose default export
-  takes the URL and returns the pool's settings, as [`database()`](../database/README.md#deploying-the-migrator) takes.
+  takes the URL and returns the pool's settings, as [`pgDatabase()`](../database/README.md#deploying-the-migrator) takes.
 - **The release step creates the queue**, and upgrades pg-boss's tables, in a schema of their own called `pgboss`. They
   aren't part of your Drizzle migrations. The first time, the database user needs permission to create a schema.
 - **The web server uses it when `NODE_ENV=production`.** In development, jobs run in-process as usual.
@@ -353,15 +353,15 @@ The queue and its consumer need:
 
 A unit of work with a side effect that can't be repeated (an email) needs to be claimed before it's acted on, so two
 overlapping runs, or a retry, don't do it twice. `processTracked` runs the lifecycle (recover, claim, act, finish) over a
-`WorkTracker`, and `createWorkClaims` from `@ballast-js/jobs/claims` is a tracker that keeps its progress in a
+`WorkTracker`, and `createPgWorkClaims` from `@ballast-js/jobs/pg/claims` is a tracker that keeps its progress in a
 `work_claims` table, in your own schema:
 
 ```ts
-import { createWorkClaims, workClaimsTable } from "@ballast-js/jobs/claims";
+import { createPgWorkClaims, pgWorkClaimsTable } from "@ballast-js/jobs/pg/claims";
 
-export const workClaims = workClaimsTable(); // in your schema, then generate a migration
+export const workClaims = pgWorkClaimsTable(); // in your schema, then generate a migration
 
-export const { processClaimed, pruneAndReportWork } = createWorkClaims({ db, table: workClaims });
+export const { processClaimed, pruneAndReportWork } = createPgWorkClaims({ db, table: workClaims });
 
 await processClaimed({
   scope: "expire-reminders",
