@@ -387,6 +387,10 @@ differently, `pruneCompletedWork(olderThan)` and `findStuckWork(minAttempts)` ar
 
 Needs `drizzle-orm` and a Postgres database.
 
+**On SQLite**, through [libSQL](../database/README.md#sqlite-with-libsql), import `createLibsqlWorkClaims` and
+`libsqlWorkClaimsTable` from `@ballast-js/jobs/libsql/claims` instead. Everything else is the same.
+
+
 ## Testing
 
 `@ballast-js/jobs/testing` is for Vitest tests. A tracker of your own has to pass what every `WorkTracker` does:
