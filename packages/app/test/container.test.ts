@@ -41,7 +41,7 @@ describe("containerSources", () => {
 
   it("refuses a need it doesn't know, and a schedule AWS would refuse", () => {
     const odd = { name: "odd", needs: [{ kind: "teleporter" } as never] };
-    expect(() => containerSources("/app", [odd])).toThrow('odd() needs "teleporter"');
+    expect(() => containerSources("/app", [odd])).toThrow('The odd plugin needs "teleporter"');
     const bad = sweeps({ schedules: { tidy: { cron: "0 0 1 * 1" } }, handlerDir: "app/handlers" });
     expect(() => containerSources("/app", [bad])).toThrow("tidy");
   });

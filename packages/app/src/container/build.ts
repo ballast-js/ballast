@@ -96,7 +96,7 @@ export function containerSources(root: string, plugins: readonly BallastPlugin[]
           break; // Installing the app's dependencies in its image is enough
         default: {
           const { kind } = need as { kind: string };
-          throw new Error(`${plugin.name}() needs "${kind}", which a container build can't provide`);
+          throw new Error(`The ${plugin.name} plugin needs "${kind}", which a container build can't provide`);
         }
       }
     }
@@ -104,8 +104,8 @@ export function containerSources(root: string, plugins: readonly BallastPlugin[]
 
   const jobModules = plugins.flatMap((plugin) => plugin.jobModules ?? []);
   if (jobModules.length > 0 && queues.length === 0) {
-    const names = plugins.filter((plugin) => plugin.jobModules?.length).map((plugin) => `${plugin.name}()`);
-    throw new Error(`${names.join(" and ")} defines background jobs: list the sqsJobs() plugin in ballast.config.ts`);
+    const names = plugins.filter((plugin) => plugin.jobModules?.length).map((plugin) => `the ${plugin.name} plugin`);
+    throw new Error(`${names.join(" and ")} defines background jobs: list a jobs plugin, such as sqsJobs() or pgBossJobs(), in ballast.config.ts`);
   }
 
   const sources: { release?: string; worker?: string } = {};
@@ -132,7 +132,7 @@ export function containerSources(root: string, plugins: readonly BallastPlugin[]
     // Without sweeps there's nothing to lock
     const lock = sweeps.length > 0 ? locks[0] : undefined;
     if (sweeps.length > 0 && !lock) {
-      console.warn("Nothing provides a lock, so every worker runs every sweep: list the pgDatabase() plugin, or run one");
+      console.warn("Nothing provides a lock, so every worker runs every sweep: run one worker, or on Postgres list the pgDatabase() plugin");
     }
     sources.worker = entry(
       root,
