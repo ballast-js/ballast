@@ -1,5 +1,12 @@
 # @ballast-js/auth
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [[`11cbbb3`](https://github.com/ballast-js/ballast/commit/11cbbb3a3b43841f5842dac048bf7b5f572e6ad7), [`27db8ef`](https://github.com/ballast-js/ballast/commit/27db8ef0648745280ee4c70405a247fc2e312edd)]:
+  - @ballast-js/core@0.11.0
+
 ## 0.10.4
 
 ### Patch Changes
