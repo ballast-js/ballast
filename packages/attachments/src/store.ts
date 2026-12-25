@@ -42,10 +42,14 @@ export function newUploadKey(filename: string): string {
   return `uploads/${randomUUID()}.${extension}`;
 }
 
-/** `uploads/<id>.jpg` -> `variants/<id>/<name>.webp` */
+/**
+ * `uploads/<id>.jpg` -> `variants/<id>/<name>.webp`. A key the app chose (for a file the server stored itself) may
+ * share its filename with another, so all of it is kept: `a/b.jpg` -> `variants/a/b.jpg/<name>.webp`.
+ */
 export function variantKey(blobKey: string, name: string, extension = "webp"): string {
-  const base = (blobKey.split("/").pop() ?? blobKey).replace(/\.[^.]*$/, "");
-  return `variants/${base}/${name}.${extension}`;
+  // newUploadKey's ids are unique by themselves
+  const upload = /^uploads\/([^/]+?)(?:\.[^./]*)?$/.exec(blobKey);
+  return `variants/${upload ? upload[1] : blobKey}/${name}.${extension}`;
 }
 
 /**
