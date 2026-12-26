@@ -1,5 +1,14 @@
 # @ballast-js/jobs
 
+## 0.11.2
+
+### Patch Changes
+
+- [#121](https://github.com/ballast-js/ballast/pull/121) [`bc99fb4`](https://github.com/ballast-js/ballast/commit/bc99fb40f5e321cc6a83d3c1ccf8e205406f2553) - Add `testQueue()` to `@ballast-js/jobs/testing`: it records what was queued across a whole test file, and can make the next enqueue fail.
+- Updated dependencies []:
+  - @ballast-js/config@0.11.2
+  - @ballast-js/core@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes

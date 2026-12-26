@@ -1,6 +1,6 @@
 {
   "name": "@ballast-js/core",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "Core types and utility functions needed across Ballast packages.",
   "type": "module",
   "license": "MIT",

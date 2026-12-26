@@ -1,5 +1,13 @@
 # @ballast-js/database
 
+## 0.11.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ballast-js/config@0.11.2
+  - @ballast-js/core@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes

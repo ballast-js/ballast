@@ -1,5 +1,13 @@
 # @ballast-js/auth
 
+## 0.11.2
+
+### Patch Changes
+
+- [#124](https://github.com/ballast-js/ballast/pull/124) [`6ac391d`](https://github.com/ballast-js/ballast/commit/6ac391d6f8b11310197a4a846e112e1e7feceb7f) - Add `fakeAuth()` in `@ballast-js/auth/testing`, a stand-in for a `betterAuth()` instance in tests.
+- Updated dependencies []:
+  - @ballast-js/core@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes
