@@ -1,7 +1,7 @@
 /** Helpers for testing jobs and work trackers with Vitest */
 import { describe, expect, it, vi } from "vitest";
 import { provideProducer, providedProducer } from "./defaultProducer.js";
-import { processTracked, type Job, type JobProducer, type WorkTracker } from "./index.js";
+import { processTracked, type Job, type JobMessage, type JobProducer, type WorkTracker } from "./index.js";
 
 /**
  * What every WorkTracker has to satisfy, run against each one by `describeWorkTrackerContract`. The lifecycle
@@ -140,4 +140,58 @@ export async function withJobProducer<T>(producer: JobProducer, fn: () => T | Pr
   } finally {
     provideProducer(previous);
   }
+}
+
+export type TestQueue = {
+  /** What has been queued since the last `reset()`, oldest first, as it would have travelled through a queue: as JSON. */
+  readonly queued: readonly JobMessage[];
+  /** Makes the next job queued reject with `error` instead of being recorded, as when the queue is down. */
+  failNext(error?: Error): void;
+  /** Forgets what was queued and any pending failure, and takes over from any producer provided since. */
+  reset(): void;
+};
+
+/**
+ * A queue for a whole test file that records what was queued rather than run it. Every queue made without a `producer`
+ * of its own sends to it, from when `testQueue()` is called. Make one in a Vitest setup file, or at the top of a test
+ * file, and reset it before each test:
+ *
+ * ```ts
+ * const queue = testQueue();
+ * beforeEach(queue.reset);
+ *
+ * await signUp(email);
+ * expect(queue.queued).toEqual([{ jobName: "sendWelcome", payload: { email } }]);
+ * ```
+ */
+export function testQueue(): TestQueue {
+  const queued: JobMessage[] = [];
+  let failure: Error | undefined;
+
+  const producer: JobProducer = {
+    async perform({ jobName, payload }) {
+      if (failure) {
+        const error = failure;
+        failure = undefined;
+        throw error;
+      }
+      // As a real producer sends it, so a payload that doesn't survive that shows in the test
+      queued.push(JSON.parse(JSON.stringify({ jobName, payload })) as JobMessage);
+    },
+  };
+
+  function reset() {
+    queued.length = 0;
+    failure = undefined;
+    provideProducer(producer);
+  }
+
+  reset();
+  return {
+    queued,
+    failNext(error = new Error("The test queue was told to fail")) {
+      failure = error;
+    },
+    reset,
+  };
 }
