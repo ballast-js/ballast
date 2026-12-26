@@ -450,6 +450,7 @@ __metadata:
     drizzle-orm: ^0.45.4
     heic-to: ^1.0.0
     sharp: "*"
+    vitest: ^5.0.0
   peerDependenciesMeta:
     "@aws-sdk/client-s3":
       optional: true
@@ -458,6 +459,8 @@ __metadata:
     heic-to:
       optional: true
     sharp:
+      optional: true
+    vitest:
       optional: true
   languageName: unknown
   linkType: soft
