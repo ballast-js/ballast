@@ -410,11 +410,28 @@ describeWorkTrackerContract("reminderTracker", {
 
 `runJobInline(job, context)` makes `job.perform()` run the handler and wait for it, for testing code that queues a job.
 
-Under test, `perform()` otherwise does nothing. `withJobProducer(producer, fn)` gives every queue without a `producer`
-of its own that one while `fn` runs, to assert on what was queued:
+Under test, `perform()` otherwise does nothing. To check what was queued, make a `testQueue()` in a Vitest setup file (or
+at the top of one test file):
 
 ```ts
-const perform = vi.fn<JobProducer["perform"]>(async () => {});
-await withJobProducer({ perform }, () => signUp(email));
-expect(perform).toHaveBeenCalledWith(expect.objectContaining({ jobName: "sendWelcome" }));
+import { testQueue } from "@ballast-js/jobs/testing";
+
+export const queue = testQueue();
+beforeEach(queue.reset);
+```
+
+```ts
+await signUp(email);
+expect(queue.queued).toEqual([{ jobName: "sendWelcome", payload: { email } }]);
+```
+
+- `queued` holds what `perform()` and `queueAfterCommit()` sent, oldest first, with each payload as it comes out of JSON.
+- `queue.failNext(error)` makes the next job queued reject, to test what the caller does when the queue is down.
+- A job under `runJobInline()` runs instead of being queued, so it isn't in `queued`.
+- A queue with a `producer` of its own keeps using that.
+
+For another producer while one function runs, such as one that runs the jobs, use `withJobProducer(producer, fn)`:
+
+```ts
+await withJobProducer(asyncProducer(), () => signUp(email));
 ```
