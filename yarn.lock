@@ -481,11 +481,14 @@ __metadata:
     better-auth: ^1.7.0
     better-call: ^1.4.0
     react-router: ^8.0.0
+    vitest: ^5.0.0
     zod: ^4.0.0
   peerDependenciesMeta:
     better-auth:
       optional: true
     better-call:
+      optional: true
+    vitest:
       optional: true
     zod:
       optional: true

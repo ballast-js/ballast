@@ -10,8 +10,9 @@ is loaded, and permissions stay in the app.
 | `@ballast-js/auth/server` | `authSessionMiddleware`, `createAuthGuards`, `redirectWithCookies` | `react-router` |
 | `@ballast-js/auth/better-auth` | `betterAuthSessions`, `currentSecret`, `rotateSessionCookiesMiddleware`, `betterAuthRoute` | `better-auth`, `better-call`, `zod` |
 | `@ballast-js/auth/plugin` | `auth()`, for `ballast.config.ts` | what `/better-auth` needs, when it runs |
+| `@ballast-js/auth/testing` | `fakeAuth`, for tests | what `/better-auth` needs, and `vitest` |
 
-Only the last two need Better Auth, so an app using another library can still use the rest.
+Only the last three need Better Auth, so an app using another library can still use the rest.
 
 ## With Better Auth
 
@@ -166,3 +167,38 @@ const sessions: SessionSource<{ session: AppSession }> = {
 ## Tests
 
 Set `userContext` on a `RouterContextProvider` to call a loader or action as someone.
+
+For code that goes through Better Auth itself (the session middleware, the `api/auth/*` route, account actions that call
+`auth.api`), `fakeAuth()` stands in for your instance, with no database. Put one in a module of its own, typed by the
+real instance, so that `auth.api` has what your plugins add:
+
+```ts
+// test/fakes/auth.server.ts
+import { fakeAuth } from "@ballast-js/auth/testing";
+
+export const auth = fakeAuth<typeof import("../../app/lib/auth.server").auth>({
+  secret: process.env.BETTER_AUTH_SECRET!,
+});
+```
+
+Then have Vitest load it in place of the real module, by aliasing whatever your app imports that as:
+
+```ts
+// vitest.config.ts
+resolve: { alias: { "~/lib/auth.server": path.resolve("test/fakes/auth.server.ts") } },
+```
+
+Tests import the fake by its own path, which gives them its type:
+
+```ts
+import { auth } from "../fakes/auth.server";
+
+beforeEach(() => auth.reset());
+
+auth.signIn({ user: { id: "u1" }, session: { id: "s1" } });
+auth.api.changePassword.mockResolvedValue(result);
+```
+
+- `signIn` makes `getSession` find that session, whatever cookies a request has, until `signOut` or `reset`.
+- `auth.handler` and every other `auth.api` method are `vi.fn()`s that reject until a test gives them something to do.
+- An app's own `$context` or options aren't faked beyond what this package reads.
