@@ -1,5 +1,14 @@
 # @ballast-js/attachments
 
+## 0.11.2
+
+### Patch Changes
+
+- [#123](https://github.com/ballast-js/ballast/pull/123) [`a709df4`](https://github.com/ballast-js/ballast/commit/a709df4dbe497edfd801a9c94e47d09f7a8d90a1) - Add `fakeDirectUploads()` in `@ballast-js/attachments/client/testing`, which fakes what `directUpload()` talks to so that component tests can run it.
+- Updated dependencies []:
+  - @ballast-js/core@0.11.2
+  - @ballast-js/database@0.11.2
+
 ## 0.11.1
 
 ### Patch Changes
