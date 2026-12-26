@@ -191,3 +191,30 @@ export default defineBallast({
 
 `memoryStore()` from `./testing` is a store that keeps files in memory, with `upload(key, { contentType, size })` to
 stand in for the browser.
+
+For the browser's side, `fakeDirectUploads()` from `./client/testing` fakes what `directUpload()` talks to, so that
+component tests run the real function, with nothing to mock. It needs Vitest:
+
+```ts
+import { fakeDirectUploads } from "@ballast-js/attachments/client/testing";
+
+afterEach(() => vi.unstubAllGlobals()); // or set Vitest's `unstubGlobals`
+
+const uploads = fakeDirectUploads(); // { endpoint } if you give directUpload() one
+await user.upload(input, file);
+expect(uploads.files).toEqual([file]);
+```
+
+- `uploads.uploaded` pairs each file with the blob id it got, counting from 1.
+- `uploads.failNextStart(message)` has the endpoint refuse the next upload, and `uploads.failNextPut()` fails sending it.
+- `uploads.holdNext()` keeps the next file sending, to check what a component shows meanwhile:
+
+  ```ts
+  const held = uploads.holdNext();
+  await user.upload(input, file);
+  await held.progress(0.5);
+  expect(await screen.findByText("50%")).toBeVisible();
+  await held.finish(); // or held.fail()
+  ```
+
+`prepareImageUpload()` needs no fake, except for HEIC files, which need a real canvas.

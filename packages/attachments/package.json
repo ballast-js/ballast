@@ -56,6 +56,10 @@
       "types": "./dist/client-images.d.ts",
       "default": "./dist/client-images.js"
     },
+    "./client/testing": {
+      "types": "./dist/client-testing.d.ts",
+      "default": "./dist/client-testing.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
@@ -80,7 +84,8 @@
     "@aws-sdk/s3-request-presigner": "^3.0.0",
     "drizzle-orm": "^0.45.4",
     "heic-to": "^1.0.0",
-    "sharp": "*"
+    "sharp": "*",
+    "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@aws-sdk/client-s3": {
@@ -93,6 +98,9 @@
       "optional": true
     },
     "sharp": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },
