@@ -154,7 +154,7 @@ const { sstSweepsInfra } = await import("@ballast-js/app/sst");
 const { SWEEPS } = await import("./app/handlers/sweeps");
 sstSweepsInfra(SWEEPS, {
   handlerDir: "app/handlers",
-  function: { runtime: "nodejs22.x", environment, permissions },
+  function: { runtime: "nodejs24.x", environment, permissions },
   opts: { dependsOn: [migrator.invocation] },
 });
 ```
@@ -330,7 +330,7 @@ const { sstSqsQueueInfra } = await import("@ballast-js/app/sst");
 const jobs = sstSqsQueueInfra("Jobs", { alarmTopicArn: alerts.arn });
 
 const environment = { ...shared, JOBS_QUEUE_URL: jobs.queue.url }; // your queue needs a `producer`, as above
-jobs.subscribe({ handler: "app/handlers/jobs.handler", runtime: "nodejs22.x", environment, permissions });
+jobs.subscribe({ handler: "app/handlers/jobs.handler", runtime: "nodejs24.x", environment, permissions });
 ```
 
 If the consumer's code needs a migrated schema, pass `{ dependsOn: [migrator.invocation] }` as `subscribe`'s second

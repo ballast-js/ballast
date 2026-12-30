@@ -120,8 +120,28 @@ describe("sstAppInfra", () => {
         { actions: ["s3:GetObject"], resources: ["arn:bucket"] },
         { actions: ["sqs:SendMessage"], resources: ["arn:Jobs"] },
       ]);
-      expect(fn.runtime).toBe("nodejs22.x");
+      expect(fn).not.toHaveProperty("runtime");
     }
+    expect(find("React")[0]!.args).not.toHaveProperty("server");
+  });
+
+  it("runs every function on the app's runtime, unless a function has its own", async () => {
+    stubSst();
+    await sstAppInfra({
+      ...withJobsAndSweeps,
+      runtime: "nodejs24.x",
+      pluginOptions: { jobs: { function: { runtime: "nodejs22.x" } } },
+    });
+    expect(find("Function", "MigratorFn")[0]!.args.runtime).toBe("nodejs24.x");
+    expect(find("CronV2")[0]!.args.function.runtime).toBe("nodejs24.x");
+    expect(subscriptions[0]!.args.runtime).toBe("nodejs22.x");
+    expect(find("React")[0]!.args.server).toEqual({ runtime: "nodejs24.x" });
+  });
+
+  it("keeps the web server's own settings, its runtime included, over the app's runtime", async () => {
+    stubSst();
+    await sstAppInfra({ ...base, runtime: "nodejs24.x", web: { name: "Web", args: { server: { runtime: "nodejs22.x", memory: "1 GB" } } } });
+    expect(find("React")[0]!.args.server).toEqual({ runtime: "nodejs22.x", memory: "1 GB" });
   });
 
   it("links the secrets to the web function alone, except under sst dev", async () => {
