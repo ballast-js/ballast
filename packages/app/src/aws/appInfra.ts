@@ -140,7 +140,6 @@ export type FunctionExtras = Omit<
   | "environment"
   | "permissions"
   | "hook"
-  | "runtime"
 > & {
   link?: unknown[];
   copyFiles?: CopyFile[];
@@ -179,6 +178,11 @@ export type SstAppInfraOptions<
   links?: unknown[];
   /** AWS permissions every function is given. Plugins add their own. */
   permissions?: Permission[];
+  /**
+   * The Lambda runtime for every function, the web server's included, such as `nodejs24.x`. A function's own `runtime`
+   * wins over it. Without either, SST picks.
+   */
+  runtime?: NonNullable<NonNullable<WebArgs["server"]>["runtime"]>;
   /** Files bundled with every function, such as a database CA certificate. The migrator gets the migrations folder by itself. */
   copyFiles?: CopyFile[];
   /** Resource options for everything created here, such as a region's provider. */
@@ -359,9 +363,9 @@ export async function sstAppInfra<
           environment,
         },
         ...(install.length ? [{ nodejs: { install } }] : []),
+        ...(options.runtime ? [{ runtime: options.runtime }] : []),
         ...extras,
       ),
-      runtime: "nodejs22.x" as const,
       permissions,
     };
     const fn: typeof base & SstInfraFunctionArgs = base;
@@ -416,6 +420,7 @@ export async function sstAppInfra<
     options.web.name,
     {
       ...options.web.args,
+      ...(options.runtime ? { server: { runtime: options.runtime, ...options.web.args?.server } } : {}),
       ...(edge ? { edge } : {}),
       // The secrets are linked to the server function alone (see `transform` below), except under `sst dev`, where the
       // dev server is the command this component's links are given to

@@ -202,6 +202,8 @@ const { default: config } = await import("./ballast.config");
 const app = await sstAppInfra({ config, values, web });
 ```
 
+`sstAppInfra` doesn't pick a Lambda runtime, so SST's default applies. To choose one, pass `runtime: "nodejs24.x"` for every function, the web server's included. A function's own `runtime`, in a plugin's `function` options or `web.args.server`, wins over it.
+
 Add `@ballast-js/app/virtual` to `types` in your `tsconfig.json` so TypeScript knows about the two virtual modules. Tests that import an entry file need `ballast()` in the Vitest config too.
 
 `ballast()` also makes the production server build bundle the packages listed in its `bundle` option, and the ones plugins add, rather than leaving them to be loaded from `node_modules`. It leaves `vite dev` alone.

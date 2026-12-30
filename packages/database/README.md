@@ -133,7 +133,7 @@ Without the plugin, with `sstMigratorInfra` from [`@ballast-js/app`](../app/READ
 const { sstMigratorInfra } = await import("@ballast-js/app/sst");
 const migrator = sstMigratorInfra({
   handler: "app/handlers/migrate.handler",
-  runtime: "nodejs22.x",
+  runtime: "nodejs24.x",
   environment,
 });
 
