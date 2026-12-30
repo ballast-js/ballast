@@ -1,5 +1,15 @@
 # @ballast-js/app
 
+## 0.11.3
+
+### Patch Changes
+
+- [#126](https://github.com/ballast-js/ballast/pull/126) [`abfc236`](https://github.com/ballast-js/ballast/commit/abfc236d3e77166ade51adfd394ad511fbb2c2ef) - `sstAppInfra` no longer puts its functions on `nodejs22.x`, which AWS Lambda deprecates in 2027. It takes a `runtime` for every function, and each function's options can give their own. Without one, SST's default applies, so upgrading can change the runtime your functions run on.
+- Updated dependencies []:
+  - @ballast-js/config@0.11.3
+  - @ballast-js/core@0.11.3
+  - @ballast-js/errors@0.11.3
+
 ## 0.11.2
 
 ### Patch Changes
