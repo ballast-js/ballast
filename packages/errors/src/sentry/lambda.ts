@@ -12,6 +12,28 @@ export type SentryLambdaOptions = {
   errors: ErrorReporter;
 };
 
+type Integration = { name: string; setupOnce?: () => void };
+type Integrations = Integration[] | ((defaults: Integration[]) => Integration[]);
+
+/**
+ * `@sentry/aws-serverless` also wraps the handler by itself: its `AwsLambda` integration points Lambda at a shim from
+ * the package. The handlers here are already wrapped, and a bundle has no shim to load, so that only logs a warning (or,
+ * where the package can be resolved, wraps them twice). This leaves the rest of the integration, and the app's own
+ * `integrations`, as they were.
+ */
+function withoutHandlerRedirect(init: Record<string, unknown>): Record<string, unknown> {
+  const own = init["integrations"] as Integrations | undefined;
+  return {
+    ...init,
+    integrations: (defaults: Integration[]) => {
+      const kept = defaults.map((integration) =>
+        integration.name === "AwsLambda" ? { ...integration, setupOnce: () => {} } : integration,
+      );
+      return typeof own === "function" ? own(kept) : [...kept, ...(own ?? [])];
+    },
+  };
+}
+
 /** The `sentry()` plugin's transforms for the Lambda handlers `sstAppInfra` generates */
 const sentryLambdaPlugin: LambdaPluginFactory<SentryLambdaOptions> = ({
   sdk,
@@ -22,7 +44,8 @@ const sentryLambdaPlugin: LambdaPluginFactory<SentryLambdaOptions> = ({
   handler: [
     (handler) => {
       if (!init) return handler;
-      sdk.init(forBundledServer(init));
+      // Without the SDK's wrapper, there's nothing for the redirect to double
+      sdk.init(forBundledServer(sdk.wrapHandler ? withoutHandlerRedirect(init) : init));
       const adapter = sentryAdapter(sdk);
       // A container runs these handlers too, where Sentry's Lambda wrapper crashes for want of a Lambda context
       errors.use(process.env.AWS_LAMBDA_FUNCTION_NAME ? adapter : { ...adapter, wrapHandler: undefined });

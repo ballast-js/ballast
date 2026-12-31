@@ -49,6 +49,38 @@ describe("the Sentry lambda transforms", () => {
     vi.unstubAllEnvs();
   });
 
+  type Integration = { name: string; setupOnce?: () => void };
+
+  /** What the SDK would set up, given its own defaults */
+  function integrationsFor(own?: unknown) {
+    const s = lambdaSdk();
+    const init = { dsn: "dsn", ...(own ? { integrations: own } : {}) };
+    applyTransformList(async () => {}, sentryLambdaPlugin({ sdk: s, init, errors: createErrorReporter() }).handler);
+    const { integrations } = s.init.mock.calls[0]![0] as { integrations: (defaults: Integration[]) => Integration[] };
+    const redirect = vi.fn();
+    const other = vi.fn();
+    const set = integrations([
+      { name: "AwsLambda", setupOnce: redirect },
+      { name: "Other", setupOnce: other },
+    ]);
+    for (const integration of set) integration.setupOnce?.();
+    return { names: set.map((integration) => integration.name), redirect, other };
+  }
+
+  it("stop the SDK from wrapping the handler a second time", () => {
+    const { names, redirect, other } = integrationsFor();
+    expect(names).toEqual(["AwsLambda", "Other"]);
+    expect(redirect).not.toHaveBeenCalled();
+    expect(other).toHaveBeenCalled();
+  });
+
+  it("keep the app's own integrations, given as a list or a function", () => {
+    expect(integrationsFor([{ name: "Own" }]).names).toEqual(["AwsLambda", "Other", "Own"]);
+    const filtered = integrationsFor((defaults: Integration[]) => defaults.filter((i) => i.name !== "Other"));
+    expect(filtered.names).toEqual(["AwsLambda"]);
+    expect(filtered.redirect).not.toHaveBeenCalled();
+  });
+
   it("let the app keep runtime channel injection on", () => {
     const s = sdk();
     const init = { dsn: "dsn", enableRuntimeChannelInjection: true };
