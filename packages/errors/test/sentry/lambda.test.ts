@@ -81,6 +81,20 @@ describe("the Sentry lambda transforms", () => {
     expect(filtered.redirect).not.toHaveBeenCalled();
   });
 
+  it("trace each invocation in Lambda, with its queries", async () => {
+    vi.stubEnv("AWS_LAMBDA_FUNCTION_NAME", "worker");
+    const startSpan = vi.fn((_options: unknown, callback: () => unknown) => callback());
+    const s = { ...lambdaSdk(), startSpan, postgresIntegration: () => ({ name: "Postgres" }) };
+    const inner = vi.fn(async (event: unknown) => event);
+    const wrapped = applyTransformList(inner, sentryLambdaPlugin({ sdk: s, init: { dsn: "dsn" }, errors: createErrorReporter() }).handler);
+
+    await expect((wrapped as (event: string, context: object) => Promise<string>)("event", {})).resolves.toBe("event");
+    expect(startSpan).toHaveBeenCalledWith({ name: "worker", op: "function.aws", forceTransaction: true }, expect.any(Function));
+    const { integrations } = s.init.mock.calls[0]![0] as { integrations: (defaults: Integration[]) => Integration[] };
+    expect(integrations([]).map((integration) => integration.name)).toEqual(["Postgres"]);
+    vi.unstubAllEnvs();
+  });
+
   it("let the app keep runtime channel injection on", () => {
     const s = sdk();
     const init = { dsn: "dsn", enableRuntimeChannelInjection: true };
