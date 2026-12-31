@@ -1,5 +1,14 @@
 # @ballast-js/app
 
+## 0.11.4
+
+### Patch Changes
+
+- Updated dependencies [[`09f2e7c`](https://github.com/ballast-js/ballast/commit/09f2e7c384c2906e2da2f8ff4e3ae65a6354a4e2), [`40615d2`](https://github.com/ballast-js/ballast/commit/40615d22f435a16ac350892dbe0ee19ae805bbeb)]:
+  - @ballast-js/errors@0.11.4
+  - @ballast-js/config@0.11.4
+  - @ballast-js/core@0.11.4
+
 ## 0.11.3
 
 ### Patch Changes
