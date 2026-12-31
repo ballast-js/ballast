@@ -53,7 +53,7 @@ export function sentry({
       : {}),
     sstInfra: {
       module: "@ballast-js/errors/sentry/sst",
-      args: browserDsn ? { browserDsn } : {},
+      args: { ...(browserDsn ? { browserDsn } : {}), ...(lambda ? { lambda } : {}) },
     },
   };
 }

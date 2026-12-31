@@ -21,6 +21,24 @@ function uploadAfterBuild(
   });
 }
 
+/** The part of a function's args used here. Not in core's type: SST's own `nodejs` is wider than any one Ballast needs. */
+export type InstrumentedFunctionArgs = SstInfraFunctionArgs & { nodejs?: { plugins?: string } };
+
+/** Sentry's instrumentation, added as each function is bundled. An app with plugins of its own keeps those instead. */
+async function instrumentAtBuild(): Promise<Transform<SstInfraFunctionArgs>> {
+  const { relative } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const root = (globalThis as { $cli?: { paths: { root: string } } }).$cli?.paths.root ?? process.cwd();
+  const plugins = relative(root, fileURLToPath(new URL("./esbuild.js", import.meta.url)));
+  return (fn: InstrumentedFunctionArgs): InstrumentedFunctionArgs => {
+    if (fn.nodejs?.plugins) {
+      console.warn("[Sentry] A function has `nodejs.plugins` of its own, so it's built without Sentry's instrumentation");
+      return fn;
+    }
+    return { ...fn, nodejs: { ...fn.nodejs, plugins } };
+  };
+}
+
 /** The release Sentry events are tagged with. It must match the one the web build's source maps are uploaded under. */
 async function sentryRelease() {
   if (process.env["SENTRY_RELEASE"]) return process.env["SENTRY_RELEASE"];
@@ -39,11 +57,14 @@ export type SentrySstOptions = {
    * release. It has to be a `deployed` or `variable` setting: a secret isn't in the environment to be read.
    */
   browserDsn?: string;
+  /** `SentryPluginOptions.lambda`: without it, generated handlers don't report to Sentry, so aren't instrumented */
+  lambda?: string;
 };
 
 /** The `sentry()` plugin's transforms for `sstAppInfra` */
 const sentryInfraPlugin: SstInfraPluginFactory<SentrySstOptions> = async ({
   browserDsn,
+  lambda,
 }) => {
   const release = await sentryRelease();
 
@@ -55,7 +76,7 @@ const sentryInfraPlugin: SstInfraPluginFactory<SentrySstOptions> = async ({
         ...(release ? { SENTRY_RELEASE: release } : {}),
       }),
     ],
-    function: [uploadAfterBuild(false)],
+    function: [uploadAfterBuild(false), ...(lambda ? [await instrumentAtBuild()] : [])],
     webServer: [uploadAfterBuild(true)],
     webBuildEnvironment: [
       (env, { stage }) => {

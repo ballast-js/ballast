@@ -1,7 +1,7 @@
 import { applyTransformList, joinTransforms } from "@ballast-js/core/transforms";
 import type { SstAppInfraTransforms } from "@ballast-js/core/sst";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import sentryInfraPlugin from "../../src/sentry/sst";
+import sentryInfraPlugin, { type InstrumentedFunctionArgs } from "../../src/sentry/sst";
 
 const uploadSourceMaps = vi.fn();
 vi.mock("@ballast-js/errors/sentry/sourcemaps", () => ({ uploadSourceMaps }));
@@ -45,6 +45,24 @@ describe("the Sentry infrastructure transforms", () => {
     expect(uploadSourceMaps).toHaveBeenLastCalledWith("/dir", {
       finalizeRelease: false,
     });
+  });
+
+  it("instruments functions as they're built, where their handlers report to Sentry", async () => {
+    const { function: functions } = await sentryInfraPlugin({ lambda: "./l" });
+    const fn: InstrumentedFunctionArgs = applyTransformList({}, functions);
+    expect(fn.nodejs?.plugins).toMatch(/sentry\/esbuild\.js$/);
+
+    const without = await transformsFor();
+    expect(applyTransformList({}, without.function)).not.toHaveProperty("nodejs");
+  });
+
+  it("leaves a function's own esbuild plugins alone, and says so", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { function: functions } = await sentryInfraPlugin({ lambda: "./l" });
+    const own: InstrumentedFunctionArgs = { nodejs: { plugins: "own.mjs" } };
+    expect(applyTransformList(own, functions)).toMatchObject({ nodejs: { plugins: "own.mjs" } });
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("finalizes the release in the web function alone", async () => {

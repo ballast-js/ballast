@@ -13,7 +13,7 @@ describe("sentry", () => {
       lambda: { module: "@ballast-js/errors/sentry/lambda", options: "./l" },
       sstInfra: {
         module: "@ballast-js/errors/sentry/sst",
-        args: { browserDsn: "SENTRY_DSN" },
+        args: { browserDsn: "SENTRY_DSN", lambda: "./l" },
       },
     });
   });
