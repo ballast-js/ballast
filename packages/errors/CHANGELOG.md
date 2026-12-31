@@ -1,5 +1,15 @@
 # @ballast-js/errors
 
+## 0.11.4
+
+### Patch Changes
+
+- [#131](https://github.com/ballast-js/ballast/pull/131) [`09f2e7c`](https://github.com/ballast-js/ballast/commit/09f2e7c384c2906e2da2f8ff4e3ae65a6354a4e2) - Trace the Lambda functions that `sstAppInfra` creates. With `sentry()`'s `lambda` file using `@sentry/aws-serverless`, each invocation now has a span, with its Postgres queries under it. If its `init` samples traces, upgrading starts sending them, which counts against your Sentry quota.
+
+- [#129](https://github.com/ballast-js/ballast/pull/129) [`40615d2`](https://github.com/ballast-js/ballast/commit/40615d22f435a16ac350892dbe0ee19ae805bbeb) - Stop `@sentry/aws-serverless` from also trying to wrap generated Lambda handlers, which `sentry()` already wraps. It logged "Could not resolve @sentry/aws-serverless/run-lambda-handler" with `debug` on.
+- Updated dependencies []:
+  - @ballast-js/core@0.11.4
+
 ## 0.11.3
 
 ### Patch Changes
